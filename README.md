@@ -13,10 +13,13 @@ Repo gồm **backend microservices** (Spring Boot), **frontend** (React + TypeSc
 
 | Phần | Trạng thái |
 |---|---|
-| Backend | Sprint 1–4 đã xong: xác thực, tổ chức, phân quyền theo phòng ban, học sinh/lớp, hồ sơ giáo viên, gán giáo viên, vòng đời lớp, đóng lớp có duyệt |
-| Frontend | Sprint 1–3: đăng nhập, console quản trị, cổng tổ chức (học sinh, lớp, phòng ban, chức vụ, nhân sự) |
-| Giao diện Sprint 4 | **Chưa làm** — hợp đồng API và hướng dẫn dựng UI nằm trong `docs/sprint4-fe-handoff.md` |
-| Database | 15 script SQL tại thư mục gốc, chạy theo thứ tự `01 → 15` |
+| Backend | Sprint 1–4 đã xong: xác thực, tổ chức, phân quyền theo phòng ban, học sinh/lớp, hồ sơ giáo viên, gán giáo viên, vòng đời lớp, đóng lớp có duyệt. Có thêm `POST /internal/notifications` và auto-schedule mặc định `dryRun=true`. |
+| Frontend | Console Astryx: môn học, chương trình đào tạo, học sinh/lớp (ghi danh & chuyển lớp), lịch, cơ sở vật chất, thông báo in-app; menu nhóm theo `Tổng quan / Tổ chức / Hệ thống / Cá nhân`. |
+| Giao diện Sprint 4 | **Đã có trong frontend hiện tại** (`frontend/src/pages`), không còn là hướng dẫn dựng mới. Hợp đồng API giữ ở `docs/sprint4-fe-handoff.md` để tra cứu. |
+| Database | Script gốc `01 → 10` ở thư mục gốc + `db.sql` (dump tổng hợp) + migration `51 → 59` trong `docs/phase-1/migrations`. Dùng seed cách ly `mems_e2e_*` khi test (xem mục 9). |
+
+> Cập nhật gần nhất: backlog D2–D5 đã triển khai xong trên nhánh
+> `feat/combine-fe-be-all-in-one-20261128` (xem `docs/scope-backlog-2026-11-28.md`).
 
 **Bạn muốn làm gì?**
 
@@ -29,7 +32,7 @@ Repo gồm **backend microservices** (Spring Boot), **frontend** (React + TypeSc
 | Chạy backend / frontend | [6](#6-chạy-backend) · [7](#7-chạy-frontend) |
 | Chạy test | [8](#8-kiểm-thử) |
 | Gọi thử API bằng tài khoản mẫu | [9](#9-dữ-liệu-mẫu-và-gọi-thử-api) |
-| Làm giao diện Sprint 4 | [`docs/sprint4-fe-handoff.md`](docs/sprint4-fe-handoff.md) |
+| **Test backlog D2–D5 bằng dữ liệu mẫu có sẵn** | [`docs/huong-dan-test-d2-d5.md`](docs/huong-dan-test-d2-d5.md) |
 | Tra cứu API | [`docs/sprint4-api.md`](docs/sprint4-api.md) · [`docs/api.md`](docs/api.md) |
 
 ---
@@ -49,41 +52,33 @@ có Maven Wrapper (`mvnw` / `mvnw.cmd`). Docker chỉ cần nếu chạy bằng 
 cp .env.example .env          # Windows: copy .env.example .env
 # Mở .env và điền DB_USERNAME, DB_PASSWORD, JWT_SECRET_BASE64, INTERNAL_API_KEY.
 
-# 2) Nạp database mới (chạy lần lượt 01 → 15)
-mysql -u root -p --default-character-set=utf8mb4 < 01_identity_db.sql
-mysql -u root -p --default-character-set=utf8mb4 < 02_people_db.sql
-mysql -u root -p --default-character-set=utf8mb4 < 03_schedule_db.sql
-mysql -u root -p --default-character-set=utf8mb4 < 04_facility_db.sql
-mysql -u root -p --default-character-set=utf8mb4 < 05_seed_admin.sql
-mysql -u root -p --default-character-set=utf8mb4 < 06_identity_department_access.sql
-mysql -u root -p --default-character-set=utf8mb4 < 07_people_department_access.sql
-mysql -u root -p --default-character-set=utf8mb4 < 08_facility_department_access.sql
-mysql -u root -p --default-character-set=utf8mb4 < 09_schedule_department_access.sql
-mysql -u root -p --default-character-set=utf8mb4 < 10_identity_permission_module.sql
-mysql -u root -p --default-character-set=utf8mb4 < 11_people_student_class.sql
-mysql -u root -p --default-character-set=utf8mb4 < 12_people_member_username.sql
-mysql -u root -p --default-character-set=utf8mb4 < 13_people_sprint4.sql
-mysql -u root -p --default-character-set=utf8mb4 < 14_identity_sprint4_permissions.sql
+# 2) Nạp database. Repo này chỉ có script gốc 01 → 10; db.sql là dump tổng hợp
+#    (chưa gồm bảng của migration 51–59 trong docs/phase-1/migrations).
+mysql -u root -p --default-character-set=utf8mb4 < db.sql
+#    Hoặc chạy lần lượt 01 → 10 rồi áp migration cần thiết. Chỉ chạy trên DB mới:
+#    các script có DROP TABLE.
 
-# 3) Dữ liệu mẫu cho dev/test (script idempotent, chạy lại nhiều lần không lỗi).
-#    Nếu chạy trước lần đầu IdentityService khởi động, xem ghi chú bên dưới.
-mysql -u root -p --default-character-set=utf8mb4 < 15_sprint4_sample.sql
+# 3) Cách chạy được kiểm chứng nhất cho dev/test: clone cấu trúc sang 4 schema
+#    cách ly mems_e2e_*, vá schema rồi nạp seed. Không đụng dữ liệu thật.
+./docs/phase-1/e2e/setup-e2e-db.sh
+#    Sau đó nạp thêm dữ liệu D2–D5 (xem docs/huong-dan-test-d2-d5.md mục 1.2).
 
-# 4) Build 3 service cần cho luồng chính
-cd backend/IdentityService && ./mvnw package -DskipTests && cd ..
-cd PeopleService && ./mvnw package -DskipTests && cd ..
-cd APIGateway && ./mvnw package -DskipTests && cd ..
+# 4) Build 5 service
+for s in IdentityService PeopleService ScheduleService FacilityService APIGateway; do
+  (cd backend/$s && ./mvnw package -DskipTests) || exit 1
+done
 
-# 5) Chạy 3 service (mỗi service một cửa sổ terminal, xem mục 6-B)
-#    IdentityService :8081 → PeopleService :8082 → APIGateway :8080
+# 5) Chạy 5 service (xem mục 6); với DB cách ly dùng:
+#    ./docs/phase-1/e2e/run-services.sh   # gateway :9080, identity :9081, ...
 
-# 6) Chạy frontend
-cd ../frontend
+# 6) Chạy frontend trỏ vào gateway 9080
+cd frontend
 npm ci
-npm run dev
+VITE_API_TARGET=http://127.0.0.1:9080 npm run dev
 ```
 
-Mở **http://localhost:5173**.
+Mở **http://localhost:5173**. Với DB/schema mặc định `mems_*` và gateway `8080`, bỏ biến
+`VITE_API_TARGET` (mặc định của `vite.config.ts` là `http://127.0.0.1:8080`).
 
 | Tài khoản | Mật khẩu | Vai trò |
 |---|---|---|
@@ -93,12 +88,14 @@ Mở **http://localhost:5173**.
 | `sample_academic` | `Sample@123456` | Giáo vụ: lớp, gán giáo viên, gửi yêu cầu đóng |
 | `sample_head` | `Sample@123456` | Trưởng phòng ban: duyệt / mở lại lớp |
 
-> Dữ liệu mẫu ở bước 3 chỉ dành cho **dev/test**. Không nạp `15_sprint4_sample.sql`
-> lên môi trường thật.
+> Dữ liệu mẫu ở bước 2–3 chỉ dành cho **dev/test**. Không nạp `db.sql` hay seed
+> `mems_e2e_*` lên database thật.
 >
-> Nếu bạn nạp `15_sprint4_sample.sql` **trước lần đầu tiên** IdentityService khởi động,
-> các dòng gán role cho tài khoản mẫu sẽ không có tác dụng (role chưa tồn tại). Khi đó
-> chỉ cần chạy lại `15_sprint4_sample.sql` sau khi IdentityService đã khởi động lần đầu.
+> Repo này **không có** `15_sprint4_sample.sql` (tài liệu cũ còn nhắc tới): tài khoản mẫu
+> và dữ liệu auto-schedule nằm trong `db.sql`, dữ liệu D2–D5 nằm trong
+> `docs/phase-1/e2e/seed-d2-d5.sql`. Chỉ chạy seed sau khi IdentityService đã khởi động
+> lần đầu để role/permission tồn tại. Xem
+> [`docs/huong-dan-test-d2-d5.md`](docs/huong-dan-test-d2-d5.md).
 
 > Trên PowerShell, ký tự `<` không dùng để chuyển file được. Hãy chạy lệnh `mysql` trong
 > **cmd** (`cmd /c "mysql -u root -p < 01_identity_db.sql"`), **Git Bash**, hoặc mở file
@@ -114,10 +111,9 @@ Trình duyệt (localhost:5173)
         ▼
 Vite dev proxy  ──►  API Gateway (8080)
                           ├──►  IdentityService (8081) ──► mems_identity_db
-                          └──►  PeopleService (8082)   ──► mems_people_db
-
-ScheduleService (8083) ──► mems_schedule_db   (chưa nối gateway)
-FacilityService (8084) ──► mems_facility_db   (chưa nối gateway)
+                          ├──►  PeopleService (8082)   ──► mems_people_db
+                          ├──►  ScheduleService (8083) ──► mems_schedule_db
+                          └──►  FacilityService (8084) ──► mems_facility_db
 
 Eureka Server (8761) — chỉ cần khi chạy Docker Compose
 MySQL (3306) — mỗi service sở hữu database riêng
@@ -129,8 +125,8 @@ MySQL (3306) — mỗi service sở hữu database riêng
 | API Gateway | 8080 | Điểm vào duy nhất cho frontend |
 | IdentityService | 8081 | Xác thực, tổ chức, tài khoản, vai trò, quyền, module |
 | PeopleService | 8082 | Phòng ban, chức vụ, nhân sự, giáo viên, chuyên môn, học sinh, lớp |
-| ScheduleService | 8083 | Thời khoá biểu (chưa nối gateway) |
-| FacilityService | 8084 | Phòng học, thiết bị (chưa nối gateway) |
+| ScheduleService | 8083 | Thời khoá biểu, nháp xếp lịch, cấu hình lịch (đã nối gateway) |
+| FacilityService | 8084 | Phòng học, thiết bị, sự cố (đã nối gateway) |
 | Eureka Server | 8761 | Service registry (chỉ dùng khi chạy Docker) |
 | MySQL | 3306 | 4 database riêng: `mems_identity_db`, `mems_people_db`, `mems_schedule_db`, `mems_facility_db` |
 
@@ -143,14 +139,17 @@ MySQL (3306) — mỗi service sở hữu database riêng
 | `/api/v1/accounts/**`, `/api/v1/audit-logs/**`, `/api/v1/modules` | IdentityService | Console quản trị |
 | `/departments/**`, `/positions/**`, `/permissions/**` | PeopleService | Không có tiền tố `/api` |
 | `/students/**`, `/classes/**`, `/teachers/**`, `/specialties/**` | PeopleService | Đường dẫn gốc |
-| `/api/teachers/**`, `/api/specialties/**`, `/api/classes/**` | PeopleService | Alias có `/api`, gateway bỏ tiền tố (`StripPrefix=1`) |
+| `/api/teachers/**`, `/api/specialties/**`, `/api/subjects/**`, `/api/curricula/**`, `/api/classes/**`, `/api/notifications/**`, … | PeopleService | Alias có `/api`, gateway bỏ tiền tố (`StripPrefix=1`) |
+| `/api/departments/*/schedules/**`, `/api/schedules/**`, `/api/schedule-config/**` | ScheduleService | Lịch, nháp xếp lịch, cấu hình; gateway bỏ `/api` |
+| `/api/departments/*/facilities/**` | FacilityService | Phòng học/thiết bị; gateway bỏ `/api` |
 
-> Chỉ `teachers`, `specialties`, `classes` có alias `/api`. Các nhóm
-> `departments`, `positions`, `permissions`, `students` phải gọi **không** có `/api`.
->
-> `ScheduleService` và `FacilityService` chưa có route trên gateway. Muốn dùng phải gọi
-> thẳng cổng 8083/8084 hoặc bổ sung route vào
+> FE gọi chủ yếu qua `/api`. Nhiều controller People cũng phục vụ ở gốc
+> (`/departments`, `/positions`, `/permissions`, `/students`, …). Danh sách route chính xác:
 > `backend/APIGateway/src/main/resources/application.yml`.
+>
+> Khi chạy E2E bằng `docs/phase-1/e2e/run-services.sh`, gateway là **9080** (identity 9081,
+> people 9082, schedule 9083, facility 9084) — FE cần
+> `VITE_API_TARGET=http://127.0.0.1:9080`.
 
 ### Cấu trúc thư mục
 
@@ -166,7 +165,10 @@ Final_Project/
 ├── frontend/                # React + TypeScript + Vite
 ├── docs/                    # tài liệu API, migration, Sprint 4
 ├── scripts/                 # mở Cloudflare Quick Tunnel
-├── 01_…_15_*.sql            # schema, migration, dữ liệu mẫu
+├── 01_…_10_*.sql            # schema gốc (có DROP TABLE — chỉ chạy trên DB mới)
+├── db.sql                   # dump tổng hợp (chưa có bảng migration 51–59)
+├── docs/phase-1/migrations/ # migration 51 → 59
+├── docs/phase-1/e2e/        # script + seed cách ly mems_e2e_*
 ├── docker-compose.yml
 └── .env.example
 ```
@@ -193,8 +195,9 @@ Mỗi service có `pom.xml` và Maven Wrapper riêng, build độc lập; không
 
 ## 4. Chuẩn bị database
 
-Dự án **không dùng** Flyway/Liquibase. Schema nằm trong các file SQL ở thư mục gốc và
-phải chạy **theo đúng thứ tự số**.
+Dự án **không dùng** Flyway/Liquibase. Schema nằm trong các file SQL ở thư mục gốc
+(`01`–`10`, chạy theo thứ tự số), các migration mới nằm ở `docs/phase-1/migrations`
+(`51`–`59`). `db.sql` là dump tổng hợp để nạp nhanh DB dev/test.
 
 ### 4.1. Các file SQL
 
@@ -210,21 +213,22 @@ phải chạy **theo đúng thứ tự số**.
 | `08_facility_department_access.sql` | `mems_facility_db` | Gắn phòng ban cho phòng học |
 | `09_schedule_department_access.sql` | `mems_schedule_db` | Gắn phòng ban cho buổi học |
 | `10_identity_permission_module.sql` | `mems_identity_db` | Gắn quyền với module, trạng thái module theo tổ chức |
-| `11_people_student_class.sql` | `mems_people_db` | `department_module`, `student`, `school_class`, `class_student` |
-| `12_people_member_username.sql` | `mems_people_db` | Lưu username hiển thị của thành viên |
-| `13_people_sprint4.sql` | `mems_people_db` | Hồ sơ giáo viên, chuyên môn, vòng đời lớp, yêu cầu đóng lớp |
-| `14_identity_sprint4_permissions.sql` | `mems_identity_db` | Bổ sung quyền Sprint 4 (`CLASS_*`, `PEOPLE_*`, …) |
-| `15_sprint4_sample.sql` | cả hai DB | **Chỉ dev/test**: tổ chức mẫu, tài khoản mẫu, chức vụ, lớp |
+| `docs/phase-1/migrations/51_…59_*.sql` | `mems_people_db`, `mems_schedule_db` | Chương trình đào tạo, môn học, chuyên môn, cấu hình lịch, nháp lịch |
+| `docs/phase-1/e2e/seed-*.sql` | `mems_e2e_*` | **Chỉ dev/test**: auto-schedule + dữ liệu D2–D5 |
 
-Tất cả script từ `06` trở đi đều **idempotent** (chạy lại không lỗi, không xoá dữ liệu).
-Tuyệt đối không tự ý `DROP TABLE` / `DROP DATABASE` hoặc đổi
-`spring.jpa.hibernate.ddl-auto` thành `create` / `create-drop`.
+> Tài liệu cũ nhắc tới `11_…15_*.sql` / `15_sprint4_sample.sql` — **không có file nào như
+> vậy trong repo**. Dùng `db.sql` hoặc các seed trong `docs/phase-1/e2e/`.
+
+Các script `06`–`10` viết theo hướng idempotent; `01`–`05` có `DROP TABLE` nên **chỉ chạy
+trên DB mới**. Tuyệt đối không tự ý `DROP TABLE` / `DROP DATABASE` trên DB có dữ liệu và
+không đổi `spring.jpa.hibernate.ddl-auto` thành `create` / `create-drop`. `db.sql` chưa gồm
+bảng của migration `51`–`59`.
 
 ### 4.2. Cài mới (database trống)
 
 ```bash
-mysql -u root -p --default-character-set=utf8mb4 < 01_identity_db.sql
-# … lần lượt đến 15_sprint4_sample.sql
+mysql -u root -p --default-character-set=utf8mb4 < db.sql
+# Hoặc chạy 01 → 10 theo thứ tự rồi áp migration 51 → 59 trong docs/phase-1/migrations.
 ```
 
 Có thể mở từng file bằng MySQL Workbench rồi bấm Execute.
@@ -238,21 +242,19 @@ bổ sung, theo thứ tự:
 # Identity
 mysql -u root -p < 06_identity_department_access.sql
 mysql -u root -p < 10_identity_permission_module.sql
-mysql -u root -p < 14_identity_sprint4_permissions.sql
 
 # People
 mysql -u root -p < 07_people_department_access.sql
-mysql -u root -p < 11_people_student_class.sql
-mysql -u root -p < 12_people_member_username.sql
-mysql -u root -p < 13_people_sprint4.sql
 
-# Facility / Schedule (nếu dùng)
+# Facility / Schedule
 mysql -u root -p < 08_facility_department_access.sql
 mysql -u root -p < 09_schedule_department_access.sql
+
+# Migration mới 51 → 59: docs/phase-1/migrations (có 51_52_precheck.sql để kiểm tra trước)
 ```
 
-> **Sao lưu trước khi chạy** ở môi trường dùng chung. Chạy `13` và `14` **trước khi**
-> deploy bản backend mới. Hướng dẫn chi tiết: `docs/sprint4-migration.md`.
+> **Sao lưu trước khi chạy** ở môi trường dùng chung. Áp migration **trước khi** deploy bản
+> backend mới. Hướng dẫn Sprint 4: `docs/sprint4-migration.md`.
 
 ### 4.4. Kiểm tra nhanh sau khi nạp
 
@@ -428,13 +430,18 @@ npm run dev
 
 Mở **http://localhost:5173** (đừng dùng `127.0.0.1:5173` — Vite lắng nghe IPv6).
 
-`vite.config.ts` proxy các nhóm đường dẫn `/api`, `/departments`, `/positions`,
-`/permissions`, `/students`, `/classes` sang gateway `http://127.0.0.1:8080`. Nhờ vậy
-trình duyệt không vướng CORS khi phát triển.
+`vite.config.ts` proxy 4 tiền tố `/api`, `/departments`, `/positions`, `/permissions`
+sang gateway; mặc định `http://127.0.0.1:8080`. Nhờ vậy trình duyệt không vướng CORS khi
+phát triển. Các nhóm lịch/cơ sở vật chất đi qua `/api` (xem route ở mục 2).
 
-Muốn trỏ sang backend khác (ví dụ tunnel/remote), đặt biến môi trường thay vì sửa file:
+Muốn trỏ sang backend khác, đặt biến môi trường **`VITE_API_TARGET`** thay vì sửa file
+(`VITE_API_PROXY_TARGET` trong tài liệu cũ là sai):
 
 ```bash
+# E2E với 5 service qua docs/phase-1/e2e/run-services.sh
+VITE_API_TARGET=http://127.0.0.1:9080 npm run dev
+
+# Tunnel/remote
 VITE_API_TARGET=https://xxx.trycloudflare.com npm run dev
 ```
 
@@ -469,7 +476,10 @@ Chạy test từng module bằng Maven Wrapper:
   phủ trùng mã/email, tìm kiếm không dấu, phân trang, chuyển trạng thái lớp, job tự động,
   luồng đóng/duyệt/từ chối/mở lại, cách ly tổ chức, 401/403.
 - `IdentityService`: 2 test.
-- Các module còn lại: build xanh, chưa có test nghiệp vụ.
+- `ScheduleService`: test rules/solver/draft/config và `AutoScheduleControllerTest` (kiểm
+  chứng `/auto-generate` mặc định `dryRun=true`). Chạy bằng
+  `(cd backend/ScheduleService && ./mvnw test)`.
+- `FacilityService` / `APIGateway`: build xanh, ít test nghiệp vụ.
 - Test backend **không cần MySQL thật** (dùng H2 trong bộ nhớ).
 
 ### Frontend
@@ -480,6 +490,9 @@ npm run lint
 npm test
 npm run build
 ```
+
+> Trên Windows, Vitest có thể timeout khi chạy song song mặc định; dùng
+> `npm run test -- --maxWorkers=2` (đã kiểm chứng 589/589 test xanh).
 
 ### CI
 
@@ -492,8 +505,8 @@ npm run build
 
 ## 9. Dữ liệu mẫu và gọi thử API
 
-`15_sprint4_sample.sql` tạo tổ chức **Trường THPT Mẫu MEMS**
-(`11111111-1111-4111-8111-111111111111`) với:
+`db.sql` (dump dev/test) chứa tổ chức **Trường THPT Mẫu MEMS**
+(`11111111-1111-4111-8111-111111111111`) với các tài khoản:
 
 | Tài khoản | Mật khẩu | Vai trò / chức vụ | Quyền chính |
 |---|---|---|---|
@@ -508,6 +521,11 @@ Kịch bản HTTP đầy đủ (đăng nhập → tạo chuyên môn → tạo g
 viên → huỷ lớp → yêu cầu đóng → duyệt → mở lại) nằm trong
 [`docs/sprint4-manual-scenario.http`](docs/sprint4-manual-scenario.http). Mở bằng
 IntelliJ HTTP Client hoặc VS Code REST Client.
+
+Riêng backlog D2–D5 dùng seed riêng trên 4 schema `mems_e2e_*` với các tài khoản
+`e2e_owner` / `e2e_teacher1` / `e2e_student` (mật khẩu `Sample@123456`), gateway `9080`.
+Làm theo [`docs/huong-dan-test-d2-d5.md`](docs/huong-dan-test-d2-d5.md); không gọi
+`/auto-generate` thiếu `dryRun=true` và không bấm “Xác nhận xếp lịch”.
 
 Ví dụ gọi nhanh sau khi có token:
 
@@ -531,6 +549,10 @@ curl -s "http://localhost:8080/api/classes?page=1&size=20" \
 
 | File | Nội dung |
 |---|---|
+| [`docs/huong-dan-test-d2-d5.md`](docs/huong-dan-test-d2-d5.md) | **Bắt đầu từ đây**: hướng dẫn test D2–D5 bằng dữ liệu mẫu `mems_e2e_*` |
+| [`docs/scope-backlog-2026-11-28.md`](docs/scope-backlog-2026-11-28.md) | Trạng thái D1–D6 và quyết định phase 1 |
+| [`docs/phase-1/e2e/TEST-DATA.md`](docs/phase-1/e2e/TEST-DATA.md) | Tạo schema e2e, seed auto-schedule, chạy 5 service |
+| [`docs/adr/0004-auto-schedule-khong-ghi-khi-chua-xac-nhan.md`](docs/adr/0004-auto-schedule-khong-ghi-khi-chua-xac-nhan.md) | Vì sao `/auto-generate` mặc định `dryRun=true` |
 | [`docs/sprint4-api.md`](docs/sprint4-api.md) | Hợp đồng API Sprint 4: endpoint, quyền, request/response, mã lỗi |
 | [`docs/sprint4-fe-handoff.md`](docs/sprint4-fe-handoff.md) | Hướng dẫn frontend dựng giao diện Sprint 4 |
 | [`docs/sprint4-feature-file-map.md`](docs/sprint4-feature-file-map.md) | Chức năng ↔ file nguồn |
@@ -563,8 +585,8 @@ Mô hình nhóm đang dùng: **frontend trên Vercel** → **Cloudflare Quick Tu
    `frontend/vercel.json`. Sau đó commit + push để Vercel deploy lại.
 3. Tunnel Quick của Cloudflare đổi URL mỗi lần khởi động lại → phải chạy lại script và
    commit `frontend/vercel.json` mỗi lần đổi.
-4. Trước khi deploy backend mới: chạy migration (`06`, `10`, `14`, `07`, `11`, `12`,
-   `13`) trên database đích.
+4. Trước khi deploy backend mới: chạy các script bổ sung `06`, `10`, `07`, `08`, `09`
+   rồi migration `51`–`59` trong `docs/phase-1/migrations` trên database đích.
 5. Đặt biến môi trường trên máy chủ, không hardcode URL/secret trong source.
 
 ---
@@ -580,7 +602,8 @@ Mô hình nhóm đang dùng: **frontend trên Vercel** → **Cloudflare Quick Tu
 | Lỗi cú pháp ở `DEFAULT (UUID())` | MySQL cũ hơn 8.0.16. Nâng cấp MySQL. |
 | `Access denied for user` | `DB_USERNAME` / `DB_PASSWORD` sai hoặc chưa đặt trong đúng cửa sổ terminal. |
 | Đăng nhập `platform_admin` sai mật khẩu | Mã hiện tại không đặt lại mật khẩu. Đổi mật khẩu tài khoản cũ (xem mục 13) hoặc bật `SUPER_ADMIN_BOOTSTRAP_*` trên môi trường dev để tạo tài khoản mới. |
-| Đăng nhập tài khoản mẫu trả 403 “no assigned roles” | `15_sprint4_sample.sql` chạy trước khi IdentityService tạo role. Chạy lại script 15. |
+| Đăng nhập tài khoản mẫu trả 403 “no assigned roles” | Seed chạy trước khi IdentityService tạo role. Chạy lại seed (`db.sql` hoặc `docs/phase-1/e2e/seed-d2-d5.sql`) sau khi IdentityService đã khởi động. |
+| FE gọi nhầm cổng / 404 khi test E2E | Dùng `VITE_API_TARGET` (không phải `VITE_API_PROXY_TARGET`); gateway E2E của `run-services.sh` là `9080`. |
 | Gọi API trả 503 `IDENTITY_UNAVAILABLE` | IdentityService chưa chạy, thiếu `INTERNAL_API_KEY` khớp giữa hai service, hoặc chưa chạy `06_identity_department_access.sql` (thiếu cột `provisioned_by`). |
 | Gọi API trả 403 `FORBIDDEN` | Tài khoản thiếu quyền, hoặc giáo viên nằm ngoài phòng ban của người gọi. |
 | 409 `DATA_CHANGED` / `STATUS_CHANGED` | Gửi `version` cũ. Tải lại bản ghi rồi thao tác lại, không ghi đè. Lớp có `startDate` đã qua sẽ tự chuyển trạng thái và tăng `version` khi đọc danh sách. |
@@ -625,10 +648,12 @@ Mô hình nhóm đang dùng: **frontend trên Vercel** → **Cloudflare Quick Tu
 
 ## 14. Hạn chế đã biết
 
-- **Giao diện Sprint 4 chưa có** (giáo viên, chuyên môn, gán giáo viên, đóng lớp). Chỉ
-  mới có tài liệu hợp đồng và hướng dẫn FE.
-- **ScheduleService và FacilityService** có mã nguồn nhưng chưa nối vào gateway và chưa
-  có nghiệp vụ Sprint 4.
+- **Giao diện Sprint 4** (giáo viên, chuyên môn, gán giáo viên, đóng lớp) đã có trong
+  frontend hiện tại; `docs/sprint4-fe-handoff.md` chỉ là tài liệu tra cứu.
+- **ScheduleService và FacilityService** đã nối gateway, dùng được từ FE. Riêng luồng nháp
+  `/schedules/drafts` mới có BE, chưa có UI hoàn chỉnh.
+- **Auto-schedule**: `/auto-generate` đã deprecated và mặc định `dryRun=true` — chỉ ghi DB
+  khi truyền rõ `dryRun=false` sau khi xác nhận nháp. Khi test không bấm “Xác nhận xếp lịch”.
 - **Epic 12 (phân công giáo viên)** chưa triển khai. Sprint 4 chỉ kiểm tra module
   `TEACHER_ASSIGNMENT`; nếu module bật, API gán trực tiếp trả
   `409 TEACHER_ASSIGNMENT_MODULE_ACTIVE`.
