@@ -13,14 +13,43 @@ interface ConsoleMenuProps {
   onSelect?: () => void;
 }
 
+/** Một nhóm liên kết trong menu, theo thứ tự xuất hiện đầu tiên. */
+export interface ConsoleMenuGroup {
+  label: string;
+  items: readonly ConsoleMenuItem[];
+}
+
+/**
+ * Gom item theo `group`, giữ thứ tự first-seen.
+ *
+ * Trả `[]` khi không có nhóm hoặc chỉ có 1 nhóm để menu phẳng không bị dư
+ * một tiêu đề nhóm đơn lẻ. Item không khai báo `group` bị bỏ qua trong bước
+ * gom — khi đó `ConsoleMenu` rơi về danh sách phẳng như cũ.
+ */
+export function groupMenuItems(items: readonly ConsoleMenuItem[]): ConsoleMenuGroup[] {
+  const groups = new Map<string, ConsoleMenuItem[]>();
+  for (const item of items) {
+    if (!item.group) continue;
+    const bucket = groups.get(item.group);
+    if (bucket) {
+      bucket.push(item);
+    } else {
+      groups.set(item.group, [item]);
+    }
+  }
+  if (groups.size <= 1) return [];
+  return Array.from(groups, ([label, groupItems]) => ({ label, items: groupItems }));
+}
+
 /**
  * Menu điều hướng của khung console.
  *
  * Dùng CHUNG cho cả cột bên (>=1024px) và `Drawer` (<1024px) để hai chỗ không
  * bao giờ lệch nhau — cả hai đều nhận cùng một mảng `items`.
  *
- * Đây là danh sách liên kết thật (`nav > ul > li > a`): mỗi mục dẫn tới một URL
- * nên `aria-current="page"` đúng ngữ nghĩa.
+ * Mỗi mục vẫn là liên kết thật (`a`) với `aria-current="page"`. Khi có từ 2
+ * nhóm trở lên, liên kết được bọc trong `div[role=group]` có nhãn, còn nhãn
+ * hiển thị thì `aria-hidden` để không bị đọc trùng.
  *
  * Màu/kích thước lấy từ CSS variable của theme — xem `ConsoleMenu.css`.
  */
@@ -30,34 +59,52 @@ export default function ConsoleMenu({
   selectedKey,
   onSelect,
 }: ConsoleMenuProps) {
+  const grouped = groupMenuItems(items);
+
+  const renderLink = (item: ConsoleMenuItem) => {
+    const isSelected = selectedKey === item.key;
+    return (
+      <li key={item.key}>
+        <AppLink
+          to={item.path}
+          className="mems-console-menu__link"
+          hasUnderline={false}
+          // Màu/độ đậm do Link tự đặt; CSS lo nền, nhấn và khoảng cách.
+          color={isSelected ? 'accent' : 'primary'}
+          weight={isSelected ? 'semibold' : 'medium'}
+          aria-current={isSelected ? 'page' : undefined}
+          onClick={onSelect}
+        >
+          {item.icon ? (
+            <span className="mems-console-menu__icon" aria-hidden="true">
+              {item.icon}
+            </span>
+          ) : null}
+          <span className="mems-console-menu__label">{item.label}</span>
+        </AppLink>
+      </li>
+    );
+  };
+
   return (
     <nav aria-label={menuAriaLabel} className="mems-console-menu">
-      <ul className="mems-console-menu__list">
-        {items.map((item) => {
-          const isSelected = selectedKey === item.key;
-          return (
-            <li key={item.key}>
-              <AppLink
-                to={item.path}
-                className="mems-console-menu__link"
-                hasUnderline={false}
-                // Màu/độ đậm do Link tự đặt; CSS lo nền, nhấn và khoảng cách.
-                color={isSelected ? 'accent' : 'primary'}
-                weight={isSelected ? 'semibold' : 'medium'}
-                aria-current={isSelected ? 'page' : undefined}
-                onClick={onSelect}
-              >
-                {item.icon ? (
-                  <span className="mems-console-menu__icon" aria-hidden="true">
-                    {item.icon}
-                  </span>
-                ) : null}
-                <span className="mems-console-menu__label">{item.label}</span>
-              </AppLink>
-            </li>
-          );
-        })}
-      </ul>
+      {grouped.length === 0 ? (
+        <ul className="mems-console-menu__list">{items.map(renderLink)}</ul>
+      ) : (
+        grouped.map((group) => (
+          <div
+            key={group.label}
+            role="group"
+            aria-label={group.label}
+            className="mems-console-menu__group"
+          >
+            <p className="mems-console-menu__group-label" aria-hidden="true">
+              {group.label}
+            </p>
+            <ul className="mems-console-menu__list">{group.items.map(renderLink)}</ul>
+          </div>
+        ))
+      )}
     </nav>
   );
 }

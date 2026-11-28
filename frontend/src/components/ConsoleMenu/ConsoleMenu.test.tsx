@@ -1,12 +1,20 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ConsoleMenuItem } from '../../features/admin/consoleMenu';
-import ConsoleMenu from './ConsoleMenu';
+import ConsoleMenu, { groupMenuItems } from './ConsoleMenu';
 
 const items: ConsoleMenuItem[] = [
   { key: 'phong-ban', label: 'Phòng ban', path: '/to-chuc', exact: true },
   { key: 'chuc-vu', label: 'Chức vụ', path: '/to-chuc/chuc-vu', exact: true },
+];
+
+const groupedItems: ConsoleMenuItem[] = [
+  { key: 'trang-ca-nhan', label: 'Trang cá nhân', path: '/dao-tao/trang-ca-nhan', group: 'Cá nhân' },
+  { key: 'ho-so', label: 'Hồ sơ', path: '/dao-tao/giao-vien/cua-toi', group: 'Cá nhân' },
+  { key: 'giao-vien', label: 'Giáo viên', path: '/dao-tao/giao-vien', group: 'Quản lý' },
+  { key: 'lich', label: 'Lịch', path: '/dao-tao/lich', group: 'Lịch' },
 ];
 
 function renderMenu(selectedKey: string | null) {
@@ -41,5 +49,63 @@ describe('ConsoleMenu', () => {
 
     expect(screen.getByRole('link', { name: 'Phòng ban' })).not.toHaveAttribute('aria-current');
     expect(screen.getByRole('link', { name: 'Chức vụ' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('gom theo group theo thứ tự first-seen, giữ thứ tự link và aria-current', () => {
+    expect(groupMenuItems(groupedItems).map((g) => g.label)).toEqual([
+      'Cá nhân', 'Quản lý', 'Lịch',
+    ]);
+
+    render(
+      <MemoryRouter>
+        <ConsoleMenu items={groupedItems} menuAriaLabel="Menu Đào tạo" selectedKey="lich" />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual([
+      'Cá nhân', 'Quản lý', 'Lịch',
+    ]);
+    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual([
+      'Trang cá nhân', 'Hồ sơ', 'Giáo viên', 'Lịch',
+    ]);
+    expect(screen.getByRole('link', { name: 'Lịch' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('không tạo group cho danh sách phẳng', () => {
+    renderMenu('phong-ban');
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+  });
+
+  it('không tạo group khi chỉ có 1 nhóm', () => {
+    render(
+      <MemoryRouter>
+        <ConsoleMenu
+          items={[{ key: 'only', label: 'Một mục', path: '/mot', group: 'Đơn' }]}
+          menuAriaLabel="Menu một nhóm"
+          selectedKey={null}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Một mục' })).toBeInTheDocument();
+  });
+
+  it('vẫn gọi onSelect khi bấm link trong group', async () => {
+    const onSelect = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <ConsoleMenu
+          items={groupedItems}
+          menuAriaLabel="Menu Đào tạo"
+          selectedKey={null}
+          onSelect={onSelect}
+        />
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('link', { name: 'Lịch' }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
   });
 });

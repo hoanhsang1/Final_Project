@@ -11,6 +11,25 @@
   padding-inline: var(--spacing-2);
 }
 
+/* Nhóm: chỉ hiện khi có từ 2 nhóm; nhóm đầu không có margin thừa. */
+.mems-console-menu__group {
+  margin-block-start: var(--spacing-4);
+}
+
+.mems-console-menu__group:first-child {
+  margin-block-start: 0;
+}
+
+.mems-console-menu__group-label {
+  margin-block: 0 var(--spacing-1);
+  padding-inline: var(--spacing-3);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-supporting, var(--font-size-body, 12px));
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .mems-console-menu__list {
   display: flex;
   flex-direction: column;
@@ -43,13 +62,18 @@
   background: var(--color-accent-muted);
 }
 
+/* Hover không được lấn nền active. */
+.mems-console-menu__link[aria-current='page']:hover {
+  background: var(--color-accent-muted);
+}
+
 .mems-console-menu__link[aria-current='page']::before {
   content: '';
   position: absolute;
   left: 0;
   top: 50%;
   width: 3px;
-  height: 18px;
+  height: calc(100% - 16px);
   transform: translateY(-50%);
   border-radius: 999px;
   background: var(--color-accent);

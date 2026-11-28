@@ -89,6 +89,8 @@ export interface ConsoleMenuItem {
   path: string;
   /** Icon điều hướng (tùy chọn, dùng cho shell điều hướng). */
   icon?: ReactNode;
+  /** Nhãn nhóm hiển thị trên menu; cùng nhóm → đứng cạnh nhau. */
+  group?: string;
   /**
    * Chỉ match đúng đường dẫn này (không match đường dẫn con).
    *
