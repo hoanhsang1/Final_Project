@@ -1,7 +1,7 @@
 # ADR-0004 — Auto-schedule không ghi DB khi chưa xác nhận
 
 - **Ngày:** 28/11/2026
-- **Trạng thái:** Accepted (nguyên tắc đã chốt; code chưa đổi)
+- **Trạng thái:** Accepted (nguyên tắc đã chốt và đã áp dụng tại commit `9c8dc7a`)
 
 ## Bối cảnh
 
@@ -22,7 +22,7 @@ Tuy nhiên endpoint cũ `/schedules/departments/{d}/auto-generate` đã `@Deprec
 
 ## Hệ quả / rủi ro
 
-- Chưa sửa code trong ADR này; cần một plan riêng có test RED→GREEN cho việc đổi default.
+- Đã đổi `defaultValue` thành `"true"` theo test RED→GREEN tại commit `9c8dc7a`; endpoint vẫn nhận `dryRun=false` từ client cũ nên không mất khả năng ghi khi được yêu cầu rõ ràng.
 - FE `AutoSchedulePage` đang gửi `sessionsPerWeek`/`sessionMinutes` nhưng `buildPayload` không gửi `auto`, còn `AutoScheduleRequest` không có 3 field đó — cần đối chiếu khi lập plan.
 - Migration `59_schedule_draft.sql` ghi `DRAFT ONLY — DO NOT RUN AUTOMATICALLY`; không tự apply.
 - Nguồn liên quan: `../scope-backlog-2026-11-28.md` (D5), `../trang-thai-hien-tai-2026-11-26.md`.
