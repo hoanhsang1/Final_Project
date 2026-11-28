@@ -14,7 +14,7 @@
 
 - Nhánh gộp: `feat/combine-fe-be-all-in-one-20261128`, tách từ `chore/role-page-gaps-20261127` @ `ec1ea98`.
 - Không đẩy `origin/main`; chỉ push nhánh gộp khi user yêu cầu.
-- Giữ nguyên tuyệt đối `frontend/src/**`, `frontend/package.json`, `frontend/vite.config.ts`, `frontend/vitest.config.ts`, `frontend/tsconfig*.json` so với `ec1ea98`; nếu phải sửa các file này, dừng và hỏi lại user. Ngoại lệ duy nhất: `frontend/.env.example` được đồng bộ từ all-in-one theo design doc.
+- Giữ nguyên tuyệt đối `frontend/src/**`, `frontend/package.json`, `frontend/vite.config.ts`, `frontend/tsconfig*.json` so với `ec1ea98`; nếu phải sửa các file này, dừng và hỏi lại user. (Vitest config nằm trong `vite.config.ts`, không có file `frontend/vitest.config.ts`.) Ngoại lệ duy nhất: `frontend/.env.example` được đồng bộ từ all-in-one theo design doc.
 - Không copy FE từ `origin/main` hoặc `origin/test/all-in-one`.
 - Tài khoản smoke: `e2e_owner` / `Sample@123456`, `e2e_teacher1`, `e2e_student`. Không dùng `demo_owner`, `vyvy`, `demo_student`.
 - Không dùng departmentId `965f9d17-…` hay classId `9f05ed1c-…` của nhánh cũ.
@@ -69,7 +69,7 @@ Expected: `git status --short` chỉ liệt kê file backend/hạ tầng; không
 - [ ] **Step 3: Kiểm tra FE không đổi và BE khớp nguồn**
 
 ```powershell
-git diff --exit-code ec1ea98 -- frontend/src frontend/package.json frontend/vite.config.ts frontend/vitest.config.ts frontend/tsconfig.json frontend/tsconfig.node.json
+git diff --exit-code ec1ea98 -- frontend/src frontend/package.json frontend/vite.config.ts frontend/tsconfig.json frontend/tsconfig.node.json
 git diff --exit-code origin/test/all-in-one -- backend
 git diff --exit-code origin/test/all-in-one -- frontend/.env.example
 ```
@@ -263,7 +263,7 @@ Expected: không còn process nào listening sau khi dừng script/FE; không c�
 
 ```powershell
 git status --short
-git diff --exit-code ec1ea98 -- frontend/src frontend/package.json frontend/vite.config.ts frontend/vitest.config.ts frontend/tsconfig.json frontend/tsconfig.node.json
+git diff --exit-code ec1ea98 -- frontend/src frontend/package.json frontend/vite.config.ts frontend/tsconfig.json frontend/tsconfig.node.json
 git log --oneline -5
 ```
 
