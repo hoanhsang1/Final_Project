@@ -22,11 +22,13 @@ export interface ConsoleMenuGroup {
 /**
  * Gom item theo `group`, giữ thứ tự first-seen.
  *
- * Trả `[]` khi không có nhóm hoặc chỉ có 1 nhóm để menu phẳng không bị dư
- * một tiêu đề nhóm đơn lẻ. Item không khai báo `group` bị bỏ qua trong bước
- * gom — khi đó `ConsoleMenu` rơi về danh sách phẳng như cũ.
+ * Trả `[]` khi không có nhóm, chỉ có 1 nhóm, hoặc có bất kỳ item nào không
+ * khai báo `group` — `ConsoleMenu` khi đó render toàn bộ `items` dạng phẳng,
+ * không mục nào bị rớt.
  */
 export function groupMenuItems(items: readonly ConsoleMenuItem[]): ConsoleMenuGroup[] {
+  if (items.some((item) => !item.group)) return [];
+
   const groups = new Map<string, ConsoleMenuItem[]>();
   for (const item of items) {
     if (!item.group) continue;

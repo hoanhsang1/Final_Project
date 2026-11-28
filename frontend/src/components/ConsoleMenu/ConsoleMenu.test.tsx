@@ -91,6 +91,25 @@ describe('ConsoleMenu', () => {
     expect(screen.getByRole('link', { name: 'Một mục' })).toBeInTheDocument();
   });
 
+  it('item không có group trong menu đã có nhóm vẫn render (rơi về phẳng)', () => {
+    const mixedItems: ConsoleMenuItem[] = [
+      { key: 'a', label: 'Có group A', path: '/a', group: 'Nhóm A' },
+      { key: 'b', label: 'Không group', path: '/b' },
+      { key: 'c', label: 'Có group C', path: '/c', group: 'Nhóm B' },
+    ];
+
+    render(
+      <MemoryRouter>
+        <ConsoleMenu items={mixedItems} menuAriaLabel="Menu hỗn hợp" selectedKey={null} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual([
+      'Có group A', 'Không group', 'Có group C',
+    ]);
+  });
+
   it('vẫn gọi onSelect khi bấm link trong group', async () => {
     const onSelect = vi.fn();
     const user = userEvent.setup();
