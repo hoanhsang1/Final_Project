@@ -6,6 +6,7 @@ import type { ConsoleMenuItem } from '../../features/admin/consoleMenu';
 import { logout } from '../../features/auth/authApi';
 import { useAuthStore } from '../../stores/authStore';
 import ConsoleMenu from '../ConsoleMenu/ConsoleMenu';
+import NotificationBell from '../NotificationBell/NotificationBell';
 import './ConsoleShell.css';
 
 /** `id` của vùng nội dung chính — đích nhảy của skip link (WCAG 2.4.1). */
@@ -153,6 +154,7 @@ export default function ConsoleShell({
         </div>
 
         <div className="mems-console__header-end">
+          <NotificationBell />
           {username ? (
             <Text type="supporting" color="secondary" className="mems-console__username">
               {username}

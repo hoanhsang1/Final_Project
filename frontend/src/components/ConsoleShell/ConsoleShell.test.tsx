@@ -11,6 +11,10 @@ vi.mock('../../features/auth/authApi', () => ({
   logout: () => logoutMock(),
 }));
 
+vi.mock('../NotificationBell/NotificationBell', () => ({
+  default: () => <button type="button">Thông báo</button>,
+}));
+
 const ITEMS: readonly ConsoleMenuItem[] = [
   { key: 'phong-ban', label: 'Phòng ban', path: '/to-chuc', exact: true },
   { key: 'chuc-vu', label: 'Chức vụ', path: '/to-chuc/chuc-vu', exact: true },

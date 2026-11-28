@@ -1,8 +1,11 @@
 package com.mems.service;
 
+import com.mems.client.PeopleNotificationClient;
 import com.mems.exception.AppException;
 import com.mems.exception.ErrorCode;
-import org.springframework.http.HttpStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -16,13 +19,23 @@ import java.util.*;
 @Service
 public class AccountService {
 
+    private static final Logger log = LoggerFactory.getLogger(AccountService.class);
+
     private final JdbcTemplate jdbc;
     private final PasswordEncoder passwordEncoder;
+    private final PeopleNotificationClient notificationClient;
     private final SecureRandom random = new SecureRandom();
 
     public AccountService(JdbcTemplate jdbc, PasswordEncoder passwordEncoder) {
+        this(jdbc, passwordEncoder, null);
+    }
+
+    @Autowired
+    public AccountService(JdbcTemplate jdbc, PasswordEncoder passwordEncoder,
+                          @Autowired(required = false) PeopleNotificationClient notificationClient) {
         this.jdbc = jdbc;
         this.passwordEncoder = passwordEncoder;
+        this.notificationClient = notificationClient;
     }
 
     @Transactional(readOnly = true)
@@ -263,6 +276,7 @@ public class AccountService {
             jdbc.update("UPDATE account SET password_hash = ?, must_change_password = TRUE WHERE id = ?",
                 passwordEncoder.encode(newPassword), accountId);
             revokeSessions(accountId);
+            notifyPasswordReset(accountId);
             return Map.of();
         }
 
@@ -270,7 +284,22 @@ public class AccountService {
         jdbc.update("UPDATE account SET password_hash = ?, must_change_password = TRUE WHERE id = ?",
             passwordEncoder.encode(tempPassword), accountId);
         revokeSessions(accountId);
+        notifyPasswordReset(accountId);
         return Map.of("temporaryPassword", tempPassword);
+    }
+
+    private void notifyPasswordReset(String accountId) {
+        if (notificationClient == null) return;
+        try {
+            String orgId = jdbc.queryForObject("SELECT org_id FROM account WHERE id = ?", String.class, accountId);
+            if (orgId == null || orgId.isBlank()) return;
+            notificationClient.notify(orgId, accountId, "PASSWORD_RESET",
+                "Mật khẩu đã được đặt lại",
+                "Mật khẩu tài khoản của bạn đã được đặt lại. Vui lòng đăng nhập và đổi mật khẩu.",
+                "ACCOUNT", accountId);
+        } catch (RuntimeException ex) {
+            log.warn("Failed to send password reset notification accountId={}: {}", accountId, ex.toString());
+        }
     }
 
     /** Đặt lại mật khẩu phải thu hồi mọi phiên đăng nhập cũ. */

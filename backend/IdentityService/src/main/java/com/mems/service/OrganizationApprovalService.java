@@ -9,6 +9,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mems.client.PeopleNotificationClient;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,11 +23,20 @@ import java.util.UUID;
 public class OrganizationApprovalService {
 
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Logger log = LoggerFactory.getLogger(OrganizationApprovalService.class);
 
     private final JdbcTemplate jdbc;
+    private final PeopleNotificationClient notificationClient;
 
     public OrganizationApprovalService(JdbcTemplate jdbc) {
+        this(jdbc, null);
+    }
+
+    @Autowired
+    public OrganizationApprovalService(JdbcTemplate jdbc,
+                                       @Autowired(required = false) PeopleNotificationClient notificationClient) {
         this.jdbc = jdbc;
+        this.notificationClient = notificationClient;
     }
 
     public void recordAudit(String orgId, String actorId, String action, String entityType, String entityId) {
@@ -262,6 +275,8 @@ public class OrganizationApprovalService {
         );
 
         recordAudit(orgId, actorId, "ORG_APPROVED", "ORGANIZATION", orgId);
+        notifyOwners(orgId, "ORG_APPROVED", "Tổ chức đã được duyệt",
+            "Tổ chức của bạn đã được duyệt.");
     }
 
     @Transactional
@@ -304,6 +319,8 @@ public class OrganizationApprovalService {
         );
 
         recordAudit(orgId, actorId, "ORG_REJECTED", "ORGANIZATION", orgId, reasonDetails(reason));
+        notifyOwners(orgId, "ORG_REJECTED", "Tổ chức bị từ chối",
+            reason == null || reason.isBlank() ? "Tổ chức của bạn đã bị từ chối." : "Tổ chức của bạn đã bị từ chối. Lý do: " + reason.trim());
     }
 
     @Transactional
@@ -387,6 +404,29 @@ public class OrganizationApprovalService {
 
         recordAudit(orgId, actorId, "ORG_MODULES_UPDATED", "ORGANIZATION", orgId,
             Map.of("modules", modules));
+    }
+
+    private void notifyOwners(String orgId, String type, String title, String body) {
+        if (notificationClient == null) return;
+        try {
+            List<String> ownerIds = jdbc.queryForList(
+                """
+                SELECT a.id
+                FROM account a
+                JOIN account_role ar ON ar.account_id = a.id
+                JOIN role r ON r.id = ar.role_id
+                WHERE a.org_id = ?
+                  AND r.code IN ('ORG_OWNER', 'OWNER')
+                """,
+                String.class,
+                orgId
+            );
+            for (String ownerId : ownerIds) {
+                notificationClient.notify(orgId, ownerId, type, title, body, "ORGANIZATION", orgId);
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Failed to send organization notification orgId={} type={}: {}", orgId, type, ex.toString());
+        }
     }
 
     private Map<String, Object> reasonDetails(String reason) {

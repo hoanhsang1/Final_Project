@@ -1,5 +1,6 @@
 package com.mems.service;
 
+import com.mems.client.PeopleNotificationClient;
 import com.mems.exception.AppException;
 import com.mems.exception.ErrorCode;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +28,7 @@ class AccountServiceTest {
 
     private JdbcTemplate jdbc;
     private PasswordEncoder encoder;
+    private PeopleNotificationClient notificationClient;
     private AccountService service;
 
     private static final String ORG_ID = "org-001";
@@ -37,6 +39,7 @@ class AccountServiceTest {
     void setUp() {
         jdbc = mock(JdbcTemplate.class);
         encoder = mock(PasswordEncoder.class);
+        notificationClient = mock(PeopleNotificationClient.class);
         when(encoder.encode(anyString())).thenAnswer(inv -> "ENC(" + inv.getArgument(0) + ")");
         service = new AccountService(jdbc, encoder);
     }
@@ -224,6 +227,37 @@ class AccountServiceTest {
                 .isEqualTo(ErrorCode.ACCOUNT_NOT_FOUND));
 
         verify(jdbc, never()).update(contains("UPDATE account SET password_hash"), (Object[]) any());
+    }
+
+    @Test
+    @DisplayName("Reset password gửi thông báo cho chính account")
+    void resetPasswordNotifiesAccount() {
+        AccountService withNotify = new AccountService(jdbc, encoder, notificationClient);
+        stubExistingAccount();
+        when(jdbc.queryForObject(contains("SELECT org_id FROM account WHERE id = ?"),
+            eq(String.class), eq("acct-1"))).thenReturn("org-1");
+
+        withNotify.resetPassword("acct-1", "ChosenPass123");
+
+        verify(notificationClient).notify(eq("org-1"), eq("acct-1"), eq("PASSWORD_RESET"),
+            anyString(), anyString(), eq("ACCOUNT"), eq("acct-1"));
+    }
+
+    @Test
+    @DisplayName("Reset password vẫn thành công khi gửi thông báo lỗi")
+    void resetPasswordNotificationFailSoft() {
+        AccountService withNotify = new AccountService(jdbc, encoder, notificationClient);
+        stubExistingAccount();
+        when(jdbc.queryForObject(contains("SELECT org_id FROM account WHERE id = ?"),
+            eq(String.class), eq("acct-1"))).thenReturn("org-1");
+        doThrow(new RuntimeException("boom")).when(notificationClient)
+            .notify(anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), anyString());
+
+        Map<String, String> result = withNotify.resetPassword("acct-1", "ChosenPass123");
+
+        assertThat(result).isEmpty();
+        verify(notificationClient).notify(anyString(), eq("acct-1"), eq("PASSWORD_RESET"),
+            anyString(), anyString(), eq("ACCOUNT"), eq("acct-1"));
     }
 
     // ----------------------------------------------------------------- stubs
