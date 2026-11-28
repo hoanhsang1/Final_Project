@@ -2,6 +2,10 @@
 
 Có 3 cách. **Cách A** chạy ngay trên schema cách ly; **Cách C** đã nạp sẵn vào org DEMO trong DB local của bạn; **Cách B** (seed cách ly vào `mems_*`) hiện **chưa chạy được** vì guard phát hiện schema live còn thiếu (xem mục 5).
 
+> **Test backlog D2–D5** (môn học/CTĐT, ghi danh/chuyển lớp, thông báo, auto-schedule an toàn):
+> xem `../huong-dan-test-d2-d5.md`. File đó nạp thêm `seed-d2-d5.sql` **sau** `seed-e2e.sql`
+> và dùng biến `VITE_API_TARGET` (không phải `VITE_API_PROXY_TARGET`) khi chạy FE.
+
 | | Cách A — schema cách ly | Cách C — org DEMO (đã nạp) | Cách B — seed cách ly vào `mems_*` |
 |---|---|---|---|
 | DB | 4 schema `mems_e2e_*` (tạo từ cấu trúc live) | `mems_*` local, org DEMO | `mems_*` local |
