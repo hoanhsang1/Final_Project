@@ -96,6 +96,7 @@ ON DUPLICATE KEY UPDATE name=VALUES(name), status=VALUES(status), updated_at=NOW
 
 INSERT INTO mems_e2e_identity_db.organization_module(org_id,module_code,status) VALUES
  (@org1,'SCHEDULE_MANAGEMENT','active'),
+ (@org1,'FACILITY_MANAGEMENT','active'),
  (@org2,'SCHEDULE_MANAGEMENT','active')
 ON DUPLICATE KEY UPDATE status='active', disabled_at=NULL;
 

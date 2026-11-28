@@ -123,6 +123,23 @@ $patchTmp = Write-Utf8Temp -Name 'mems_e2e_patch.sql' -Content (Get-Content -Raw
 Write-Host 'apply e2e-schema-patch.sql'
 Invoke-MySqlFile -ArgList @('-h', '127.0.0.1', '-P', '3306', '-u', $dbUser, '--default-character-set=utf8mb4', 'mems_e2e_identity_db') -FilePath $patchTmp
 
+# e2e-schema-patch.sql creates session_impact with MySQL 8's default
+# utf8mb4_0900_ai_ci while the cloned session/class tables use the live
+# schema's collation. The impacts JOIN then fails with error 1267.
+# Align only this e2e table to the cloned session table's collation.
+function Get-TableCollation {
+  param([string]$Table)
+  $q = "SELECT TABLE_COLLATION FROM information_schema.tables WHERE table_schema='mems_e2e_schedule_db' AND table_name='$Table'"
+  return (@(Invoke-MySql -Query $q -CountOutput) | Where-Object { $_ -ne $null }) -join ''
+}
+$sessionCollation = Get-TableCollation -Table 'session'
+$impactCollation  = Get-TableCollation -Table 'session_impact'
+if ($sessionCollation -and $impactCollation -and $impactCollation -ne $sessionCollation) {
+  $charset = ($sessionCollation -split '_')[0]
+  Write-Host "align mems_e2e_schedule_db.session_impact: $impactCollation -> $sessionCollation"
+  Invoke-MySql -Query "ALTER TABLE mems_e2e_schedule_db.session_impact CONVERT TO CHARACTER SET $charset COLLATE $sessionCollation"
+}
+
 # Migrations 54/52 are not present in the cloned local schema; seed-e2e.sql needs
 # these columns. Types match PeopleService/src/test/resources/people-test-schema.sql.
 Ensure-Column -Schema 'mems_e2e_people_db'   -Table 'subject'      -Column 'category_id'      -Definition 'VARCHAR(36) NULL'
