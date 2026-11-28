@@ -4,6 +4,8 @@ import com.mems.dto.RoomSuggestionResponse;
 import com.mems.dto.ScheduleRequest;
 import com.mems.dto.ScheduleResponse;
 import com.mems.dto.SessionImpactResponse;
+import com.mems.exception.AppException;
+import com.mems.exception.ErrorCode;
 import com.mems.security.Actor;
 import com.mems.security.OrganizationModuleGuard;
 import com.mems.service.ScheduleService;
@@ -15,6 +17,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Set;
 
@@ -87,10 +92,27 @@ public class DepartmentScheduleController {
     @GetMapping("/room-suggestions")
     public List<RoomSuggestionResponse> roomSuggestions(@PathVariable String departmentId,
                                                          @RequestParam(required = false) String classId,
-                                                         @RequestParam(required = false) Instant startTime,
-                                                         @RequestParam(required = false) Instant endTime) {
+                                                         @RequestParam(required = false) String startTime,
+                                                         @RequestParam(required = false) String endTime) {
         authorize(CREATE, departmentId);
-        return schedules.roomSuggestions(actor.orgId(), departmentId, classId, startTime, endTime);
+        return schedules.roomSuggestions(actor.orgId(), departmentId, classId,
+            parseInstant(startTime), parseInstant(endTime));
+    }
+
+    /** FE gửi giờ-local `YYYY-MM-DDTHH:mm:ss`; service trước đây chỉ nhận Instant có offset. */
+    private Instant parseInstant(String value) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return Instant.parse(value);
+        } catch (DateTimeParseException ignored) {
+            // Thử dạng local time của FE.
+        }
+        try {
+            return LocalDateTime.parse(value)
+                .atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toInstant();
+        } catch (DateTimeParseException ex) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Thời gian không hợp lệ: " + value);
+        }
     }
 
     /** Buổi học bị ảnh hưởng do đổi giáo viên / lớp đóng-hủy / sự cố cơ sở vật chất. */

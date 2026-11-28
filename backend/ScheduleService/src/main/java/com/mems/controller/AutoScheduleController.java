@@ -47,9 +47,10 @@ public class AutoScheduleController {
     @Deprecated
     @PostMapping("/auto-generate")
     public AutoScheduleResult autoGenerate(@PathVariable String departmentId,
-                                           @Valid @RequestBody AutoScheduleRequest request) {
+                                           @Valid @RequestBody AutoScheduleRequest request,
+                                           @RequestParam(name = "dryRun", defaultValue = "false") boolean dryRun) {
         modules.requireModuleForWrite(actor.orgId(), MODULE);
         actor.requireAnyPermissionIn(CREATE, departmentId);
-        return autoScheduleService.generate(actor.orgId(), departmentId, request);
+        return autoScheduleService.generate(actor.orgId(), departmentId, request, dryRun);
     }
 }

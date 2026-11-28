@@ -49,6 +49,12 @@ public class AutoScheduleService {
      * Chạy thuật toán xếp lịch tự động cho các môn của từng lớp.
      */
     public AutoScheduleResult generate(String orgId, String departmentId, AutoScheduleRequest request) {
+        return generate(orgId, departmentId, request, false);
+    }
+
+    /** `dryRun=true` trả buổiPreview (`PREVIEW-n`) và KHÔNG ghi vào DB. */
+    public AutoScheduleResult generate(String orgId, String departmentId, AutoScheduleRequest request,
+                                       boolean dryRun) {
         List<ScheduleResponse> scheduled = new ArrayList<>();
         List<AutoScheduleResult.UnscheduledItem> unscheduled = new ArrayList<>();
 
@@ -196,7 +202,12 @@ public class AutoScheduleService {
                             ScheduleRequest req = new ScheduleRequest(
                                 info.id(), teacher.userId(), teacher.fullName(), subj.subjectName(), room.id(), start, end);
                             try {
-                                ScheduleResponse session = scheduleService.create(orgId, departmentId, req);
+                                ScheduleResponse session = dryRun
+                                    ? new ScheduleResponse("PREVIEW-" + (scheduled.size() + 1),
+                                        info.id(), info.name(), teacher.userId(), teacher.fullName(),
+                                        room.id(), room.code(), subj.subjectName(), start, end,
+                                        "preview", departmentId)
+                                    : scheduleService.create(orgId, departmentId, req);
                                 scheduled.add(session);
                                 sessionsScheduled++;
                                 sessionScheduledInThisSlot = true;
