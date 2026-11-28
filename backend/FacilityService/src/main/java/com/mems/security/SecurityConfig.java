@@ -1,6 +1,7 @@
 package com.mems.security;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.mems.dto.ApiError;
+import com.mems.dto.ApiResponse;
+import com.mems.exception.ErrorCode;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.*;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -18,20 +19,19 @@ import java.util.*;
 @EnableMethodSecurity
 public class SecurityConfig {
     @Bean SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper mapper,
-                                                  @Value("${INTERNAL_API_KEY:}") String internalKey) throws Exception {
+            @Value("${INTERNAL_API_KEY:}") String internalKey) throws Exception {
         var bearer = org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter.class;
         http.csrf(c -> c.disable())
             .cors(org.springframework.security.config.Customizer.withDefaults())
             .addFilterBefore(new InternalApiFilter(internalKey, mapper), bearer)
-            .addFilterAfter(new PasswordChangeRequiredFilter(mapper,Set.of()), bearer)
+            .addFilterAfter(new PasswordChangeRequiredFilter(mapper,Set.of()),
+                bearer)
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/internal/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
-                .requestMatchers("/departments/*/facilities", "/departments/*/facilities/**")
-                    .access(org.springframework.security.authorization.AuthorizationManagers.anyOf(
-                        org.springframework.security.authorization.AuthorityAuthorizationManager.hasRole("OWNER"),
-                        org.springframework.security.authorization.AuthorityAuthorizationManager.hasAuthority("FACILITY_MANAGE")))
+                .requestMatchers("/departments/*/facilities", "/departments/*/facilities/**").authenticated()
+                .requestMatchers("/outbox/**").authenticated()
                 .anyRequest().denyAll())
             .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(jwt -> {
                 Set<SimpleGrantedAuthority> authorities = new HashSet<>();
@@ -45,11 +45,13 @@ public class SecurityConfig {
                 return new JwtAuthenticationToken(jwt, authorities);
             })).authenticationEntryPoint((req,res,ex) -> {
                 res.setStatus(401); res.setContentType("application/json");
-                mapper.writeValue(res.getOutputStream(), new ApiError("UNAUTHENTICATED", "Valid Bearer token required"));
+                mapper.writeValue(res.getOutputStream(), ApiResponse.failure(
+                    ErrorCode.UNAUTHENTICATED.name(), ErrorCode.UNAUTHENTICATED.getMessage()));
             }))
             .exceptionHandling(e -> e.accessDeniedHandler((req,res,ex) -> {
                 res.setStatus(403); res.setContentType("application/json");
-                mapper.writeValue(res.getOutputStream(), new ApiError("FORBIDDEN", "Access denied"));
+                mapper.writeValue(res.getOutputStream(), ApiResponse.failure(
+                    ErrorCode.FORBIDDEN.name(), ErrorCode.FORBIDDEN.getMessage()));
             }));
         return http.build();
     }

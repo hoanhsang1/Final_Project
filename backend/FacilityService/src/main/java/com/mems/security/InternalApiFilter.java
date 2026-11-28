@@ -1,7 +1,8 @@
 package com.mems.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.mems.dto.ApiError;
+import com.mems.dto.ApiResponse;
+import com.mems.exception.ErrorCode;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,10 +13,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
-/** Bảo vệ các endpoint /internal/** bằng khóa dịch vụ dùng chung. */
+/** Chặn mọi request `/internal/**` trừ khi có đúng X-Internal-Api-Key. */
 public class InternalApiFilter extends OncePerRequestFilter {
-    private static final String API_KEY_HEADER = "X-Internal-Api-Key";
-
     private final String key;
     private final ObjectMapper mapper;
 
@@ -31,16 +30,16 @@ public class InternalApiFilter extends OncePerRequestFilter {
     }
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
-            throws ServletException, IOException {
-        String supplied = request.getHeader(API_KEY_HEADER);
-        if (key == null || key.length() < 32 || supplied == null || supplied.length() < 32
-                || !MessageDigest.isEqual(key.getBytes(StandardCharsets.UTF_8),
-                                          supplied.getBytes(StandardCharsets.UTF_8))) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
+                                    FilterChain chain) throws ServletException, IOException {
+        String supplied = request.getHeader("X-Internal-Api-Key");
+        if (key == null || key.length() < 32 || supplied == null
+            || !MessageDigest.isEqual(key.getBytes(StandardCharsets.UTF_8),
+                supplied.getBytes(StandardCharsets.UTF_8))) {
+            response.setStatus(401);
             response.setContentType("application/json");
             mapper.writeValue(response.getOutputStream(),
-                new ApiError("UNAUTHENTICATED", "Service authentication required"));
+                ApiResponse.failure(ErrorCode.UNAUTHENTICATED.name(), "Service authentication required"));
             return;
         }
         chain.doFilter(request, response);

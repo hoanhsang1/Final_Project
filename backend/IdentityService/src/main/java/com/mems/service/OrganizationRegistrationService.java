@@ -3,7 +3,8 @@ package com.mems.service;
 import com.mems.dto.RegisterOrganizationRequest;
 import com.mems.entity.Organization;
 import com.mems.entity.enums.OrganizationStatus;
-import com.mems.exception.ApiException;
+import com.mems.exception.AppException;
+import com.mems.exception.ErrorCode;
 import com.mems.repository.IAccountRepository;
 import com.mems.repository.IModuleRepository;
 import com.mems.repository.IOrganizationRepository;
@@ -60,10 +61,7 @@ public class OrganizationRegistrationService implements IOrganizationRegistratio
         boolean exist = accountRepository.existsByUsername(username);
         
         if(exist) {
-            throw new ApiException(
-                HttpStatus.CONFLICT,
-                "Username already exists"
-            );
+            throw new AppException(ErrorCode.USERNAME_EXISTS);
         }
 
         // 2. Kiem tra tat ca module co hop le khong
@@ -71,28 +69,21 @@ public class OrganizationRegistrationService implements IOrganizationRegistratio
             boolean exists = moduleRepository.existsByCodeAndActiveTrue(module);
 
             if (!exists) {
-                throw new ApiException(
-                    HttpStatus.BAD_REQUEST,
-                    "Invalid module: " + module
-                );
+                throw new AppException(ErrorCode.INVALID_MODULE, "Invalid module: " + module);
             }
         });
 
-        // 3. Lay role ORG_OWNER
-        var roleIds = jdbc.queryForList(
-            "SELECT id FROM role WHERE code = ? AND scope = ?",
-            Long.class,
-            "ORG_OWNER",
-            "organization"
-        );
-
-        if (roleIds.isEmpty()) {
-            throw new IllegalStateException(
-                "Role ORG_OWNER has not been configured"
-            );
-        }
-
-        Long ownerRoleId = roleIds.get(0);
+        // 3. Lay role chu to chuc: OWNER la chuan, ORG_OWNER chi la alias tuong thich.
+        Long ownerRoleId = jdbc.queryForList(
+                "SELECT id FROM role WHERE code = ? AND scope = 'organization'",
+                Long.class, RoleCatalog.OWNER)
+            .stream().findFirst()
+            .orElseGet(() -> jdbc.queryForList(
+                "SELECT id FROM role WHERE code = ? AND scope = 'organization'",
+                Long.class, RoleCatalog.OWNER_ALIAS)
+                .stream().findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                    "Role " + RoleCatalog.OWNER + " has not been configured")));
 
 
         // 4. Tao ID

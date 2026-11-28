@@ -2,7 +2,8 @@
 package com.mems.service;
 
 import com.mems.entity.RefreshToken;
-import com.mems.exception.ApiException;
+import com.mems.exception.AppException;
+import com.mems.exception.ErrorCode;
 import com.mems.repository.IRefreshTokenRepository;
 import com.mems.service.impl.IRefreshTokenService;
 
@@ -69,6 +70,8 @@ public class RefreshTokenService implements IRefreshTokenService {
                 .orElseThrow(this::invalidToken);
 
         if (token.getRevokedAt() != null) {
+            // Token đã xoay/thu hồi bị dùng lại → coi là lộ token, thu hồi toàn bộ phiên.
+            repository.revokeAllActive(token.getAccountId(), nowUtc());
             throw invalidToken();
         }
 
@@ -109,11 +112,8 @@ public class RefreshTokenService implements IRefreshTokenService {
         repository.save(token);
     }
 
-    private ApiException invalidToken() {
-        return new ApiException(
-                HttpStatus.UNAUTHORIZED,
-                "Invalid or expired refresh token"
-        );
+    private AppException invalidToken() {
+        return new AppException(ErrorCode.INVALID_REFRESH_TOKEN);
     }
 
     private String hashToken(String rawToken) {

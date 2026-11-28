@@ -37,6 +37,9 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .addFilterBefore(new InternalApiFilter(internalKey,mapper),
                 org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter.class)
+            .addFilterAfter(new PasswordChangeRequiredFilter(mapper,
+                    java.util.Set.of("/api/v1/auth/change-password", "/api/v1/auth/logout")),
+                org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter.class)
             .sessionManagement(session ->
                 session.sessionCreationPolicy(
                     SessionCreationPolicy.STATELESS
@@ -67,6 +70,13 @@ public class SecurityConfig {
                 ).permitAll()
 
                 // Chi SUPER_ADMIN duoc quan ly phe duyet
+                // QUAN TRONG: OWNER /my/** phai dat TRUOC wildcard organizations/**
+                // de Spring Security khop dung matcher
+                .requestMatchers(
+                    "/api/v1/organizations/my",
+                    "/api/v1/organizations/my/**"
+                ).hasRole("OWNER")
+
                 .requestMatchers(
                     "/api/v1/organizations/**",
                     "/api/v1/accounts/**",

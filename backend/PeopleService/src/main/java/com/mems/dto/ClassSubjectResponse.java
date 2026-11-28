@@ -10,8 +10,10 @@ public record ClassSubjectResponse(
     Integer requiredSessions,
     Integer plannedSessions,
     Integer sessionMinutes,
-    Integer stageNo,          // D9: curriculum_subject.sequence_no, mặc định 1
-    Integer sessionsPerWeek,  // D8: suy từ planned_sessions/4, curriculum, mặc định 2
+    Integer sessionsPerWeek,   // D8: số buổi mỗi tuần (NULL = chưa đặt, dùng mặc định 2)
+    Integer stageNo,           // D9: giai đoạn (mặc định 1)
+    String categoryId,         // danh mục môn học (từ subject)
+    String roomRequirement,    // ANY | COMPUTER (từ subject)
     String teacherId,
     String teacherName,
     boolean isPrimary,

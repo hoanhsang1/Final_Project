@@ -1,13 +1,6 @@
 package com.mems.dto;
 
-/** Phòng học trả cho ScheduleService qua API nội bộ. */
-public record InternalRoomResponse(
-    String id,
-    String code,
-    String name,
-    int capacity,
-    String status,
-    String departmentId,
-    int brokenEquipmentCount,
-    String roomType
-) {}
+/** Phòng kèm số thiết bị đang hỏng — ScheduleService dùng để gợi ý phòng trống. */
+public record InternalRoomResponse(String id, String code, String name, int capacity,
+                                   String status, String departmentId, int brokenEquipmentCount,
+                                   String roomType) {}

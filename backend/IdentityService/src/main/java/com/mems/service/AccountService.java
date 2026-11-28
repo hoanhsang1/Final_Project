@@ -1,12 +1,16 @@
 package com.mems.service;
 
-import com.mems.exception.ApiException;
+import com.mems.exception.AppException;
+import com.mems.exception.ErrorCode;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.*;
 
 @Service
@@ -14,6 +18,7 @@ public class AccountService {
 
     private final JdbcTemplate jdbc;
     private final PasswordEncoder passwordEncoder;
+    private final SecureRandom random = new SecureRandom();
 
     public AccountService(JdbcTemplate jdbc, PasswordEncoder passwordEncoder) {
         this.jdbc = jdbc;
@@ -125,7 +130,7 @@ public class AccountService {
         );
 
         if (items.isEmpty()) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "Account not found");
+            throw new AppException(ErrorCode.ACCOUNT_NOT_FOUND);
         }
 
         return items.get(0);
@@ -138,20 +143,24 @@ public class AccountService {
         String orgId = payload.get("organization_id") != null ? payload.get("organization_id").toString().trim() : null;
 
         if (email == null || email.isBlank()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Email is required");
+            throw new AppException(ErrorCode.EMAIL_REQUIRED);
         }
         if (role == null || role.isBlank()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Role is required");
+            throw new AppException(ErrorCode.ROLE_REQUIRED);
         }
-        if ("SUPER_ADMIN".equalsIgnoreCase(role)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Cannot assign SUPER_ADMIN role");
+        // Owner và role legacy do tổ chức/People quản lý, không cấp từ console nền tảng.
+        String normalizedRole = RoleCatalog.normalize(role);
+        if (!RoleCatalog.PLATFORM_CREATABLE.contains(normalizedRole)) {
+            throw new AppException(ErrorCode.ROLE_NOT_ASSIGNABLE,
+                "Role " + normalizedRole + " is not assignable from the platform console");
         }
+        role = normalizedRole;
 
         Integer existingEmail = jdbc.queryForObject(
             "SELECT COUNT(*) FROM account WHERE email = ?", Integer.class, email
         );
         if (existingEmail != null && existingEmail > 0) {
-            throw new ApiException(HttpStatus.CONFLICT, "Email already exists");
+            throw new AppException(ErrorCode.EMAIL_EXISTS);
         }
 
         // Generate username
@@ -167,79 +176,114 @@ public class AccountService {
         // Find role
         List<Long> roleIds = jdbc.queryForList("SELECT id FROM role WHERE code = ?", Long.class, role);
         if (roleIds.isEmpty()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid role: " + role);
+            throw new AppException(ErrorCode.INVALID_ROLE, "Invalid role: " + role);
         }
         Long roleId = roleIds.get(0);
 
         String accountId = UUID.randomUUID().toString();
-        String tempPassword = UUID.randomUUID().toString().replace("-", "").substring(0, 10) + "A1!";
+        String tempPassword = generateTemporaryPassword();
 
         jdbc.update(
             """
-            INSERT INTO account (id, org_id, username, email, password_hash, status)
-            VALUES (?, ?, ?, ?, ?, 'active')
+            INSERT INTO account (id, org_id, username, email, password_hash, status, must_change_password)
+            VALUES (?, ?, ?, ?, ?, 'active', TRUE)
             """,
             accountId, orgId, username, email, passwordEncoder.encode(tempPassword)
         );
 
         jdbc.update("INSERT INTO account_role (account_id, role_id) VALUES (?, ?)", accountId, roleId);
 
-        return getAccount(accountId);
+        Map<String, Object> created = new LinkedHashMap<>(getAccount(accountId));
+        created.put("temporaryPassword", tempPassword);
+        return created;
     }
 
     @Transactional
     public void updateStatus(String accountId, String status, String reason) {
         if (status == null || (!status.equalsIgnoreCase("active") && !status.equalsIgnoreCase("locked") && !status.equalsIgnoreCase("disabled"))) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Status must be active, locked, or disabled");
+            throw new AppException(ErrorCode.ACCOUNT_STATUS_INVALID);
         }
         int rows = jdbc.update("UPDATE account SET status = ? WHERE id = ?", status.toLowerCase(), accountId);
         if (rows == 0) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "Account not found");
+            throw new AppException(ErrorCode.ACCOUNT_NOT_FOUND);
+        }
+        // Khoá/vô hiệu hoá phải cắt mọi phiên refresh đang mở.
+        if (!"active".equalsIgnoreCase(status)) {
+            revokeSessions(accountId);
         }
     }
 
     @Transactional
     public void updateRole(String accountId, String role) {
         if (role == null || role.isBlank()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Role is required");
+            throw new AppException(ErrorCode.ROLE_REQUIRED);
         }
-        if ("SUPER_ADMIN".equalsIgnoreCase(role)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Cannot assign SUPER_ADMIN role");
+        String target = RoleCatalog.normalize(role);
+        if (!RoleCatalog.PLATFORM_CREATABLE.contains(target)) {
+            throw new AppException(ErrorCode.ROLE_NOT_ASSIGNABLE,
+                "Role " + target + " is managed by the organization (PeopleService)");
         }
 
-        List<Long> roleIds = jdbc.queryForList("SELECT id FROM role WHERE code = ?", Long.class, role);
+        List<Long> roleIds = jdbc.queryForList("SELECT id FROM role WHERE code = ?", Long.class, target);
         if (roleIds.isEmpty()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid role: " + role);
+            throw new AppException(ErrorCode.INVALID_ROLE, "Invalid role: " + target);
         }
         Long roleId = roleIds.get(0);
 
         Integer exists = jdbc.queryForObject("SELECT COUNT(*) FROM account WHERE id = ?", Integer.class, accountId);
         if (exists == null || exists == 0) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "Account not found");
+            throw new AppException(ErrorCode.ACCOUNT_NOT_FOUND);
+        }
+
+        // Employee và self-service có nguồn quyền khác nhau; đổi chéo lớp do People quyết định.
+        List<String> current = jdbc.queryForList("""
+            SELECT r.code FROM account_role ar JOIN role r ON r.id = ar.role_id
+            WHERE ar.account_id = ? ORDER BY r.code
+            """, String.class, accountId);
+        if (!current.isEmpty() && !RoleCatalog.sameAccessClass(current.get(0), target)) {
+            throw new AppException(ErrorCode.ROLE_NOT_ASSIGNABLE,
+                "Role changes between employee and self-service accounts are managed by the organization");
         }
 
         jdbc.update("DELETE FROM account_role WHERE account_id = ?", accountId);
         jdbc.update("INSERT INTO account_role (account_id, role_id) VALUES (?, ?)", accountId, roleId);
+        // Quyền trong token cũ phụ thuộc role; thu hồi phiên để buộc đăng nhập lại.
+        revokeSessions(accountId);
     }
 
     @Transactional
-    public void resetPassword(String accountId, String newPassword) {
+    public Map<String, String> resetPassword(String accountId, String newPassword) {
         Integer exists = jdbc.queryForObject("SELECT COUNT(*) FROM account WHERE id = ?", Integer.class, accountId);
         if (exists == null || exists == 0) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "Account not found");
+            throw new AppException(ErrorCode.ACCOUNT_NOT_FOUND);
         }
 
         if (newPassword != null && !newPassword.isBlank()) {
-            if (newPassword.length() < 8) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "Password must be at least 8 characters");
-            }
-            jdbc.update("UPDATE account SET password_hash = ? WHERE id = ?",
+            PasswordPolicy.validate(newPassword);
+            jdbc.update("UPDATE account SET password_hash = ?, must_change_password = TRUE WHERE id = ?",
                 passwordEncoder.encode(newPassword), accountId);
-        } else {
-            String tempPassword = UUID.randomUUID().toString().replace("-", "").substring(0, 10) + "A1!";
-            jdbc.update("UPDATE account SET password_hash = ? WHERE id = ?",
-                passwordEncoder.encode(tempPassword), accountId);
+            revokeSessions(accountId);
+            return Map.of();
         }
+
+        String tempPassword = generateTemporaryPassword();
+        jdbc.update("UPDATE account SET password_hash = ?, must_change_password = TRUE WHERE id = ?",
+            passwordEncoder.encode(tempPassword), accountId);
+        revokeSessions(accountId);
+        return Map.of("temporaryPassword", tempPassword);
+    }
+
+    /** Đặt lại mật khẩu phải thu hồi mọi phiên đăng nhập cũ. */
+    private void revokeSessions(String accountId) {
+        jdbc.update("UPDATE refresh_token SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL",
+            Timestamp.from(Instant.now()), accountId);
+    }
+
+    /** HR-02: 144 bit ngẫu nhiên, đủ dài cho chính sách mật khẩu (12 ký tự) và không đoán được. */
+    private String generateTemporaryPassword() {
+        byte[] bytes = new byte[18];
+        random.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 }
 

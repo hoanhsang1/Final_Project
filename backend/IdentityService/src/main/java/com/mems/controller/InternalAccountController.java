@@ -14,9 +14,9 @@ public class InternalAccountController {
     public InternalAccountController(AccountProvisioningService service) { this.service=service; }
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
     public Map<String,String> create(@Valid @RequestBody ProvisionAccountRequest request) { return service.create(request); }
-    // HR-02: mật khẩu tạm đi qua service nội bộ, cấm cache ở mọi tầng trung gian.
     @PostMapping("/{id}/reset-password")
-    public ResponseEntity<Map<String,String>> resetPassword(@PathVariable String id,@RequestParam String orgId) {
+    public ResponseEntity<Map<String, String>> resetPassword(@PathVariable String id,@RequestParam String orgId) {
+        // HR-02: mật khẩu tạm đi qua service nội bộ, cấm cache ở bất kỳ tầng trung gian nào.
         return ResponseEntity.ok()
             .header("Cache-Control","no-store").header("Pragma","no-cache")
             .body(service.resetPassword(id,orgId));

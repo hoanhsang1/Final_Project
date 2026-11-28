@@ -1,6 +1,5 @@
 package com.mems.exception;
 
-import com.mems.dto.ApiError;
 import com.mems.dto.ApiResponse;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -20,12 +19,6 @@ import java.util.Map;
 public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    // Giữ tương thích mã cũ (ApiException/ApiError) trong khi code mới dùng AppException/ApiResponse.
-    @ExceptionHandler(ApiException.class)
-    ResponseEntity<ApiError> legacyBusiness(ApiException ex) {
-        return ResponseEntity.status(ex.getStatus()).body(new ApiError(ex.getCode(), ex.getMessage()));
-    }
-
     @ExceptionHandler(AppException.class)
     ResponseEntity<ApiResponse<Void>> business(AppException ex) {
         return ResponseEntity.status(ex.getStatus())
@@ -37,6 +30,14 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(ErrorCode.SPECIALTY_MISMATCH.getStatus())
             .body(ApiResponse.failure(ErrorCode.SPECIALTY_MISMATCH.name(),
                 ErrorCode.SPECIALTY_MISMATCH.getMessage(), Map.of("classes", ex.getClasses())));
+    }
+
+    @ExceptionHandler(SubjectUsageWarningException.class)
+    ResponseEntity<ApiResponse<Map<String, Object>>> subjectUsageWarning(SubjectUsageWarningException ex) {
+        return ResponseEntity.status(ErrorCode.SUBJECT_USAGE_CONFIRMATION_REQUIRED.getStatus())
+            .body(ApiResponse.failure(ErrorCode.SUBJECT_USAGE_CONFIRMATION_REQUIRED.name(),
+                ErrorCode.SUBJECT_USAGE_CONFIRMATION_REQUIRED.getMessage(),
+                Map.of("classes", ex.getClasses(), "curricula", ex.getCurricula())));
     }
 
     @ExceptionHandler(AccessDeniedException.class)

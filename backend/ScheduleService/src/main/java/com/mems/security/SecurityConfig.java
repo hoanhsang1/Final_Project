@@ -1,6 +1,7 @@
 package com.mems.security;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.mems.dto.ApiError;
+import com.mems.dto.ApiResponse;
+import com.mems.exception.ErrorCode;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.*;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -17,27 +18,21 @@ import java.util.*;
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
-    @Bean SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper mapper) throws Exception {
+    @Bean SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper mapper,
+            @Value("${INTERNAL_API_KEY:}") String internalKey) throws Exception {
         http.csrf(c -> c.disable())
             .cors(org.springframework.security.config.Customizer.withDefaults())
+            .addFilterBefore(new InternalApiFilter(internalKey, mapper),
+                org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter.class)
             .addFilterAfter(new PasswordChangeRequiredFilter(mapper,Set.of()),
                 org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter.class)
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
+                .requestMatchers("/internal/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
-                .requestMatchers(org.springframework.http.HttpMethod.GET, "/schedules/me")
-                    .access(org.springframework.security.authorization.AuthorizationManagers.anyOf(
-                        org.springframework.security.authorization.AuthorityAuthorizationManager.hasRole("OWNER"),
-                        org.springframework.security.authorization.AuthorityAuthorizationManager.hasAnyAuthority(
-                            "SCHEDULE_SELF_VIEW", "schedule.self_view", "SCHEDULE_VIEW", "schedule.view")))
-                .requestMatchers(org.springframework.http.HttpMethod.GET,"/departments/*/schedules", "/departments/*/schedules/**")
-                    .access(org.springframework.security.authorization.AuthorizationManagers.anyOf(
-                        org.springframework.security.authorization.AuthorityAuthorizationManager.hasRole("OWNER"),
-                        org.springframework.security.authorization.AuthorityAuthorizationManager.hasAuthority("SCHEDULE_VIEW")))
-                .requestMatchers(org.springframework.http.HttpMethod.POST,"/departments/*/schedules", "/departments/*/schedules/**")
-                    .access(org.springframework.security.authorization.AuthorizationManagers.anyOf(
-                        org.springframework.security.authorization.AuthorityAuthorizationManager.hasRole("OWNER"),
-                        org.springframework.security.authorization.AuthorityAuthorizationManager.hasAnyAuthority("SCHEDULE_CREATE", "schedule.create")))
+                .requestMatchers("/departments/*/schedules", "/departments/*/schedules/**").authenticated()
+                .requestMatchers("/schedules/me").authenticated()
+                .requestMatchers("/schedule-config", "/schedule-config/**").authenticated()
                 .anyRequest().denyAll())
             .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(jwt -> {
                 Set<SimpleGrantedAuthority> authorities = new HashSet<>();
@@ -51,11 +46,13 @@ public class SecurityConfig {
                 return new JwtAuthenticationToken(jwt, authorities);
             })).authenticationEntryPoint((req,res,ex) -> {
                 res.setStatus(401); res.setContentType("application/json");
-                mapper.writeValue(res.getOutputStream(), new ApiError("UNAUTHENTICATED", "Valid Bearer token required"));
+                mapper.writeValue(res.getOutputStream(), ApiResponse.failure(
+                    ErrorCode.UNAUTHENTICATED.name(), ErrorCode.UNAUTHENTICATED.getMessage()));
             }))
             .exceptionHandling(e -> e.accessDeniedHandler((req,res,ex) -> {
                 res.setStatus(403); res.setContentType("application/json");
-                mapper.writeValue(res.getOutputStream(), new ApiError("FORBIDDEN", "Access denied"));
+                mapper.writeValue(res.getOutputStream(), ApiResponse.failure(
+                    ErrorCode.FORBIDDEN.name(), ErrorCode.FORBIDDEN.getMessage()));
             }));
         return http.build();
     }
