@@ -80,6 +80,11 @@ const DOTTED_TO_UPPERCASE: Readonly<Record<string, string>> = {
   'facility.equipment.delete': 'FACILITY_EQUIPMENT_DELETE',
   'facility.issue.report': 'FACILITY_ISSUE_REPORT',
   'facility.issue.resolve': 'FACILITY_ISSUE_RESOLVE',
+  // Danh mục đào tạo (D2) — JWT dùng mã dotted, FE dùng UPPERCASE.
+  'subject.view': 'SUBJECT_VIEW',
+  'subject.manage': 'SUBJECT_MANAGE',
+  'curriculum.view': 'CURRICULUM_VIEW',
+  'curriculum.manage': 'CURRICULUM_MANAGE',
 };
 
 export const PERMISSION_ALIASES: Readonly<Record<string, string>> = Object.freeze({
@@ -144,9 +149,18 @@ export const STUDENT_PERMISSIONS = [
 
 const STUDENT_EDIT_PERMISSIONS = ['STUDENT_CREATE', 'STUDENT_EDIT', 'STUDENT_DELETE'] as const;
 
+/** Quyền xem/quản lý danh mục môn học + chương trình đào tạo. */
+export const ACADEMIC_CATALOG_PERMISSIONS = [
+  'SUBJECT_VIEW',
+  'SUBJECT_MANAGE',
+  'CURRICULUM_VIEW',
+  'CURRICULUM_MANAGE',
+] as const;
+
 /** Các mã quyền cho phép vào khu vực `/dao-tao` (cả dạng UPPERCASE lẫn dotted). */
 export const ACADEMIC_AREA_PERMISSIONS = [
   ...SPRINT4_PERMISSIONS,
+  ...ACADEMIC_CATALOG_PERMISSIONS,
   'employee.view',
   'employee.edit',
   'schedule.view',

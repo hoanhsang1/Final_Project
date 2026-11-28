@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getAcademicMenu } from './academicMenu';
+import { activeAcademicMenuKey, getAcademicMenu } from './academicMenu';
 
 describe('getAcademicMenu groups', () => {
   it('OWNER có nhóm Quản lý rồi Lịch, thứ tự link giữ nguyên', () => {
@@ -7,8 +7,8 @@ describe('getAcademicMenu groups', () => {
 
     expect([...new Set(menu.map((item) => item.group))]).toEqual(['Quản lý', 'Lịch']);
     expect(menu.map((item) => item.key)).toEqual([
-      'giao-vien', 'lop-hoc', 'hoc-sinh', 'lich', 'impacts',
-      'tu-dong-xep-lich', 'lich-cua-toi',
+      'giao-vien', 'lop-hoc', 'hoc-sinh', 'mon-hoc', 'chuong-trinh-dao-tao',
+      'lich', 'impacts', 'tu-dong-xep-lich', 'lich-cua-toi',
     ]);
   });
 
@@ -32,5 +32,17 @@ describe('getAcademicMenu groups', () => {
     expect(menu.map((item) => item.key)).toEqual([
       'trang-ca-nhan', 'ho-so-cua-toi', 'lop-cua-toi',
     ]);
+  });
+
+  it('người chỉ có quyền xem môn học/CTĐT thấy 2 mục Quản lý, không thấy lịch', () => {
+    const menu = getAcademicMenu(['subject.view', 'curriculum.view'], false, []);
+
+    expect([...new Set(menu.map((item) => item.group))]).toEqual(['Quản lý']);
+    expect(menu.map((item) => item.key)).toEqual(['mon-hoc', 'chuong-trinh-dao-tao']);
+  });
+
+  it('active key nhận diện route môn học và CTĐT (kể cả route con)', () => {
+    expect(activeAcademicMenuKey('/dao-tao/mon-hoc')).toBe('mon-hoc');
+    expect(activeAcademicMenuKey('/dao-tao/chuong-trinh-dao-tao/c1')).toBe('chuong-trinh-dao-tao');
   });
 });

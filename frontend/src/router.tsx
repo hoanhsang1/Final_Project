@@ -9,6 +9,7 @@ import AdminConsoleLayout from './components/AdminConsoleLayout/AdminConsoleLayo
 import AdminGuard from './components/AdminGuard/AdminGuard';
 import DocumentTitle from './components/DocumentTitle/DocumentTitle';
 import FacilityGuard from './components/FacilityGuard/FacilityGuard';
+import { MSG_ACADEMIC } from './features/academic/academicCatalogMessages';
 import { landingPathFor } from './features/auth/landing';
 import { isOwnerRole, canViewTeachers } from './features/auth/permissions';
 import { getAcademicMenu } from './features/sprint4/academicMenu';
@@ -88,6 +89,8 @@ const StudentMyClassesPage = lazy(
 const StudentClassDetailPage = lazy(
   () => import('./pages/StudentClassDetailPage/StudentClassDetailPage'),
 );
+const SubjectsPage = lazy(() => import('./pages/SubjectsPage/SubjectsPage'));
+const CurriculaPage = lazy(() => import('./pages/CurriculaPage/CurriculaPage'));
 
 /** Màn chờ trong lúc tải chunk của route — chữ kết bằng "…" (quy ước loading). */
 function RouteFallback() {
@@ -391,6 +394,16 @@ export const routes: RouteObject[] = [
             path: 'hoc-sinh/:id',
             element: <StudentDetailPage />,
             handle: { title: 'Hồ sơ học sinh' },
+          },
+          {
+            path: 'mon-hoc',
+            element: <SubjectsPage />,
+            handle: { title: MSG_ACADEMIC.SUBJECT_TITLE },
+          },
+          {
+            path: 'chuong-trinh-dao-tao',
+            element: <CurriculaPage />,
+            handle: { title: MSG_ACADEMIC.CURRICULUM_TITLE },
           },
           { path: 'lich', element: <SchedulePage />, handle: { title: 'Lịch đào tạo' } },
           {

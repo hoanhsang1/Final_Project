@@ -326,3 +326,24 @@ describe('menu self-service theo backendRoles', () => {
     expect(activeAcademicMenuKey('/dao-tao/hoc-sinh')).toBe('hoc-sinh');
   });
 });
+
+describe('quyen môn học / chương trình đào tạo (D2)', () => {
+  it('alias dotted ↔ UPPERCASE 2 chiều', () => {
+    expect(PERMISSION_ALIASES['subject.view']).toBe('SUBJECT_VIEW');
+    expect(PERMISSION_ALIASES.SUBJECT_MANAGE).toBe('subject.manage');
+    expect(PERMISSION_ALIASES['curriculum.view']).toBe('CURRICULUM_VIEW');
+    expect(PERMISSION_ALIASES.CURRICULUM_MANAGE).toBe('curriculum.manage');
+    expect(normalizePermissionCode('subject.view')).toBe('SUBJECT_VIEW');
+  });
+
+  it('chỉ có quyền subject/curriculum vẫn vào được /dao-tao và thấy đúng menu', () => {
+    expect(
+      canAccessAcademicArea({ backendRoles: [], permissions: ['subject.view'] }),
+    ).toBe(true);
+    expect(
+      canAccessAcademicArea({ backendRoles: [], permissions: ['curriculum.manage'] }),
+    ).toBe(true);
+    const keys = getAcademicMenu(['subject.view', 'CURRICULUM_VIEW'], false).map((i) => i.key);
+    expect(keys).toEqual(['mon-hoc', 'chuong-trinh-dao-tao']);
+  });
+});

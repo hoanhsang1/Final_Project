@@ -1,5 +1,6 @@
 import { createElement, type ReactNode, type SVGProps } from 'react';
 import type { ConsoleMenuItem } from '../admin/consoleMenu';
+import { MSG_ACADEMIC } from '../academic/academicCatalogMessages';
 import {
   canViewClasses,
   canViewStudentClasses,
@@ -98,6 +99,21 @@ function SelfIcon(): ReactNode {
     ['path', { d: 'M2.5 7.5 8 3l5.5 4.5' }],
     ['path', { d: 'M4.5 7v5.5h7V7' }],
     ['path', { d: 'M7 12.5V9.5h2v3' }],
+  ]);
+}
+
+function SubjectIcon(): ReactNode {
+  return svgIcon([
+    ['path', { d: 'M2.5 4.5h11v8h-11z' }],
+    ['path', { d: 'M5 4.5v8M8 6.5h3.5M8 9h2.5' }],
+  ]);
+}
+
+function CurriculumIcon(): ReactNode {
+  return svgIcon([
+    ['path', { d: 'M4 2.5v11h8v-11z' }],
+    ['path', { d: 'M2.5 5h8M2.5 8h8M2.5 11h8' }],
+    ['path', { d: 'M10 7l1 1 2-2.5' }],
   ]);
 }
 
@@ -208,6 +224,27 @@ export function getAcademicMenu(
       group: ACADEMIC_MENU_GROUPS.manage,
     });
   }
+  // Danh mục đào tạo (D2) — thêm SAU các mục cũ để không đổi landing/menu cũ.
+  if (isOwner || hasAnyPermissionWithAliases(permissions, ['subject.view'])) {
+    items.push({
+      key: 'mon-hoc',
+      label: MSG_ACADEMIC.SUBJECT_TITLE,
+      path: '/dao-tao/mon-hoc',
+      exact: false,
+      icon: createElement(SubjectIcon),
+      group: ACADEMIC_MENU_GROUPS.manage,
+    });
+  }
+  if (isOwner || hasAnyPermissionWithAliases(permissions, ['curriculum.view'])) {
+    items.push({
+      key: 'chuong-trinh-dao-tao',
+      label: MSG_ACADEMIC.CURRICULUM_TITLE,
+      path: '/dao-tao/chuong-trinh-dao-tao',
+      exact: false,
+      icon: createElement(CurriculumIcon),
+      group: ACADEMIC_MENU_GROUPS.manage,
+    });
+  }
   // Lịch dùng helper alias-aware của Task 1: `schedule.view`/`SCHEDULE_VIEW` và
   // `schedule.self_view`/`SCHEDULE_SELF_VIEW` đều được nhận diện. Hai mục độc lập
   // — người chỉ có `schedule.self_view` vẫn thấy lịch cá nhân dù không xem được
@@ -286,6 +323,8 @@ export function activeAcademicMenuKey(pathname: string): string | null {
   }
 
   if (pathname.startsWith('/dao-tao/hoc-sinh')) return 'hoc-sinh';
+  if (pathname.startsWith('/dao-tao/mon-hoc')) return 'mon-hoc';
+  if (pathname.startsWith('/dao-tao/chuong-trinh-dao-tao')) return 'chuong-trinh-dao-tao';
   if (pathname.startsWith('/dao-tao/lop-hoc')) return 'lop-hoc';
   if (pathname.startsWith('/dao-tao/giao-vien')) return 'giao-vien';
   // Màn auto-xếp phải được nhận diện trước khi so với prefix `/dao-tao/lich`.
