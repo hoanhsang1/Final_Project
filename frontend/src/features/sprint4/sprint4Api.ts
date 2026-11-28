@@ -94,6 +94,7 @@ const CODE_MESSAGES: Record<string, string> = {
   TEACHER_NOT_AVAILABLE: 'Giáo viên không còn đang dạy.',
   CLASS_NOT_ASSIGNABLE: 'Lớp đã kết thúc/hủy/đóng, không thể gán giáo viên.',
   CLASS_NOT_EDITABLE: 'Lớp đang ở trạng thái chỉ xem.',
+  STUDENT_ALREADY_IN_CLASS: 'Học sinh đã thuộc lớp khác.',
   CLASS_NOT_CANCELLABLE: 'Không thể hủy lớp ở trạng thái này.',
   CLASS_NOT_CLOSABLE: 'Không thể yêu cầu đóng lớp đã hủy.',
   TEACHER_ASSIGNMENT_MODULE_ACTIVE: MSG_CLASS.ASSIGNMENT_BLOCKED,
@@ -438,3 +439,49 @@ export const updateStudent = (id: string, payload: StudentUpdatePayload) =>
 
 export const deleteStudent = (id: string): Promise<void> =>
   request(() => apiClient.delete(`/api/students/${id}`)).then(() => undefined);
+
+/* ── Ghi danh / chuyển lớp (D3) ─────────────────────────────────────────── */
+
+/** Nguồn chuẩn là bảng `class_student` — không dùng `class_enrollment` (legacy). */
+export const fetchClassStudents = (classId: string): Promise<StudentListItem[]> =>
+  request(() =>
+    apiClient.get<StudentApiResponse[]>(
+      `/api/classes/${encodeURIComponent(classId)}/students`,
+    ),
+  ).then((items) => (items ?? []).map(toStudentListItem));
+
+export const addStudentToClass = (classId: string, studentId: string): Promise<void> =>
+  request(() =>
+    apiClient.put(`/api/classes/${encodeURIComponent(classId)}/students/${encodeURIComponent(studentId)}`),
+  ).then(() => undefined);
+
+export const removeStudentFromClass = (classId: string, studentId: string): Promise<void> =>
+  request(() =>
+    apiClient.delete(
+      `/api/classes/${encodeURIComponent(classId)}/students/${encodeURIComponent(studentId)}`,
+    ),
+  ).then(() => undefined);
+
+/**
+ * Chuyển lớp = `DELETE` lớp cũ rồi `PUT` lớp mới, vì BE chưa có endpoint chuyên
+ * biệt và `class_student` cho phép mỗi học sinh một lớp. Nếu `PUT` lỗi thì cố
+ * gắng đưa học sinh về lớp cũ; dù rollback lỗi vẫn ném lỗi của lần thêm mới để
+ * người dùng biết tại sao chuyển lớp không thành công.
+ */
+export async function transferStudent(
+  studentId: string,
+  fromClassId: string,
+  toClassId: string,
+): Promise<void> {
+  await removeStudentFromClass(fromClassId, studentId);
+  try {
+    await addStudentToClass(toClassId, studentId);
+  } catch (error) {
+    try {
+      await addStudentToClass(fromClassId, studentId);
+    } catch {
+      // Giữ nguyên lỗi gốc — chỉ báo một câu cho người dùng.
+    }
+    throw error;
+  }
+}

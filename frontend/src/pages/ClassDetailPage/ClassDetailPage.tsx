@@ -11,6 +11,7 @@ import {
   Pagination,
   RadioList,
   RadioListItem,
+  Selector,
   Stack,
   Tab,
   TabList,
@@ -47,18 +48,22 @@ import {
 } from '../../features/sprint4/labels';
 import { MSG_CLASS, MSG_S4 } from '../../features/sprint4/sprint4Messages';
 import {
+  addStudentToClass,
   approveClose,
   assignTeacher,
   cancelClass,
   fetchAssignableTeachers,
   fetchClassDetail,
+  fetchClassStudents,
   fetchCloseEvents,
   fetchStatusLogs,
+  fetchStudents,
   isForbiddenError,
   isNotFoundError,
   isStaleConflict,
   rejectClose,
   reopenClass,
+  removeStudentFromClass,
   requestClose,
   sprint4ErrorMessage,
 } from '../../features/sprint4/sprint4Api';
@@ -67,12 +72,21 @@ import type {
   ClassDetail,
   CloseEventItem,
   StatusLogItem,
+  StudentListItem,
 } from '../../features/sprint4/types';
 import { useFormState } from '../../hooks/useFormState';
 import { useNotify } from '../../hooks/useNotify';
 import { useAuthStore } from '../../stores/authStore';
 
-type ModalKind = 'assign' | 'cancel' | 'requestClose' | 'approve' | 'reject' | 'reopen' | null;
+type ModalKind =
+  | 'assign'
+  | 'addStudent'
+  | 'cancel'
+  | 'requestClose'
+  | 'approve'
+  | 'reject'
+  | 'reopen'
+  | null;
 
 /** §6.4 — chỉ hủy được lớp chưa bắt đầu / đang diễn ra và chưa xin đóng. */
 const CANCELLABLE_STATUSES = ['CHUA_BAT_DAU', 'DANG_DIEN_RA'];
@@ -90,6 +104,7 @@ const ASSIGN_PAGE_SIZE = 10;
  */
 type StatusLogRow = StatusLogItem & Record<string, unknown> & { rowKey: string };
 type CloseEventRow = CloseEventItem & Record<string, unknown> & { rowKey: string };
+type ClassStudentRow = StudentListItem & Record<string, unknown>;
 
 /** Giá trị form của 3 dialog nhập lý do (hủy / từ chối / mở lại). */
 type ReasonFormValues = { reason: string };
@@ -137,6 +152,8 @@ export default function ClassDetailPage() {
   const canApproveClose =
     isOwner || hasAnyPermissionWithAliases(permissions, ['CLASS_CLOSE_APPROVE']);
   const canReopen = isOwner || hasAnyPermissionWithAliases(permissions, ['CLASS_REOPEN']);
+  const canManageClass =
+    isOwner || hasAnyPermissionWithAliases(permissions, ['CLASS_EDIT']);
 
   const [activeTab, setActiveTab] = useState('info');
   const [modal, setModal] = useState<ModalKind>(null);
@@ -144,6 +161,7 @@ export default function ClassDetailPage() {
   const [pageError, setPageError] = useState<string | null>(null);
 
   const [selectedTeacherId, setSelectedTeacherId] = useState<string | null>(null);
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [assignPage, setAssignPage] = useState(1);
   const [assignKeywordInput, setAssignKeywordInput] = useState('');
   const [assignKeyword, setAssignKeyword] = useState('');
@@ -182,6 +200,19 @@ export default function ClassDetailPage() {
     enabled: modal === 'assign',
   });
 
+  /** D3 — nguồn danh sách học sinh là bảng class_student, không phải class_enrollment. */
+  const classStudentsQuery = useQuery({
+    queryKey: ['class', id, 'students'],
+    queryFn: () => fetchClassStudents(id!),
+    enabled: !!id && canView,
+  });
+
+  const studentOptionsQuery = useQuery({
+    queryKey: ['students', 'options'],
+    queryFn: () => fetchStudents({ page: 1, size: 100 }),
+    enabled: modal === 'addStudent',
+  });
+
   const detail = detailQuery.data;
 
   /** Sự kiện `REQUESTED` mới nhất → biết ai là người gửi yêu cầu đóng. */
@@ -215,6 +246,16 @@ export default function ClassDetailPage() {
     queryClient.invalidateQueries({ queryKey: ['teachers'] });
   };
 
+  /** Ghi danh/xoá học sinh đổi sĩ số nên làm mới cả danh sách lớp và học sinh. */
+  const invalidateAfterStudentChange = () => {
+    if (id) {
+      void queryClient.invalidateQueries({ queryKey: ['class', id, 'students'] });
+      void queryClient.invalidateQueries({ queryKey: ['class', id] });
+    }
+    void queryClient.invalidateQueries({ queryKey: ['classes'] });
+    void queryClient.invalidateQueries({ queryKey: ['students'] });
+  };
+
   const closeModal = () => {
     setModal(null);
     setModalError(null);
@@ -223,6 +264,7 @@ export default function ClassDetailPage() {
     rejectForm.reset();
     reopenForm.reset();
     setSelectedTeacherId(null);
+    setSelectedStudentId(null);
     setAssignKeyword('');
     setAssignKeywordInput('');
     setAssignPage(1);
@@ -318,6 +360,28 @@ export default function ClassDetailPage() {
     onError: handleMutationError,
   });
 
+  const addStudentMut = useMutation({
+    mutationFn: (studentId: string) => addStudentToClass(id!, studentId),
+    onSuccess: () => {
+      notify.success('Đã ghi danh vào lớp.');
+      invalidateAfterStudentChange();
+      closeModal();
+    },
+    onError: handleMutationError,
+  });
+
+  const removeStudentMut = useMutation({
+    mutationFn: (studentId: string) => removeStudentFromClass(id!, studentId),
+    onSuccess: () => {
+      notify.success('Đã xoá học sinh khỏi lớp.');
+      invalidateAfterStudentChange();
+    },
+    onError: (error) => {
+      notify.error(sprint4ErrorMessage(error));
+      setModalError(sprint4ErrorMessage(error));
+    },
+  });
+
   const logColumns: TableColumn<StatusLogRow>[] = useMemo(
     () => [
       {
@@ -399,6 +463,46 @@ export default function ClassDetailPage() {
     ],
     [],
   );
+
+  const studentColumns: TableColumn<ClassStudentRow>[] = [
+    {
+      key: 'studentCode',
+      header: 'Mã học sinh',
+      width: pixel(140),
+      renderCell: (row) => row.studentCode || row.id,
+    },
+    {
+      key: 'fullName',
+      header: 'Họ tên',
+      width: proportional(1, { minWidth: 180 }),
+      renderCell: (row) => row.fullName || '—',
+    },
+    {
+      key: 'status',
+      header: 'Trạng thái',
+      width: pixel(140),
+      renderCell: (row) => row.status,
+    },
+    {
+      key: 'actions',
+      header: 'Thao tác',
+      width: pixel(130),
+      renderCell: (row) =>
+        canManageClass ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            label="Xoá"
+            aria-label={`Xoá học sinh ${row.fullName}`}
+            isLoading={removeStudentMut.isPending}
+            onClick={() => {
+              setModalError(null);
+              removeStudentMut.mutate(row.id);
+            }}
+          />
+        ) : null,
+    },
+  ];
 
   if (!canView) return <ForbiddenNotice />;
   if (detailQuery.isLoading) return <PageLoading />;
@@ -496,6 +600,15 @@ export default function ClassDetailPage() {
     if (!reopenForm.validate()) return;
     setModalError(null);
     reopenMut.mutate(reopenForm.values.reason.trim());
+  };
+
+  const submitAddStudent = () => {
+    if (!selectedStudentId) {
+      setModalError('Vui lòng chọn học sinh.');
+      return;
+    }
+    setModalError(null);
+    addStudentMut.mutate(selectedStudentId);
   };
 
   const assignable: AssignableTeacher[] = assignableQuery.data?.items ?? [];
@@ -693,6 +806,51 @@ export default function ClassDetailPage() {
                   {formatDateTime(detail.updatedAt)}
                 </MetadataListItem>
               </MetadataList>
+            </DetailSection>
+
+            <DetailSection
+              title="Học sinh trong lớp"
+              description="Danh sách lấy từ bảng ghi danh class_student của lớp này."
+              extra={
+                canManageClass && !isFinished && !isClosed ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    label="Thêm học sinh vào lớp"
+                    onClick={() => openModal('addStudent')}
+                  />
+                ) : null
+              }
+            >
+              {classStudentsQuery.isError ? (
+                <Banner
+                  status="error"
+                  title="Không tải được danh sách học sinh."
+                  description={sprint4ErrorMessage(classStudentsQuery.error)}
+                  collapsible={false}
+                  role="alert"
+                  endContent={
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      label={MSG_S4.RETRY}
+                      onClick={() => void classStudentsQuery.refetch()}
+                    />
+                  }
+                />
+              ) : classStudentsQuery.isLoading ? (
+                <PageLoading />
+              ) : (
+                <Table<ClassStudentRow>
+                  data={(classStudentsQuery.data ?? []) as ClassStudentRow[]}
+                  columns={studentColumns}
+                  idKey="id"
+                  density="compact"
+                  hasHover
+                  textOverflow="truncate"
+                  emptyState={<EmptyState compact description="Lớp chưa có học sinh nào." />}
+                />
+              )}
             </DetailSection>
 
             {detail.cancelReason || detail.closeRequestNote || detail.closeRejectReason ? (
@@ -895,6 +1053,55 @@ export default function ClassDetailPage() {
               isDisabled={!selectedTeacherId}
               isLoading={assignMut.isPending}
               onClick={submitAssign}
+            />
+          </HStack>
+        </VStack>
+      </Dialog>
+
+      {/* D3 — ghi danh học sinh đã có trong tổ chức vào lớp này. */}
+      <Dialog
+        isOpen={modal === 'addStudent'}
+        onOpenChange={(open) => {
+          if (!open) closeModal();
+        }}
+        purpose="form"
+        width={560}
+      >
+        <DialogHeader
+          title="Thêm học sinh vào lớp"
+          onOpenChange={(open) => {
+            if (!open) closeModal();
+          }}
+        />
+        <VStack gap={4} style={{ marginTop: 'var(--spacing-4)' }}>
+          {modalError ? (
+            <Banner status="error" title={modalError} collapsible={false} role="alert" />
+          ) : null}
+          <Text type="supporting">
+            Một học sinh chỉ thuộc một lớp. Chọn học sinh chưa có lớp để ghi danh; nếu đã có lớp,
+            dùng màn “Danh sách học sinh” để chuyển lớp.
+          </Text>
+          <Selector
+            label="Học sinh"
+            hasClear
+            placeholder="Chọn học sinh"
+            options={(studentOptionsQuery.data?.items ?? []).map((student) => ({
+              value: student.id,
+              label: [student.studentCode, student.fullName].filter(Boolean).join(' — '),
+            }))}
+            value={selectedStudentId ?? null}
+            isDisabled={addStudentMut.isPending}
+            onChange={(value) => setSelectedStudentId(value ?? null)}
+          />
+          <HStack justify="end" gap={2}>
+            <Button variant="secondary" size="lg" label={MSG_S4.CANCEL} onClick={closeModal} />
+            <Button
+              variant="primary"
+              size="lg"
+              label="Ghi danh"
+              isDisabled={!selectedStudentId}
+              isLoading={addStudentMut.isPending}
+              onClick={submitAddStudent}
             />
           </HStack>
         </VStack>

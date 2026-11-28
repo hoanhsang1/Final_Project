@@ -26,14 +26,22 @@ import EmptyState from '../../components/EmptyState/EmptyState';
 import ForbiddenNotice from '../../components/ForbiddenNotice/ForbiddenNotice';
 import PageHeader from '../../components/PageHeader/PageHeader';
 import PageLoading from '../../components/PageLoading/PageLoading';
-import { canEditStudents, canViewStudents } from '../../features/auth/permissions';
+import {
+  canEditStudents,
+  canViewStudents,
+  hasAnyPermissionWithAliases,
+  isOwnerRole,
+} from '../../features/auth/permissions';
 import { formatDate } from '../../features/sprint4/labels';
 import { MSG_S4, MSG_STUDENT, studentTotalLabel } from '../../features/sprint4/sprint4Messages';
 import {
+  addStudentToClass,
   createStudent,
   deleteStudent,
+  fetchClasses,
   fetchStudents,
   sprint4ErrorMessage,
+  transferStudent,
   updateStudent,
 } from '../../features/sprint4/sprint4Api';
 import type {
@@ -157,6 +165,10 @@ export default function StudentsPage() {
   const permissions = useAuthStore((s) => s.permissions);
   const canView = canViewStudents({ backendRoles, permissions });
   const canEdit = canEditStudents({ backendRoles, permissions });
+  // BE chặn ghi danh bằng `class.edit` ( SchoolClassController ). FE chỉ dùng
+  // để ẩn nút; quyền thật vẫn do BE kiểm tra.
+  const canManageClass =
+    isOwnerRole(backendRoles) || hasAnyPermissionWithAliases(permissions, ['CLASS_EDIT']);
 
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
@@ -168,6 +180,9 @@ export default function StudentsPage() {
   const [editing, setEditing] = useState<StudentListItem | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<StudentListItem | null>(null);
+  const [enrollTarget, setEnrollTarget] = useState<StudentListItem | null>(null);
+  const [selectedClassId, setSelectedClassId] = useState('');
+  const [enrollError, setEnrollError] = useState<string | null>(null);
 
   const form = useFormState<StudentFormValues>(toFormValues(null), {
     studentCode: (value) => {
@@ -201,6 +216,54 @@ export default function StudentsPage() {
       }),
     enabled: canView,
   });
+
+  const classOptionsQuery = useQuery({
+    queryKey: ['classes', 'selectable'],
+    queryFn: () => fetchClasses({ selectable: true }),
+    enabled: canView && canManageClass && enrollTarget !== null,
+  });
+
+  const invalidateEnrollment = (classIds: (string | null)[]) => {
+    void queryClient.invalidateQueries({ queryKey: ['students'] });
+    void queryClient.invalidateQueries({ queryKey: ['classes'] });
+    for (const classId of new Set(classIds.filter(Boolean))) {
+      void queryClient.invalidateQueries({ queryKey: ['class', classId] });
+    }
+  };
+
+  const closeEnroll = () => {
+    setEnrollTarget(null);
+    setSelectedClassId('');
+    setEnrollError(null);
+  };
+
+  const submitEnroll = async () => {
+    if (!enrollTarget) return;
+    if (!selectedClassId) {
+      setEnrollError('Vui lòng chọn lớp học.');
+      return;
+    }
+    if (enrollTarget.classId === selectedClassId) {
+      setEnrollError('Học sinh đã thuộc lớp này.');
+      return;
+    }
+    setEnrollError(null);
+    try {
+      if (enrollTarget.classId) {
+        await transferStudent(enrollTarget.id, enrollTarget.classId, selectedClassId);
+        notify.success('Đã chuyển lớp.');
+      } else {
+        await addStudentToClass(selectedClassId, enrollTarget.id);
+        notify.success('Đã ghi danh vào lớp.');
+      }
+      invalidateEnrollment([enrollTarget.classId, selectedClassId]);
+      closeEnroll();
+    } catch (error) {
+      const message = sprint4ErrorMessage(error);
+      setEnrollError(message);
+      notify.error(message);
+    }
+  };
 
   const closeForm = () => {
     setFormOpen(false);
@@ -349,9 +412,22 @@ export default function StudentsPage() {
     columns.push({
       key: 'actions',
       header: 'Thao tác',
-      width: pixel(170),
+      width: pixel(canManageClass ? 260 : 170),
       renderCell: (row) => (
         <HStack gap={2}>
+          {canManageClass ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              label={row.classId ? 'Chuyển lớp' : 'Ghi danh lớp'}
+              aria-label={`${row.classId ? 'Chuyển lớp' : 'Ghi danh lớp'} ${row.fullName}`}
+              onClick={() => {
+                setEnrollTarget(row);
+                setSelectedClassId('');
+                setEnrollError(null);
+              }}
+            />
+          ) : null}
           <Button
             variant="ghost"
             size="sm"
@@ -620,6 +696,54 @@ export default function StudentsPage() {
           if (pendingDelete) deleteMut.mutate(pendingDelete.id);
         }}
       />
+
+      {/* Ghi danh/chuyển lớp: nguồn chuẩn là bảng class_student; chỉ liệt kê
+          lớp còn chọn được (BE lọc lớp huỷ/kết thúc/đóng). */}
+      <Dialog
+        isOpen={enrollTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) closeEnroll();
+        }}
+        purpose="form"
+        width={520}
+      >
+        <DialogHeader
+          title={enrollTarget?.classId ? 'Chuyển lớp' : 'Ghi danh lớp'}
+          onOpenChange={(open) => {
+            if (!open) closeEnroll();
+          }}
+        />
+        <VStack gap={4} style={{ marginTop: 'var(--spacing-4)' }}>
+          {enrollError ? (
+            <Banner status="error" title={enrollError} collapsible={false} role="alert" />
+          ) : null}
+          <Text type="supporting">
+            Học sinh: {enrollTarget?.fullName ?? ''}
+            {enrollTarget?.classId ? ` — lớp hiện tại: ${enrollTarget.classCode ?? enrollTarget.classId}` : ''}
+          </Text>
+          <Selector
+            label="Lớp học"
+            hasClear
+            placeholder="Chọn lớp học"
+            options={(classOptionsQuery.data?.items ?? []).map((item) => ({
+              value: item.id,
+              label: [item.classCode, item.name].filter(Boolean).join(' — '),
+            }))}
+            value={selectedClassId || null}
+            isDisabled={classOptionsQuery.isLoading}
+            onChange={(value) => setSelectedClassId(value ?? '')}
+          />
+          <HStack justify="end" gap={2}>
+            <Button variant="secondary" size="lg" label={MSG_S4.CANCEL} onClick={closeEnroll} />
+            <Button
+              variant="primary"
+              size="lg"
+              label={enrollTarget?.classId ? 'Chuyển lớp' : 'Ghi danh'}
+              onClick={() => void submitEnroll()}
+            />
+          </HStack>
+        </VStack>
+      </Dialog>
     </Stack>
   );
 }

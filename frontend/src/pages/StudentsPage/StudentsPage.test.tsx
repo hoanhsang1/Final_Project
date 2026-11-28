@@ -23,17 +23,30 @@ vi.mock('../../features/sprint4/sprint4Api', async (importOriginal) => {
     createStudent: vi.fn(),
     updateStudent: vi.fn(),
     deleteStudent: vi.fn(),
+    fetchClasses: vi.fn(),
+    addStudentToClass: vi.fn(),
+    transferStudent: vi.fn(),
   };
 });
 
-const { createStudent, deleteStudent, fetchStudents, updateStudent } = await import(
-  '../../features/sprint4/sprint4Api'
-);
+const {
+  addStudentToClass,
+  createStudent,
+  deleteStudent,
+  fetchClasses,
+  fetchStudents,
+  Sprint4ApiError,
+  transferStudent,
+  updateStudent,
+} = await import('../../features/sprint4/sprint4Api');
 
 const mockFetch = vi.mocked(fetchStudents);
 const mockCreate = vi.mocked(createStudent);
 const mockUpdate = vi.mocked(updateStudent);
 const mockDelete = vi.mocked(deleteStudent);
+const mockFetchClasses = vi.mocked(fetchClasses);
+const mockAddToClass = vi.mocked(addStudentToClass);
+const mockTransfer = vi.mocked(transferStudent);
 
 const HS_01: StudentListItem = {
   id: 's1',
@@ -94,6 +107,9 @@ beforeEach(() => {
   mockCreate.mockReset();
   mockUpdate.mockReset();
   mockDelete.mockReset();
+  mockFetchClasses.mockReset();
+  mockAddToClass.mockReset();
+  mockTransfer.mockReset();
   notifySpies.success.mockReset();
   notifySpies.error.mockReset();
 
@@ -365,5 +381,113 @@ describe('StudentsPage — tạo/sửa/xoá', () => {
     expect(mockDelete.mock.calls[0][0]).toBe('s1');
     expect(notifySpies.success).toHaveBeenCalledWith('Đã xoá học sinh.');
     expect(invalidateQueriesSpy).toHaveBeenCalledWith({ queryKey: ['students'] });
+  });
+});
+
+describe('StudentsPage — ghi danh / chuyển lớp (D3)', () => {
+  const CLASSES = [
+    {
+      id: 'c1',
+      classCode: 'LOP-01',
+      name: '10A1',
+      version: 1,
+      status: 'DANG_DIEN_RA' as const,
+    },
+    {
+      id: 'c2',
+      classCode: 'LOP-02',
+      name: '10A2',
+      version: 1,
+      status: 'DANG_DIEN_RA' as const,
+    },
+  ];
+
+  beforeEach(() => {
+    useAuthStore.setState({
+      backendRoles: [],
+      permissions: ['STUDENT_VIEW', 'STUDENT_EDIT', 'CLASS_EDIT'],
+    });
+    mockFetchClasses.mockResolvedValue({
+      items: CLASSES,
+      total: 2,
+      page: 1,
+      size: 20,
+      pages: 1,
+    });
+  });
+
+  it('học sinh chưa có lớp: chọn lớp rồi gọi addStudentToClass', async () => {
+    mockFetch.mockResolvedValue(paged([HS_02]));
+    mockAddToClass.mockResolvedValue(undefined);
+
+    const { invalidateQueriesSpy } = renderPage();
+    await screen.findByRole('link', { name: 'HS002' });
+    await userEvent.click(screen.getByRole('button', { name: 'Ghi danh lớp Trần Thị Bình' }));
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Lớp học' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'LOP-01 — 10A1' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ghi danh' }));
+
+    await waitFor(() => expect(mockAddToClass).toHaveBeenCalledWith('c1', 's2'));
+    expect(notifySpies.success).toHaveBeenCalledWith('Đã ghi danh vào lớp.');
+    expect(invalidateQueriesSpy).toHaveBeenCalledWith({ queryKey: ['students'] });
+    expect(invalidateQueriesSpy).toHaveBeenCalledWith({ queryKey: ['classes'] });
+    expect(invalidateQueriesSpy).toHaveBeenCalledWith({ queryKey: ['class', 'c1'] });
+    expect(mockFetchClasses).toHaveBeenCalledWith({ selectable: true });
+  });
+
+  it('học sinh đã có lớp: chọn lớp khác thì gọi transferStudent', async () => {
+    mockFetch.mockResolvedValue(paged([HS_01]));
+    mockTransfer.mockResolvedValue(undefined);
+
+    renderPage();
+    await screen.findByRole('link', { name: 'HS001' });
+    await userEvent.click(screen.getByRole('button', { name: 'Chuyển lớp Nguyễn Văn An' }));
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Lớp học' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'LOP-02 — 10A2' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Chuyển lớp' }));
+
+    await waitFor(() => expect(mockTransfer).toHaveBeenCalledWith('s1', 'c1', 'c2'));
+    expect(notifySpies.success).toHaveBeenCalledWith('Đã chuyển lớp.');
+  });
+
+  it('chọn đúng lớp hiện tại thì báo lỗi, không gọi API', async () => {
+    mockFetch.mockResolvedValue(paged([HS_01]));
+
+    renderPage();
+    await screen.findByRole('link', { name: 'HS001' });
+    await userEvent.click(screen.getByRole('button', { name: 'Chuyển lớp Nguyễn Văn An' }));
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Lớp học' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'LOP-01 — 10A1' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Chuyển lớp' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(
+      await within(dialog).findByText('Học sinh đã thuộc lớp này.'),
+    ).toBeInTheDocument();
+    expect(mockTransfer).not.toHaveBeenCalled();
+    expect(mockAddToClass).not.toHaveBeenCalled();
+  });
+
+  it('BE báo học sinh đã thuộc lớp khác thì hiện lỗi trong dialog', async () => {
+    mockFetch.mockResolvedValue(paged([HS_02]));
+    mockAddToClass.mockRejectedValue(
+      new Sprint4ApiError(409, 'STUDENT_ALREADY_IN_CLASS', 'Học sinh đã thuộc lớp khác.'),
+    );
+
+    renderPage();
+    await screen.findByRole('link', { name: 'HS002' });
+    await userEvent.click(screen.getByRole('button', { name: 'Ghi danh lớp Trần Thị Bình' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Lớp học' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'LOP-02 — 10A2' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ghi danh' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(
+      await within(dialog).findByText('Học sinh đã thuộc lớp khác.'),
+    ).toBeInTheDocument();
+    expect(notifySpies.error).toHaveBeenCalled();
   });
 });
