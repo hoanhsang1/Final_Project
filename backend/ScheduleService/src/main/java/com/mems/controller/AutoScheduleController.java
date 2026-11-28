@@ -39,16 +39,17 @@ public class AutoScheduleController {
     /**
      * Chạy thuật toán greedy xếp lịch tự động.
      * Trả về danh sách buổi đã xếp + danh sách buổi không xếp được với lý do cụ thể.
-     * Mỗi buổi thành công được persist ngay vào DB (gọi ScheduleService.create()).
+     * Mặc định `dryRun=true`: trả buổi preview (`PREVIEW-n`), KHÔNG ghi DB.
+     * Chỉ gọi ScheduleService.create() khi client truyền rõ `dryRun=false`.
      *
-     * @deprecated ghi thẳng buổi học, không có bước lịch nháp/chỉnh tay/xác nhận.
-     *     Giữ tạm để không phá client cũ; dùng `/schedules/drafts` cho luồng mới.
+     * @deprecated không có bước lịch nháp/chỉnh tay/xác nhận. Giữ tạm để không
+     *     phá client cũ; dùng `/schedules/drafts` cho luồng mới.
      */
     @Deprecated
     @PostMapping("/auto-generate")
     public AutoScheduleResult autoGenerate(@PathVariable String departmentId,
                                            @Valid @RequestBody AutoScheduleRequest request,
-                                           @RequestParam(name = "dryRun", defaultValue = "false") boolean dryRun) {
+                                           @RequestParam(name = "dryRun", defaultValue = "true") boolean dryRun) {
         modules.requireModuleForWrite(actor.orgId(), MODULE);
         actor.requireAnyPermissionIn(CREATE, departmentId);
         return autoScheduleService.generate(actor.orgId(), departmentId, request, dryRun);
