@@ -7,19 +7,23 @@ import {
 } from './ownerMenu';
 
 describe('OWNER_MENU', () => {
-  it('có đúng 4 mục: Phòng ban, Chức vụ, Cơ sở vật chất và Module', () => {
+  it('có đúng 4 mục: Phòng ban, Chức vụ, Module và Cơ sở vật chất', () => {
     expect(OWNER_MENU.map((item) => item.key)).toEqual([
-      'phong-ban',
-      'chuc-vu',
-      'co-so-vat-chat',
-      'module',
+      'phong-ban', 'chuc-vu', 'module', 'co-so-vat-chat',
     ]);
     expect(OWNER_MENU.map((item) => item.path)).toEqual([
-      '/to-chuc',
-      '/to-chuc/chuc-vu',
-      '/co-so-vat-chat',
-      '/to-chuc/module',
+      '/to-chuc', '/to-chuc/chuc-vu', '/to-chuc/module', '/co-so-vat-chat',
     ]);
+  });
+
+  it('gán nhóm Tổ chức / Cơ sở vật chất; FACILITY_MENU vẫn phẳng', () => {
+    expect(OWNER_MENU.map((item) => [item.key, item.group])).toEqual([
+      ['phong-ban', 'Tổ chức'],
+      ['chuc-vu', 'Tổ chức'],
+      ['module', 'Tổ chức'],
+      ['co-so-vat-chat', 'Cơ sở vật chất'],
+    ]);
+    expect(FACILITY_MENU.every((item) => item.group === undefined)).toBe(true);
   });
 });
 

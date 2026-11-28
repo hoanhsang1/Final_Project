@@ -60,11 +60,17 @@ function ModuleIcon(): ReactNode {
  * Nhân viên nằm TRONG màn chi tiết phòng ban, không phải mục menu riêng.
  * Mục "Module" là cửa vào màn bật/tắt module của tổ chức (`/to-chuc/module`).
  */
+/** Nhãn nhóm trên menu Owner — nguồn duy nhất cho `group` của OWNER_MENU. */
+export const OWNER_MENU_GROUPS = {
+  org: 'Tổ chức',
+  facility: 'Cơ sở vật chất',
+} as const;
+
 export const OWNER_MENU: readonly ConsoleMenuItem[] = [
-  { key: 'phong-ban', label: MSG_OWNER.MENU_DEPARTMENTS, path: '/to-chuc', exact: true, icon: createElement(DepartmentIcon) },
-  { key: 'chuc-vu', label: MSG_OWNER.MENU_POSITIONS, path: '/to-chuc/chuc-vu', exact: true, icon: createElement(PositionIcon) },
-  { key: 'co-so-vat-chat', label: MSG_OWNER.MENU_FACILITY, path: '/co-so-vat-chat', exact: true, icon: createElement(FacilityIcon) },
-  { key: 'module', label: 'Module', path: '/to-chuc/module', exact: true, icon: createElement(ModuleIcon) },
+  { key: 'phong-ban', label: MSG_OWNER.MENU_DEPARTMENTS, path: '/to-chuc', exact: true, icon: createElement(DepartmentIcon), group: OWNER_MENU_GROUPS.org },
+  { key: 'chuc-vu', label: MSG_OWNER.MENU_POSITIONS, path: '/to-chuc/chuc-vu', exact: true, icon: createElement(PositionIcon), group: OWNER_MENU_GROUPS.org },
+  { key: 'module', label: 'Module', path: '/to-chuc/module', exact: true, icon: createElement(ModuleIcon), group: OWNER_MENU_GROUPS.org },
+  { key: 'co-so-vat-chat', label: MSG_OWNER.MENU_FACILITY, path: '/co-so-vat-chat', exact: true, icon: createElement(FacilityIcon), group: OWNER_MENU_GROUPS.facility },
 ];
 
 /** Menu của khu vực cơ sở vật chất — dùng chung khung ConsoleShell với Owner. */

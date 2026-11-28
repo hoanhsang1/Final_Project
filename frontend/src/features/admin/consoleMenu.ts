@@ -105,13 +105,20 @@ export interface ConsoleMenuItem {
   moduleCode?: string;
 }
 
+/** Nhãn nhóm trên menu quản trị — nguồn duy nhất cho `group` của CONSOLE_MENU. */
+export const CONSOLE_MENU_GROUPS = {
+  overview: 'Tổng quan',
+  org: 'Tổ chức',
+  system: 'Hệ thống',
+} as const;
+
 export const CONSOLE_MENU: readonly ConsoleMenuItem[] = [
-  { key: 'tong-quan', label: MSG_ADM.MENU_OVERVIEW, path: '/quan-tri', exact: true, icon: createElement(DashboardIcon) },
-  { key: 'to-chuc', label: 'Tổ chức chờ duyệt', path: '/quan-tri/to-chuc', exact: true, icon: createElement(AuditIcon), moduleCode: 'ORGANIZATION_APPROVAL_MANAGEMENT' },
-  { key: 'to-chuc-tat-ca', label: MSG_ADM.MENU_ORG_ALL, path: '/quan-tri/to-chuc/tat-ca', exact: true, icon: createElement(BankIcon), moduleCode: 'ORGANIZATION_MANAGEMENT' },
-  { key: 'module', label: MSG_ADM.MENU_MODULES, path: '/quan-tri/module', icon: createElement(ModulesIcon), moduleCode: 'MODULE_MANAGEMENT' },
-  { key: 'tai-khoan', label: MSG_ADM.MENU_ACCOUNTS, path: '/quan-tri/tai-khoan', icon: createElement(AccountsIcon), moduleCode: 'ACCOUNT_MANAGEMENT' },
-  { key: 'nhat-ky', label: MSG_ADM.MENU_AUDIT, path: '/quan-tri/nhat-ky', icon: createElement(AuditLogIcon) },
+  { key: 'tong-quan', label: MSG_ADM.MENU_OVERVIEW, path: '/quan-tri', exact: true, icon: createElement(DashboardIcon), group: CONSOLE_MENU_GROUPS.overview },
+  { key: 'to-chuc', label: 'Tổ chức chờ duyệt', path: '/quan-tri/to-chuc', exact: true, icon: createElement(AuditIcon), moduleCode: 'ORGANIZATION_APPROVAL_MANAGEMENT', group: CONSOLE_MENU_GROUPS.org },
+  { key: 'to-chuc-tat-ca', label: MSG_ADM.MENU_ORG_ALL, path: '/quan-tri/to-chuc/tat-ca', exact: true, icon: createElement(BankIcon), moduleCode: 'ORGANIZATION_MANAGEMENT', group: CONSOLE_MENU_GROUPS.org },
+  { key: 'module', label: MSG_ADM.MENU_MODULES, path: '/quan-tri/module', icon: createElement(ModulesIcon), moduleCode: 'MODULE_MANAGEMENT', group: CONSOLE_MENU_GROUPS.system },
+  { key: 'tai-khoan', label: MSG_ADM.MENU_ACCOUNTS, path: '/quan-tri/tai-khoan', icon: createElement(AccountsIcon), moduleCode: 'ACCOUNT_MANAGEMENT', group: CONSOLE_MENU_GROUPS.system },
+  { key: 'nhat-ky', label: MSG_ADM.MENU_AUDIT, path: '/quan-tri/nhat-ky', icon: createElement(AuditLogIcon), group: CONSOLE_MENU_GROUPS.system },
 ];
 
 /**

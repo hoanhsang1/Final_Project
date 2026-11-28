@@ -71,15 +71,17 @@ function ImpactsIcon(): ReactNode {
   return svgIcon([
     ['rect', { x: 2.5, y: 3.5, width: 11, height: 10, rx: 1 }],
     ['path', { d: 'M2.5 6.5h11M5 2v3M11 2v3' }],
-    ['path', { d: 'M8 8.5v2.5M8 13h.01' }],
+    ['path', { d: 'M8 8l3 5H5l3-5Z' }],
+    ['path', { d: 'M8 10v1.5M8 12.5h.01' }],
   ]);
 }
 
 function MyScheduleIcon(): ReactNode {
   return svgIcon([
-    ['rect', { x: 2.5, y: 3.5, width: 11, height: 10, rx: 1 }],
-    ['path', { d: 'M2.5 6.5h11M5 2v3' }],
-    ['path', { d: 'M6 10.5h4M8 8.5v4' }],
+    ['circle', { cx: 6, cy: 5, r: 2 }],
+    ['path', { d: 'M2.5 12.5c0-2 1.6-3.5 3.5-3.5s3.5 1.5 3.5 3.5' }],
+    ['circle', { cx: 11.5, cy: 10.5, r: 3 }],
+    ['path', { d: 'M11.5 8.8v1.9l1.3 0.8' }],
   ]);
 }
 
@@ -87,7 +89,7 @@ function AutoScheduleIcon(): ReactNode {
   return svgIcon([
     ['rect', { x: 2.5, y: 3.5, width: 11, height: 10, rx: 1 }],
     ['path', { d: 'M2.5 6.5h11M5 2v3M11 2v3' }],
-    ['path', { d: 'M9 9l1 2 2 1-2 1-1 2-1-2-2-1 2-1z' }],
+    ['path', { d: 'M10 7.5l1 2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1z' }],
   ]);
 }
 
@@ -98,6 +100,13 @@ function SelfIcon(): ReactNode {
     ['path', { d: 'M7 12.5V9.5h2v3' }],
   ]);
 }
+
+/** Nhãn nhóm trên menu Đào tạo — nguồn duy nhất cho `group` của các mục. */
+export const ACADEMIC_MENU_GROUPS = {
+  self: 'Cá nhân',
+  manage: 'Quản lý',
+  schedule: 'Lịch',
+} as const;
 
 /**
  * Menu khu vực Đào tạo — chỉ hiện mục người dùng thật sự xem được (§9).
@@ -123,6 +132,7 @@ export function getAcademicMenu(
       path: '/dao-tao/trang-ca-nhan',
       exact: true,
       icon: createElement(SelfIcon),
+      group: ACADEMIC_MENU_GROUPS.self,
     });
   }
   if (isTeacher) {
@@ -132,6 +142,7 @@ export function getAcademicMenu(
       path: '/dao-tao/giao-vien/cua-toi',
       exact: true,
       icon: createElement(TeacherIcon),
+      group: ACADEMIC_MENU_GROUPS.self,
     });
   } else if (isStudent) {
     items.push({
@@ -140,6 +151,7 @@ export function getAcademicMenu(
       path: '/dao-tao/hoc-sinh/cua-toi',
       exact: true,
       icon: createElement(StudentIcon),
+      group: ACADEMIC_MENU_GROUPS.self,
     });
   }
   // "Lớp của tôi" cần role tương ứng VÀ self-permission tương ứng; alias
@@ -151,6 +163,7 @@ export function getAcademicMenu(
       path: '/dao-tao/lop-hoc-cua-toi',
       exact: false,
       icon: createElement(ClassIcon),
+      group: ACADEMIC_MENU_GROUPS.self,
     });
   } else if (canViewStudentClasses(selfState)) {
     items.push({
@@ -159,6 +172,7 @@ export function getAcademicMenu(
       path: '/dao-tao/hoc-sinh/lop-cua-toi',
       exact: false,
       icon: createElement(ClassIcon),
+      group: ACADEMIC_MENU_GROUPS.self,
     });
   }
 
@@ -169,6 +183,7 @@ export function getAcademicMenu(
       path: '/dao-tao/giao-vien',
       exact: false,
       icon: createElement(TeacherIcon),
+      group: ACADEMIC_MENU_GROUPS.manage,
     });
   }
   if (canViewClasses(isOwner, permissions)) {
@@ -178,6 +193,7 @@ export function getAcademicMenu(
       path: '/dao-tao/lop-hoc',
       exact: false,
       icon: createElement(ClassIcon),
+      group: ACADEMIC_MENU_GROUPS.manage,
     });
   }
   // `getAcademicMenu` chỉ nhận `isOwner` boolean; dựng state tối thiểu để dùng
@@ -189,6 +205,7 @@ export function getAcademicMenu(
       path: '/dao-tao/hoc-sinh',
       exact: false,
       icon: createElement(StudentIcon),
+      group: ACADEMIC_MENU_GROUPS.manage,
     });
   }
   // Lịch dùng helper alias-aware của Task 1: `schedule.view`/`SCHEDULE_VIEW` và
@@ -202,6 +219,7 @@ export function getAcademicMenu(
       path: '/dao-tao/lich',
       exact: false,
       icon: createElement(ScheduleIcon),
+      group: ACADEMIC_MENU_GROUPS.schedule,
     });
   }
   // Buổi bị ảnh hưởng cùng mức quyền với lịch phòng ban (không phải self-view).
@@ -213,6 +231,7 @@ export function getAcademicMenu(
       path: '/dao-tao/lich/buoi-bi-anh-huong',
       exact: false,
       icon: createElement(ImpactsIcon),
+      group: ACADEMIC_MENU_GROUPS.schedule,
     });
   }
   // Xếp lịch tự động là thao tác ghi — chỉ chủ tổ chức hoặc schedule.create.
@@ -224,6 +243,7 @@ export function getAcademicMenu(
       path: '/dao-tao/tu-dong-xep-lich',
       exact: false,
       icon: createElement(AutoScheduleIcon),
+      group: ACADEMIC_MENU_GROUPS.schedule,
     });
   }
   if (isOwner || hasAnyPermissionWithAliases(permissions, ['schedule.self_view'])) {
@@ -233,6 +253,7 @@ export function getAcademicMenu(
       path: '/dao-tao/lich-cua-toi',
       exact: false,
       icon: createElement(MyScheduleIcon),
+      group: ACADEMIC_MENU_GROUPS.schedule,
     });
   }
   return items;
