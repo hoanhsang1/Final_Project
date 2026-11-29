@@ -52,6 +52,8 @@ CALL mems_e2e_identity_db.e2e_add_col('mems_e2e_people_db','curriculum_subject',
 CALL mems_e2e_identity_db.e2e_add_col('mems_e2e_people_db','curriculum_subject','note','VARCHAR(500) NULL');
 CALL mems_e2e_identity_db.e2e_add_col('mems_e2e_people_db','curriculum_subject','created_at','TIMESTAMP NULL');
 CALL mems_e2e_identity_db.e2e_add_col('mems_e2e_people_db','curriculum_subject','updated_at','TIMESTAMP NULL');
+-- migration 57: code mapSubject() doc sessions_per_week, clone tu DB live con thieu.
+CALL mems_e2e_identity_db.e2e_add_col('mems_e2e_people_db','curriculum_subject','sessions_per_week','INT NULL');
 CALL mems_e2e_identity_db.e2e_add_col('mems_e2e_people_db','curriculum_subject_prerequisite','org_id','VARCHAR(36) NULL');
 CALL mems_e2e_identity_db.e2e_add_col('mems_e2e_people_db','curriculum_subject_prerequisite','created_at','TIMESTAMP NULL');
 
@@ -153,6 +155,61 @@ CREATE TABLE IF NOT EXISTS mems_e2e_facility_db.outbox_event (
     published_at TIMESTAMP NULL,
     UNIQUE KEY uq_outbox_event_id (event_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------- Schedule: cac bang cau hinh cua migration 55 con thieu ----------
+-- seed-e2e.sql co san time_slot, nhung clone tu DB live khong co 2 bang duoi day.
+-- Khong co chung, POST /schedules/drafts tra 500 (BadSqlGrammarException).
+CREATE TABLE IF NOT EXISTS mems_e2e_schedule_db.class_slot_rule (
+    id          CHAR(36)    NOT NULL,
+    org_id      CHAR(36)    NOT NULL,
+    class_id    CHAR(36)    NOT NULL,
+    weekday     TINYINT     NOT NULL,
+    from_period INT         NOT NULL,
+    to_period   INT         NOT NULL,
+    is_off      TINYINT(1)  NOT NULL DEFAULT 0,
+    created_at  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at  DATETIME(3) DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_class_slot_rule (org_id, class_id, weekday, from_period, to_period),
+    KEY idx_class_slot_rule_class (org_id, class_id),
+    CONSTRAINT chk_class_slot_weekday CHECK (weekday BETWEEN 1 AND 7),
+    CONSTRAINT chk_class_slot_from CHECK (from_period >= 1),
+    CONSTRAINT chk_class_slot_range CHECK (to_period >= from_period)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS mems_e2e_schedule_db.teacher_availability (
+    id          CHAR(36)    NOT NULL,
+    org_id      CHAR(36)    NOT NULL,
+    teacher_id  CHAR(36)    NOT NULL,
+    weekday     TINYINT     NOT NULL,
+    from_period INT         NOT NULL,
+    to_period   INT         NOT NULL,
+    kind        VARCHAR(16) NOT NULL,
+    created_at  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at  DATETIME(3) DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_teacher_availability (org_id, teacher_id, weekday, from_period, to_period),
+    KEY idx_teacher_availability_teacher (org_id, teacher_id),
+    CONSTRAINT chk_teacher_availability_weekday CHECK (weekday BETWEEN 1 AND 7),
+    CONSTRAINT chk_teacher_availability_from CHECK (from_period >= 1),
+    CONSTRAINT chk_teacher_availability_range CHECK (to_period >= from_period),
+    CONSTRAINT chk_teacher_availability_kind CHECK (kind IN ('AVAILABLE','UNAVAILABLE'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------- Dong bo collation gia clone tu DB live ----------
+-- Cac bang duoc tao boi migration 43-59 co the van dung utf8mb4_0900_ai_ci,
+-- trong khi cac bang cu (va bien @... trong seed) dung utf8mb4_unicode_ci.
+-- JOIN/so sanh giua 2 collation nay bi loi 1267/1270, nen chuan hoa tat ca
+-- ve utf8mb4_unicode_ci. ALTER lap lai nhieu lan van an toan (idempotent).
+ALTER TABLE mems_e2e_people_db.class_subject_history      CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+ALTER TABLE mems_e2e_people_db.specialty_subject           CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+ALTER TABLE mems_e2e_people_db.subject_category            CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+ALTER TABLE mems_e2e_schedule_db.consumer_aggregate_state  CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+ALTER TABLE mems_e2e_schedule_db.inbox_event               CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+ALTER TABLE mems_e2e_schedule_db.schedule_draft            CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+ALTER TABLE mems_e2e_schedule_db.schedule_draft_item       CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+ALTER TABLE mems_e2e_schedule_db.schedule_draft_unscheduled CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+ALTER TABLE mems_e2e_schedule_db.time_slot                 CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 DROP PROCEDURE IF EXISTS mems_e2e_identity_db.e2e_add_col;
 

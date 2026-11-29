@@ -6,7 +6,7 @@
 -- (auto-schedule); riêng dòng organization_module bật thêm cho D2/D3 được trả về baseline.
 -- Chạy trước khi nạp lại seed, hoặc khi muốn về baseline D5.
 -- =====================================================================
-SET NAMES utf8mb4;
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- Tra lai trang thai module nhu baseline seed-e2e.sql (org 1 khong co dong nay)
 DELETE FROM mems_e2e_identity_db.organization_module

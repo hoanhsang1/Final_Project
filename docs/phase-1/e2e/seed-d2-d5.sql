@@ -13,7 +13,9 @@
 --   eeeeeeee-bbbb-4bbb-8bbb-...011/012  school_class (10Y/10W)
 --   eeeeeeee-d111-4d11-8d11-...  notification
 -- =====================================================================
-SET NAMES utf8mb4;
+-- Cot kieu varchar cua e2e dung utf8mb4_unicode_ci; khai bao ro de bien @... khong bi
+-- mac dinh utf8mb4_0900_ai_ci (MySQL 8) gay loi "Illegal mix of collations".
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- ---------- Hang so (phai khop seed-e2e.sql) ----------
 SET @org1  := 'eeeeeeee-0000-4000-8000-000000000001';
@@ -113,6 +115,6 @@ VALUES
 SELECT 'curriculum'       AS entity, COUNT(*) AS n FROM mems_e2e_people_db.curriculum       WHERE id LIKE 'eeeeeeee-c111-%'
 UNION ALL SELECT 'curriculum_subject', COUNT(*) FROM mems_e2e_people_db.curriculum_subject WHERE curriculum_id LIKE 'eeeeeeee-c111-%'
 UNION ALL SELECT 'student_moi',        COUNT(*) FROM mems_e2e_people_db.student             WHERE id LIKE 'eeeeeeee-999a-%'
-UNION ALL SELECT 'lop_10Y_10W',        COUNT(*) FROM mems_e2e_people_db.school_class        WHERE id IN (@cSrc,@cDst)
+UNION ALL SELECT 'lop_10Y_10W',        COUNT(*) FROM mems_e2e_people_db.school_class        WHERE id = @cSrc OR id = @cDst
 UNION ALL SELECT 'class_student_moi',  COUNT(*) FROM mems_e2e_people_db.class_student       WHERE student_id LIKE 'eeeeeeee-999a-%'
 UNION ALL SELECT 'notification',       COUNT(*) FROM mems_e2e_people_db.notification        WHERE id LIKE 'eeeeeeee-d111-%';

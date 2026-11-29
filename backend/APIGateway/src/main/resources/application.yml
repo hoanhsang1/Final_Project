@@ -70,6 +70,14 @@ spring:
           predicates:
             - Path=/students/**,/students,/students/
 
+        # FE/Sprint 4 goi kèm prefix /api; bo 1 segment de khop StudentController.
+        - id: people-students-api
+          uri: ${PEOPLE_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/students/**,/api/students
+          filters:
+            - StripPrefix=1
+
         - id: people-classes
           uri: ${PEOPLE_SERVICE_URL:http://localhost:8082}
           predicates:
