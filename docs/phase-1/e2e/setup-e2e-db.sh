@@ -57,6 +57,23 @@ for src in "${SOURCES[@]}"; do
   fi
 done
 
+# Clone tu DB live co the chua co cac bang cua migration 53/55/56/57/58/59
+# (subject_category, room_requirement, time_slot, schedule_draft, session.subject_id, ...).
+# Ap ban DOI TEN SCHEMA cua chung vao mems_e2e_* truoc khi chay patch/seed.
+# Khong bao gio chay migration nguyen ban vi no co `USE mems_*` (DB that).
+echo "ap migration 53/55/56/57/58/59 (chi schema e2e)"
+MIG_DIR="$ROOT/docs/phase-1/migrations"
+TMP_MIG="$(mktemp -d)"
+trap 'rm -rf "$TMP_MIG"' EXIT
+for f in 53_people_subject_category.sql 55_schedule_config.sql \
+         56_people_specialty_category.sql 57_people_class_subject_scheduling.sql \
+         58_schedule_session_subject_id.sql 59_schedule_draft.sql; do
+  sed -e 's/mems_people_db/mems_e2e_people_db/g' \
+      -e 's/mems_schedule_db/mems_e2e_schedule_db/g' \
+      "$MIG_DIR/$f" > "$TMP_MIG/$f"
+  "${MYSQL[@]}" < "$TMP_MIG/$f" > /dev/null
+done
+
 echo "ap e2e-schema-patch.sql"
 "${MYSQL[@]}" < docs/phase-1/e2e/e2e-schema-patch.sql
 
