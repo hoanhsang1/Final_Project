@@ -13,7 +13,9 @@ và kiểm chứng 4 hạng mục đã triển khai trên nhánh `feat/combine-f
 > **Nguyên tắc an toàn:** mọi lệnh SQL trong tài liệu này chỉ ghi vào 4 schema cách ly
 > `mems_e2e_*`. Không chạy trên `mems_identity_db` / `mems_people_db` / ... thật.
 > Không bấm nút **"Xác nhận xếp lịch"**, không gọi `/auto-generate` thiếu `dryRun=true`.
-> Không push; commit trên nhánh local cho đến khi có yêu cầu rõ ràng.
+> Code đã push lên `origin/feat/combine-fe-be-all-in-one-20261128`; khi test không force push
+> và không đụng `origin/main`. Các luồng ghi DB (xác nhận lịch, duyệt tổ chức, reset mật khẩu)
+> chỉ làm trên schema `mems_e2e_*` rồi chạy lại mục 5 để về baseline.
 
 ---
 
@@ -52,6 +54,8 @@ mysql -h127.0.0.1 -P3306 -u"$DB_USER" --default-character-set=utf8mb4 \
 Seed bổ sung **idempotent**: chạy lại nhiều lần không tạo trùng. Ngoài dữ liệu D2–D5, seed này còn
 bật module `STUDENT_MANAGEMENT` cho org 1 (seed gốc chỉ bật `SCHEDULE_MANAGEMENT` và
 `FACILITY_MANAGEMENT`). Nếu đã chạy `setup-e2e-db.sh --reset`, phải nạp lại cả 2 seed như trên.
+Script `--reset` đã tự áp các migration 53/55/56/57/58/59 (đổi đích sang `mems_e2e_*`) trước khi
+chạy `e2e-schema-patch.sql`, nên không cần chạy migration trên 4 schema thật `mems_*`.
 
 ### 1.3 Chạy backend + frontend
 
@@ -253,3 +257,128 @@ Rollback chỉ xóa id tiền tố riêng (`eeeeeeee-c111-`, `eeeeeeee-999a-`,
 
 Tham chiếu thêm: `docs/phase-1/e2e/TEST-DATA.md` (chi tiết 10 lớp/kịch bản auto-schedule),
 `docs/scope-backlog-2026-11-28.md` (trạng thái D1–D6), `docs/superpowers/specs/` (spec từng hạng mục).
+
+---
+
+## 7. Test theo tài khoản (tác nhân)
+
+FE chỉ ẩn/hiện nút và chặn route để cải thiện trải nghiệm; **quyền thật do BE chặn** (401/403).
+Vì vậy khi test quyền phải thử cả gõ thẳng URL lẫn quan sát menu. Token hết hạn sau ~5 phút
+→ gặp 401 thì đăng nhập lại.
+
+### 7.1 Tài khoản có sẵn
+
+| Username | Mật khẩu | Vai trò / tổ chức | Dùng để test |
+|---|---|---|---|
+| `e2e_owner` | `Sample@123456` | OWNER, org 1 "E2E Xep lich" | Toàn quyền quản lý: D2–D5, ghi danh/chuyển lớp, tạo nháp lịch, bật/tắt module của org |
+| `e2e_owner2` | `Sample@123456` | OWNER, org 2 "E2E To chuc 2" | Kiểm tra cách ly dữ liệu theo org; org 2 chỉ có 6 tiết học + module lịch, không có lớp/học sinh |
+| `e2e_teacher1` | `Sample@123456` | TEACHER, org 1 | Dạy 10A (Toán), 10B (Toán), 10E (Sử), 10X (Sử); kiểm tra ẩn nút quản lý |
+| `e2e_teacher2` | `Sample@123456` | TEACHER, org 1 | Dạy 10C (Sử), 10G (Văn) |
+| `e2e_teacher3` | `Sample@123456` | TEACHER, org 1 | Dạy 10A (Lý), 10F (Tin) |
+| `e2e_teacher4` | `Sample@123456` | TEACHER, org 1 | Dạy 10D (Sử), 10Z (Sử), 10O; **đã có 5 buổi thật** để test lịch cá nhân |
+| `e2e_student` | `Sample@123456` | STUDENT, org 1, lớp 10A (`E2E-SELF`) | Lớp của tôi, lịch cá nhân, thông báo riêng |
+| `e2e_admin` *(tùy chọn)* | do bạn đặt lúc bật bootstrap | SUPER_ADMIN, không thuộc org | `/quan-tri`: duyệt/từ chối tổ chức, đặt lại mật khẩu. **Không có sẵn** trong seed; xem 7.4 |
+
+`Sample@123456` chỉ đúng cho 7 tài khoản `e2e_*` đầu bảng. Các mật khẩu của org DEMO
+(`AnhSang`, `demo_gv1..4` / `123456abcdef`) thuộc kịch bản `TEST-DATA.md` cách C, **không** dùng
+với schema `mems_e2e_*`.
+
+### 7.2 Quyền và đường dẫn theo vai trò
+
+| Vai trò | Vào được | Không có / bị chặn |
+|---|---|---|
+| OWNER (`e2e_owner`, `e2e_owner2`) | `/to-chuc/*`, `/co-so-vat-chat/*`, mọi mục `/dao-tao/*` kể cả `/dao-tao/tu-dong-xep-lich` | `/quan-tri/*` → 403 (thiếu `SUPER_ADMIN`); chỉ toggle module **optional**, module core/không đăng ký/khóa bị từ chối |
+| TEACHER (`e2e_teacher1..4`) | `/dao-tao/trang-ca-nhan`, `/dao-tao/giao-vien/cua-toi`, `/dao-tao/lop-hoc-cua-toi`, `/dao-tao/lich-cua-toi` | Ẩn các màn quản lý (`/dao-tao/hoc-sinh`, `/lop-hoc`, `/mon-hoc`, `/chuong-trinh-dao-tao`, `/lich`, `/tu-dong-xep-lich`); `/to-chuc`, `/co-so-vat-chat`, `/quan-tri` → 403; gõ thẳng URL quản lý hiện "Không có quyền" |
+| STUDENT (`e2e_student`) | `/dao-tao/trang-ca-nhan`, `/dao-tao/hoc-sinh/cua-toi`, `/dao-tao/hoc-sinh/lop-cua-toi`, `/dao-tao/lich-cua-toi` | Giống TEACHER, thêm không có nút ghi danh/chuyển lớp (`CLASS_EDIT`) |
+| SUPER_ADMIN *(tùy chọn)* | `/quan-tri/to-chuc`, `/quan-tri/to-chuc/:id`, `/quan-tri/to-chuc/:id/lich-su`, `/quan-tri/tai-khoan/:id` | Không cần thuộc org; lần đầu đăng nhập bắt đổi mật khẩu |
+
+Cách test nhanh: đăng nhập `e2e_teacher1` → menu chỉ còn mục cá nhân; gõ thẳng
+`/dao-tao/tu-dong-xep-lich` → trang báo không có quyền; đăng nhập `e2e_owner` → đủ menu.
+
+### 7.3 Tương tác giữa các tài khoản trên dữ liệu có sẵn
+
+**a) Owner quản lý lớp, giáo viên/học sinh nhìn lại**
+1. `e2e_owner` → `/dao-tao/hoc-sinh` → ghi danh `E2EN001` vào 10W, chuyển `E2EN009` từ 10Y sang 10W
+   (kịch bản D3). Reload vẫn giữ lớp mới.
+2. `e2e_teacher1` → `/dao-tao/lop-hoc-cua-toi` → thấy đúng 10A, 10B, 10E, 10X. `e2e_teacher4`
+   thấy 10D, 10Z, 10O. Đây là danh sách lớp có `class_subject` gán cho giáo viên đó.
+3. `e2e_student` → `/dao-tao/hoc-sinh/lop-cua-toi` → thấy lớp 10A.
+   Lưu ý `E2EN001..012` **không có tài khoản đăng nhập**, nên không thể tự đăng nhập để xem lớp mới.
+   Muốn kiểm chứng thay đổi theo thời gian thực bằng UI: cho `e2e_owner` chuyển lớp `E2E-SELF`
+   sang 10W rồi đăng nhập `e2e_student` → trang lớp của tôi hiện 10W; xong chạy mục 5 để về baseline.
+
+**b) Owner xếp lịch → giáo viên/học sinh thấy buổi học**
+1. Trên baseline: `e2e_teacher4` → `/dao-tao/lich-cua-toi` thấy **5 buổi** (10D: 30/11 + 07/12 tại R3;
+   10O: 3 buổi sáng 03/12 tại R1 — 07:30, 09:15, 10:55). `e2e_student` → `/dao-tao/lich-cua-toi` thấy **0 buổi**
+   vì 10A chưa có session; đây là điểm khác giữa "nháp" (chưa ghi) và "lịch thật".
+2. Muốn test luồng ghi: `e2e_owner` →
+   `/dao-tao/tu-dong-xep-lich?departmentId=eeeeeeee-dddd-4ddd-8ddd-ddddddddddd1` (phòng ban của org 1) → 10A,
+   `30/11–13/12`, Thứ Hai + Thứ Ba → "Tạo nháp lịch" (6 buổi) → **"Xác nhận xếp lịch"**.
+3. Đăng nhập lại `e2e_teacher1` → `/dao-tao/lich-cua-toi` thấy 2 buổi Toán 10A;
+   `e2e_student` → `/dao-tao/lich-cua-toi` thấy 6 buổi của 10A.
+   **Đây là kịch bản GHI DB**, làm xong phải chạy lại mục 5; không trộn với D5 (chỉ nháp, giữ 5 session).
+
+**c) Thông báo in-app riêng từng người**
+- `e2e_owner`: chuông 4 dòng, 2 chưa đọc (`ORG_APPROVED`, `PASSWORD_RESET`).
+- `e2e_teacher1`: 2 dòng, 1 chưa đọc. `e2e_student`: 1 dòng, 1 chưa đọc. `e2e_owner2`: 0 dòng.
+- Đọc 1 / đọc tất cả ở từng tài khoản → badge chỉ giảm ở tài khoản đó. BE luôn lọc theo
+  `org_id + user_id` từ JWT, nên không đọc trộm thông báo của người khác qua API.
+
+**d) Cách ly tổ chức**
+- Đăng nhập `e2e_owner2` → `/dao-tao/lop-hoc`, `/dao-tao/hoc-sinh` không thấy 10A/10Y/E2EN001
+  của org 1; `/to-chuc` chỉ thấy org 2. Mọi query BE đều mang `org_id` của JWT.
+
+### 7.4 Đăng ký tổ chức → chờ duyệt → duyệt/từ chối (cần SUPER_ADMIN)
+
+Seed e2e có **2 org đều đã `active`**, không có org/account chờ duyệt, và `run-services.sh` mặc định
+tắt bootstrap admin. Để test trọn vẹn luồng bạn nêu ("đăng ký rồi đợi duyệt"):
+
+1. Trình duyệt chưa đăng nhập → `/dang-ky`: nhập tên tổ chức, loại (Trường học / Trung tâm),
+   username (≥ 3 ký tự), email, mật khẩu (**≥ 12 ký tự**), chọn ít nhất 1 module → "Gửi đăng ký".
+   Thông báo trên UI có nhắc email, nhưng BE **không gửi email** — chỉ có thông báo in-app.
+2. Hệ quả: org + owner account ở trạng thái `PENDING`, module `requested`. Thử đăng nhập bằng
+   username vừa tạo → bị từ chối (`ACCOUNT_NOT_ACTIVE` / org chưa active) cho đến khi được duyệt.
+3. Bật admin tạm thời (lệnh này chỉ đổi biến môi trường của IdentityService, không sửa code):
+
+   ```bash
+   ./docs/phase-1/e2e/stop-services.sh
+   SUPER_ADMIN_BOOTSTRAP_ENABLED=true \
+   SUPER_ADMIN_BOOTSTRAP_EMAIL=e2e_admin@example.com \
+   SUPER_ADMIN_BOOTSTRAP_USERNAME=e2e_admin \
+   SUPER_ADMIN_BOOTSTRAP_PASSWORD='Sample@123456' \
+   ./docs/phase-1/e2e/run-services.sh
+   ```
+
+   `run-services.sh` truyền 4 biến này sang IdentityService; mặc định `false` nên chạy bình thường
+   sẽ **không** tạo admin. Khởi động lại không đụng dữ liệu org 1/2.
+4. Đăng nhập `e2e_admin` / `Sample@123456` → modal **đổi mật khẩu bắt buộc** (BE chặn mọi API khác
+   cho đến khi đổi xong; modal không đóng được bằng ESC/nền) → nhập mật khẩu mới (≥ 12 ký tự) →
+   hệ thống tự đưa về `/dang-nhap` → **đăng nhập lại bằng mật khẩu mới** → `/quan-tri/to-chuc`
+   → mở tổ chức vừa đăng ký → **"Duyệt tổ chức"** hoặc **"Từ chối tổ chức"** (bắt buộc nhập lý do).
+   Checkbox "Gửi email thông báo cho chủ tổ chức" **không có tác dụng** ở BE, đừng assert email.
+5. Sau **duyệt**: org `active`, owner `active`, module `active`; audit `ORG_APPROVED`; owner nhận
+   thông báo `ORG_APPROVED` → đăng nhập được và thấy thông báo trong chuông.
+   Sau **từ chối**: org `rejected`, owner `disabled`; thông báo `ORG_REJECTED` vẫn được ghi vào
+   `mems_e2e_people_db.notification` nhưng **không xem bằng UI được** (tài khoản đã bị khóa)
+   → kiểm tra bằng SQL hoặc unit test.
+6. Duyệt/từ chối là **fail-soft**: nếu PeopleService tạm thời không gọi được, thao tác vẫn thành
+   công và vẫn ghi audit, chỉ có thông báo in-app có thể thiếu.
+7. Không muốn bật admin thì chạy `backend/IdentityService/.../OrganizationApprovalServiceTest`
+   (audit, thông báo, fail-soft) và `frontend/e2e/approve-reject.spec.ts` (UI với mock).
+
+### 7.5 Đặt lại mật khẩu giữa các tài khoản
+
+- Có UI: chỉ SUPER_ADMIN tại `/quan-tri/tai-khoan/:id` → modal đặt lại → gọi
+  `POST /api/v1/accounts/{id}/reset-password`. Tài khoản bị reset nhận thông báo `PASSWORD_RESET`,
+  refresh session bị thu hồi và `must_change_password=TRUE` → lần đăng nhập tiếp phải đổi mật khẩu.
+- `/quen-mat-khau` và `/dat-lai-mat-khau` có giao diện nhưng **BE chưa có endpoint**
+  → FE báo "Chức năng đặt lại mật khẩu chưa sẵn sàng"; không dùng để test luồng thật.
+- BE còn có endpoint reset của People (`employee.reset_password`, do OWNER có quyền) trả mật khẩu
+  tạm nhưng **không** gửi `PASSWORD_RESET` và **không có UI** — chỉ test qua API nếu cần.
+- Mật khẩu mới phải ≥ 12 ký tự và ≤ 72 byte UTF-8 (FE màn reset cũ cho phép 8 ký tự → dễ lệch).
+
+Dọn dẹp sau các luồng ghi (trước khi bàn giao):
+- 7.3b (xác nhận lịch): chạy `rollback-d2-d5.sql` + nạp lại `seed-d2-d5.sql` như mục 5 là đủ.
+- 7.4 / 7.5 (tạo org/account mới, đổi mật khẩu): rollback D2–D5 **không xoá** admin/org/account
+  vừa tạo. Phải dừng service rồi chạy `./docs/phase-1/e2e/setup-e2e-db.sh --reset`, nạp lại
+  `seed-e2e.sql` + `seed-d2-d5.sql`, sau đó `run-services.sh` (không truyền bootstrap env).

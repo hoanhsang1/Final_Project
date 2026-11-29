@@ -1,8 +1,8 @@
-Ket qua test D2-D5 qua gateway http://127.0.0.1:9080 - 2026-11-29T02:14:40.270Z
+Ket qua test D2-D5 qua gateway http://127.0.0.1:9080 - 2026-11-29T03:13:09.437Z
 
 ===== D2 - Mon hoc / Chuong trinh dao tao =====
 PASS  D2.1 danh sách 6 môn học  | status=200 n=6
-PASS  D2.1 tìm mã TOAN chỉ còn 1 dòng  | [{"id":"eeeeeeee-5555-4555-8555-000000000001","code":"TOAN","name":"Toan","description":null,"active":true,"createdAt":"2026-11-28T12:04:19.969Z","updatedAt":null,"categoryId":"eeeeeeee-cccc-4ccc-8ccc-000000000001","categoryName":"Toan","roomRequirement":"ANY"
+PASS  D2.1 tìm mã TOAN chỉ còn 1 dòng  | [{"id":"eeeeeeee-5555-4555-8555-000000000001","code":"TOAN","name":"Toan","description":null,"active":true,"createdAt":"2026-11-29T03:11:59.855Z","updatedAt":null,"categoryId":"eeeeeeee-cccc-4ccc-8ccc-000000000001","categoryName":"Toan","roomRequirement":"ANY"
 PASS  D2.2 thêm trùng mã TOAN bị chặn 409  | status=409 {"success":false,"code":"SUBJECT_CODE_EXISTS","message":"Mã môn học đã tồn tại trong tổ chức","data":null}
 PASS  D2.3 có 3 CTĐT E2E-CURR-*  | status=200 codes=E2E-CURR-TIN,E2E-CURR-TOAN,E2E-CURR-ANH
 PASS  D2.4 CTĐT Toán có 3 môn, badge bắt buộc/tự chọn đúng  | 200 TOAN:true,LY:true,VAN:false
@@ -21,13 +21,13 @@ PASS  D3.4 giáo viên bị BE chặn ghi danh (FE ẩn nút)  | status=403 {"su
 ===== D4 - Thong bao in-app =====
 PASS  D4.1 chủ sở hữu thấy 4 thông báo, 2 chưa đọc  | n=4 unread=2
 PASS  D4.2 2 dòng mới nhất là ORG_APPROVED + PASSWORD_RESET  | ORG_APPROVED,PASSWORD_RESET
-PASS  D4.3 đọc 1 thông báo: badge 2→1 và read_at được ghi  | status=200 unread=1 read_at=2026-11-29 09:14:38.885
+PASS  D4.3 đọc 1 thông báo: badge 2→1 và read_at được ghi  | status=200 unread=1 read_at=2026-11-29 10:13:08.211
 PASS  D4.4 đọc tất cả: badge mất, updated=1  | status=200 {"updated":1}
 PASS  D4.5 mỗi người chỉ thấy thông báo của mình (1 chưa đọc)  | teacher=2 student=1
 
 ===== D5 - Auto-schedule chi xem truoc, khong ghi session =====
 PASS  D5.1 nháp 10A có 6 buổi, không trùng, không có buổi chưa xếp  | status=201 totalItems=6 items=3 overlaps=0 unscheduled=0 complete=true
-PASS  D5.2 nháp 10B: Toán vẫn xếp, Anh báo thiếu giáo viên  | status=201 totalItems=2 toan=1 unscheduled=[{"id":"761ca2c5-6c39-4256-b2c2-4d945a8fd34b","classId":"eeeeeeee-bbbb-4bbb-8bbb-000000000002","subjectId":"eeeeeeee-5555-4555-8555-000000000004","sessionNo":null,"reason":"Không có giáo viên đủ điều kiện dạy môn Anh"}]
+PASS  D5.2 nháp 10B: Toán vẫn xếp, Anh báo thiếu giáo viên  | status=201 totalItems=2 toan=1 unscheduled=[{"id":"69b1b33d-fbe6-4fe5-907e-5e5c7d141639","classId":"eeeeeeee-bbbb-4bbb-8bbb-000000000002","subjectId":"eeeeeeee-5555-4555-8555-000000000004","sessionNo":null,"reason":"Không có giáo viên đủ điều kiện dạy môn Anh"}]
 PASS  D5.3 session vẫn đúng 5 dòng gốc (không xác nhận xếp lịch)  | before=5 after=5
 PASS  D5.4 unit test dryRun mặc định được chạy ở bước BE targeted (không gọi endpoint ghi)  | AutoScheduleControllerTest: missingDryRunDefaultsToPreview / explicitFalseStillWrites
 
