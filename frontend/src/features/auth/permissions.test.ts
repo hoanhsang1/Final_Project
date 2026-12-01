@@ -94,6 +94,18 @@ describe('canAccessAcademicArea (guard /dao-tao)', () => {
       canAccessAcademicArea({ backendRoles: [], permissions: ['employee.view'] }),
     ).toBe(true);
   });
+
+  it('chủ tổ chức có sẵn mã schedule.* vẫn không vào được khu vực đào tạo', () => {
+    expect(
+      canAccessAcademicArea({
+        backendRoles: ['OWNER'],
+        permissions: ['schedule.view', 'schedule.create', 'employee.view'],
+      }),
+    ).toBe(false);
+    expect(
+      canAccessAcademicArea({ backendRoles: ['ORG_OWNER'], permissions: ['schedule.view'] }),
+    ).toBe(false);
+  });
 });
 
 describe('alias employee/class trong menu đào tạo', () => {

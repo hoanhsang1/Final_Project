@@ -234,7 +234,9 @@ export function canAccessAcademicArea(state: {
   backendRoles: string[];
   permissions: string[];
 }): boolean {
-  if (isOwnerRole(state.backendRoles)) return true;
+  // Chủ tổ chức chỉ làm việc trong /to-chuc. Role OWNER có sẵn mã schedule.*
+  // trong JWT nên phải chặn theo role, không được suy từ permission.
+  if (isOwnerRole(state.backendRoles)) return false;
   return hasAnyPermissionWithAliases(state.permissions, ACADEMIC_AREA_PERMISSIONS);
 }
 

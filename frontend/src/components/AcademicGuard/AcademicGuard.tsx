@@ -6,8 +6,9 @@ import { useAuthStore } from '../../stores/authStore';
 import StatusScreen from '../StatusScreen/StatusScreen';
 
 /**
- * Chặn route khu vực đào tạo (`/dao-tao`) — Sprint 4 (option B).
- * Cho phép: OWNER/ORG_OWNER hoặc user có permission PEOPLE_* / CLASS_*.
+ * Chặn route khu vực đào tạo (`/dao-tao`).
+ * Chủ tổ chức (OWNER/ORG_OWNER) chỉ dùng /to-chuc, không vào đây.
+ * User có permission PEOPLE_* / CLASS_* / SCHEDULE_* mới được vào.
  * ⚠️ Chỉ UX; quyền thật do backend chặn.
  */
 export default function AcademicGuard({ children }: PropsWithChildren) {

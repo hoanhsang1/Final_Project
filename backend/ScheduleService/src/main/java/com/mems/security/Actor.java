@@ -35,11 +35,16 @@ public class Actor {
         return SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
             .map(a -> a.getAuthority()).collect(Collectors.toSet());
     }
+    /**
+     * Chủ tổ chức (OWNER/ORG_OWNER) chỉ làm việc ở khu vực /to-chuc.
+     * Service này không dành cho owner, kể cả khi role OWNER có sẵn mã
+     * schedule.* trong JWT — vì vậy chặn theo role trước khi xét permission.
+     */
     public boolean hasPermission(String code) {
-        return owner() || authorities().contains(code);
+        return !owner() && authorities().contains(code);
     }
     public boolean hasPermissionIn(String code, String departmentId) {
-        if (owner()) return true;
+        if (owner()) return false;
         if (!authorities().contains(code)) return false;
         Object raw = jwt().getClaim("permissionScopes");
         if (!(raw instanceof Map<?, ?> scopes)) {
@@ -51,11 +56,11 @@ public class Actor {
         return departmentId != null && tokens.contains("DEPARTMENT:" + departmentId);
     }
     public boolean hasAnyPermissionIn(Collection<String> codes, String departmentId) {
-        if (owner()) return true;
+        if (owner()) return false;
         return codes.stream().anyMatch(code -> hasPermissionIn(code, departmentId));
     }
     public boolean hasAnyPermission(Collection<String> codes) {
-        if (owner()) return true;
+        if (owner()) return false;
         Set<String> granted = authorities();
         return codes.stream().anyMatch(granted::contains);
     }
@@ -75,7 +80,7 @@ public class Actor {
     }
     public void requireDepartment(String id) {
         orgId();
-        if (!owner() && !Objects.equals(id, jwt().getClaimAsString("departmentId")))
+        if (!Objects.equals(id, jwt().getClaimAsString("departmentId")))
             throw forbidden("Department access denied");
     }
     public AppException forbidden(String message) {
