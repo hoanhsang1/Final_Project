@@ -19,8 +19,13 @@ SET @t3     := 'eeeeeeee-aaaa-4aaa-8aaa-aaaaaaaaaa13';
 SET @t4     := 'eeeeeeee-aaaa-4aaa-8aaa-aaaaaaaaaa14';
 SET @self   := 'eeeeeeee-aaaa-4aaa-8aaa-aaaaaaaaaa05'; -- hoc sinh e2e_student (id == account id)
 SET @owner2 := 'eeeeeeee-aaaa-4aaa-8aaa-aaaaaaaaaa21'; -- chu to chuc 2
+SET @gv     := 'eeeeeeee-aaaa-4aaa-8aaa-aaaaaaaaaa31'; -- nhan vien giao vu e2e_giao_vu
 
 SET @dept1  := 'eeeeeeee-dddd-4ddd-8ddd-ddddddddddd1';
+-- Chuc vu "Giao vu" do PeopleService seed; viet duoi dang ASCII de file van thuan tuyet doi.
+SET @posGV  := (SELECT id FROM mems_e2e_people_db.position
+                WHERE org_id=@org1 COLLATE utf8mb4_unicode_ci
+                  AND name COLLATE utf8mb4_unicode_ci LIKE 'Gi_o v_' LIMIT 1);
 
 -- Phong (facility) org1
 SET @r1 := 'eeeeeeee-6666-4666-8666-000000000001'; -- classroom cap 40
@@ -107,13 +112,17 @@ INSERT INTO mems_e2e_identity_db.account(id,org_id,username,email,password_hash,
  (@t3    ,@org1,'e2e_teacher3','e2e_teacher3@e2e.local',@pwd,'active',NOW(3),NOW(3)),
  (@t4    ,@org1,'e2e_teacher4','e2e_teacher4@e2e.local',@pwd,'active',NOW(3),NOW(3)),
  (@self  ,@org1,'e2e_student' ,'e2e_student@e2e.local' ,@pwd,'active',NOW(3),NOW(3)),
- (@owner2,@org2,'e2e_owner2'  ,'e2e_owner2@e2e.local'  ,@pwd,'active',NOW(3),NOW(3))
+ (@owner2,@org2,'e2e_owner2'  ,'e2e_owner2@e2e.local'  ,@pwd,'active',NOW(3),NOW(3)),
+  (@gv    ,@org1,'e2e_giao_vu' ,'e2e_giao_vu@e2e.local' ,@pwd,'active',NOW(3),NOW(3))
 ON DUPLICATE KEY UPDATE org_id=VALUES(org_id), email=VALUES(email), password_hash=VALUES(password_hash),
  status='active', updated_at=NOW(3);
 
 INSERT IGNORE INTO mems_e2e_identity_db.account_role(account_id,role_id)
 SELECT a.id, r.id FROM mems_e2e_identity_db.account a JOIN mems_e2e_identity_db.role r ON r.code='OWNER'
  WHERE a.username IN ('e2e_owner','e2e_owner2');
+INSERT IGNORE INTO mems_e2e_identity_db.account_role(account_id,role_id)
+SELECT a.id, r.id FROM mems_e2e_identity_db.account a JOIN mems_e2e_identity_db.role r ON r.code='STAFF'
+ WHERE a.username='e2e_giao_vu';
 INSERT IGNORE INTO mems_e2e_identity_db.account_role(account_id,role_id)
 SELECT a.id, r.id FROM mems_e2e_identity_db.account a JOIN mems_e2e_identity_db.role r ON r.code='TEACHER'
  WHERE a.username IN ('e2e_teacher1','e2e_teacher2','e2e_teacher3','e2e_teacher4');
@@ -132,15 +141,32 @@ INSERT INTO mems_e2e_people_db.department_member(user_id,org_id,department_id,ro
  (@t1,@org1,@dept1,'STAFF',@owner,NOW(3),'e2e_teacher1','ACTIVE'),
  (@t2,@org1,@dept1,'STAFF',@owner,NOW(3),'e2e_teacher2','ACTIVE'),
  (@t3,@org1,@dept1,'STAFF',@owner,NOW(3),'e2e_teacher3','ACTIVE'),
- (@t4,@org1,@dept1,'STAFF',@owner,NOW(3),'e2e_teacher4','ACTIVE')
+ (@t4,@org1,@dept1,'STAFF',@owner,NOW(3),'e2e_teacher4','ACTIVE'),
+  (@gv ,@org1,@dept1,'STAFF',@owner,NOW(3),'e2e_giao_vu','ACTIVE')
 ON DUPLICATE KEY UPDATE department_id=VALUES(department_id), role=VALUES(role), status='ACTIVE';
 
 INSERT INTO mems_e2e_people_db.staff_profile(user_id,org_id,staff_code,full_name,full_name_unaccented,phone,email,version,created_by,created_at) VALUES
  (@t1,@org1,'E2E-T1','Giao vien 1','Giao vien 1',NULL,'e2e_teacher1@e2e.local',0,@owner,NOW(3)),
  (@t2,@org1,'E2E-T2','Giao vien 2','Giao vien 2',NULL,'e2e_teacher2@e2e.local',0,@owner,NOW(3)),
  (@t3,@org1,'E2E-T3','Giao vien 3','Giao vien 3',NULL,'e2e_teacher3@e2e.local',0,@owner,NOW(3)),
- (@t4,@org1,'E2E-T4','Giao vien 4','Giao vien 4',NULL,'e2e_teacher4@e2e.local',0,@owner,NOW(3))
+ (@t4,@org1,'E2E-T4','Giao vien 4','Giao vien 4',NULL,'e2e_teacher4@e2e.local',0,@owner,NOW(3)),
+  (@gv ,@org1,'E2E-GV','Giao vu E2E','Giao vu E2E',NULL,'e2e_giao_vu@e2e.local',0,@owner,NOW(3))
 ON DUPLICATE KEY UPDATE full_name=VALUES(full_name), full_name_unaccented=VALUES(full_name_unaccented), email=VALUES(email);
+
+-- Gan chuc vu "Giao vu" (cap ORGANIZATION) de co schedule.view / schedule.create.
+-- Can ca 2 bang: assignment la nguon quyen that, member_position la projection cho UI cu.
+INSERT INTO mems_e2e_people_db.assignment(
+  id,org_id,user_id,position_id,scope_type,department_id,
+  effective_from,effective_to,status,assigned_by,created_at,reason,revoked_at,revoked_by,revoked_reason)
+VALUES (
+  'eeeeeeee-1234-4abc-9def-000000000031',@org1,@gv,@posGV,'ORGANIZATION',NULL,
+  NOW(3),NULL,'ACTIVE',@owner,NOW(3),'E2E giao vu',NULL,NULL,NULL)
+ON DUPLICATE KEY UPDATE position_id=VALUES(position_id), scope_type=VALUES(scope_type),
+  department_id=VALUES(department_id), status='ACTIVE', effective_from=VALUES(effective_from),
+  effective_to=NULL, revoked_at=NULL, revoked_by=NULL, revoked_reason=NULL;
+
+INSERT IGNORE INTO mems_e2e_people_db.member_position(user_id,position_id,org_id)
+VALUES (@gv,@posGV,@org1);
 
 INSERT INTO mems_e2e_people_db.teacher_profile(user_id,org_id,contract_type,teaching_status,version,created_by,created_at) VALUES
  (@t1,@org1,'CO_HUU','DANG_DAY',0,@owner,NOW(3)),

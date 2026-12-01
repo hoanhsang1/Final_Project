@@ -84,7 +84,8 @@ Mở `http://localhost:5173`.
 
 | Username | Vai trò | Dùng cho |
 |---|---|---|
-| `e2e_owner` | OWNER org 1 | Toàn quyền: D2, D3, D4, D5 |
+| `e2e_giao_vu` | STAFF org 1, chức vụ Giáo vụ | Vào `/dao-tao`: D2, D3, D5 (chủ tổ chức không vào khu vực này) |
+| `e2e_owner` | OWNER org 1 | Chỉ `/to-chuc`: bật/tắt module, thông báo của tổ chức |
 | `e2e_teacher1` | TEACHER | Kiểm tra ẩn nút quản lý và thông báo của giáo viên |
 | `e2e_student` | STUDENT | Kiểm tra thông báo của học sinh |
 
@@ -124,7 +125,7 @@ Mật khẩu chung: **`Sample@123456`**. Token hết hạn sau ~5 phút → đă
 
 ### D2 — Môn học / Chương trình đào tạo
 
-1. Đăng nhập `e2e_owner` → vào `/dao-tao/mon-hoc`.
+1. Đăng nhập `e2e_giao_vu` → vào `/dao-tao/mon-hoc`.
    - Thấy 6 môn; gõ `TOAN` vào ô "Tìm theo mã hoặc tên môn học" → còn 1 dòng.
 2. Bấm **"Thêm môn học"**, nhập mã `TOAN` → lưu → hiện lỗi **"Mã môn học này đã được dùng."**
    (BE chặn trùng mã).
@@ -137,7 +138,7 @@ Mật khẩu chung: **`Sample@123456`**. Token hết hạn sau ~5 phút → đă
 
 ### D3 — Ghi danh / chuyển lớp
 
-1. Đăng nhập `e2e_owner` → `/dao-tao/hoc-sinh` → tìm `E2EN001` (chưa có lớp).
+1. Đăng nhập `e2e_giao_vu` → `/dao-tao/hoc-sinh` → tìm `E2EN001` (chưa có lớp).
    - Bấm **"Ghi danh lớp E2EN001"** → chọn lớp **10W** → bấm **"Ghi danh"** → toast "Đã ghi danh vào lớp."
    - Tải lại trang → dòng `E2EN001` hiện lớp `10W`.
 2. Tìm `E2EN009` (đang ở **10Y**) → bấm **"Chuyển lớp E2EN009"** → chọn **10W** → bấm **"Chuyển lớp"**
@@ -163,11 +164,12 @@ Mật khẩu chung: **`Sample@123456`**. Token hết hạn sau ~5 phút → đă
 
 ### D5 — Auto-schedule (chỉ xem trước, KHÔNG ghi)
 
-1. Vào `/dao-tao/tu-dong-xep-lich` → chọn lớp **10A** → bấm tạo nháp.
+1. Đăng nhập `e2e_giao_vu` → `/dao-tao/tu-dong-xep-lich` → chọn lớp **10A** → bấm tạo nháp.
    - Kết quả: 6 buổi nháp, không trùng.
 2. Chọn **10B** → tạo nháp → môn Anh báo thiếu giáo viên đủ điều kiện, Toán vẫn được xếp.
-3. **Không bấm "Xác nhận xếp lịch"**. Kiểm tra `mems_e2e_schedule_db.session` vẫn chỉ có 5 dòng gốc
-   của seed (3 buổi của `10O` + 2 buổi của `10D`).
+3. **Không bấm "Xác nhận xếp lịch"**. Kiểm tra số dòng `mems_e2e_schedule_db.session` không đổi
+   trước/sau: hiện là **11 dòng** (5 gốc của `10O`/`10D` + 6 buổi 10A đã xác nhận ở mục 7.3b).
+   Nếu đã chạy mục 5 để về baseline thì con số tương ứng là **5 dòng**.
 4. Mặc định an toàn của endpoint cũ được kiểm chứng bằng unit test, **không gọi trực tiếp trên DB mẫu**:
    `backend/ScheduleService/.../AutoScheduleControllerTest` có 2 ca "Gọi thiếu dryRun phải chạy preview,
    không ghi DB" và "Gọi rõ dryRun=false vẫn giữ hành vi ghi". Chạy ở mục 4 bên dưới.
@@ -270,16 +272,17 @@ Vì vậy khi test quyền phải thử cả gõ thẳng URL lẫn quan sát men
 
 | Username | Mật khẩu | Vai trò / tổ chức | Dùng để test |
 |---|---|---|---|
-| `e2e_owner` | `Sample@123456` | OWNER, org 1 "E2E Xep lich" | Toàn quyền quản lý: D2–D5, ghi danh/chuyển lớp, tạo nháp lịch, bật/tắt module của org |
+| `e2e_giao_vu` | `Sample@123456` | STAFF, org 1, chức vụ Giáo vụ | Vào được `/dao-tao/*`: D2–D5, ghi danh/chuyển lớp, tạo nháp lịch |
+| `e2e_owner` | `Sample@123456` | OWNER, org 1 "E2E Xep lich" | Chỉ `/to-chuc/*`: bật/tắt module, thông báo tổ chức; gõ `/dao-tao/*` bị chặn |
 | `e2e_owner2` | `Sample@123456` | OWNER, org 2 "E2E To chuc 2" | Kiểm tra cách ly dữ liệu theo org; org 2 chỉ có 6 tiết học + module lịch, không có lớp/học sinh |
-| `e2e_teacher1` | `Sample@123456` | TEACHER, org 1 | Dạy 10A (Toán), 10B (Toán), 10E (Sử), 10X (Sử); kiểm tra ẩn nút quản lý |
-| `e2e_teacher2` | `Sample@123456` | TEACHER, org 1 | Dạy 10C (Sử), 10G (Văn) |
-| `e2e_teacher3` | `Sample@123456` | TEACHER, org 1 | Dạy 10A (Lý), 10F (Tin) |
+| `e2e_teacher1` | `Sample@123456` | TEACHER, org 1 | Dạy 10A (Toán), 10B (Toán), 10E (Sử), 10X (Sử); **đang có 2 buổi Toán 10A** để test lịch cá nhân |
+| `e2e_teacher2` | `Sample@123456` | TEACHER, org 1 | Dạy 10C (Sử), 10G (Văn); **đang có 2 buổi Văn 10A** |
+| `e2e_teacher3` | `Sample@123456` | TEACHER, org 1 | Dạy 10A (Lý), 10F (Tin); **đang có 2 buổi Lý 10A** |
 | `e2e_teacher4` | `Sample@123456` | TEACHER, org 1 | Dạy 10D (Sử), 10Z (Sử), 10O; **đã có 5 buổi thật** để test lịch cá nhân |
 | `e2e_student` | `Sample@123456` | STUDENT, org 1, lớp 10A (`E2E-SELF`) | Lớp của tôi, lịch cá nhân, thông báo riêng |
 | `e2e_admin` *(tùy chọn)* | do bạn đặt lúc bật bootstrap | SUPER_ADMIN, không thuộc org | `/quan-tri`: duyệt/từ chối tổ chức, đặt lại mật khẩu. **Không có sẵn** trong seed; xem 7.4 |
 
-`Sample@123456` chỉ đúng cho 7 tài khoản `e2e_*` đầu bảng. Các mật khẩu của org DEMO
+`Sample@123456` chỉ đúng cho 8 tài khoản `e2e_*` đầu bảng. Các mật khẩu của org DEMO
 (`AnhSang`, `demo_gv1..4` / `123456abcdef`) thuộc kịch bản `TEST-DATA.md` cách C, **không** dùng
 với schema `mems_e2e_*`.
 
@@ -287,36 +290,45 @@ với schema `mems_e2e_*`.
 
 | Vai trò | Vào được | Không có / bị chặn |
 |---|---|---|
-| OWNER (`e2e_owner`, `e2e_owner2`) | `/to-chuc/*`, `/co-so-vat-chat/*`, mọi mục `/dao-tao/*` kể cả `/dao-tao/tu-dong-xep-lich` | `/quan-tri/*` → 403 (thiếu `SUPER_ADMIN`); chỉ toggle module **optional**, module core/không đăng ký/khóa bị từ chối |
+| OWNER (`e2e_owner`, `e2e_owner2`) | `/to-chuc/*`, `/co-so-vat-chat/*` | Mọi mục `/dao-tao/*` → trang "Truy cập bị hạn chế" (dù JWT có sẵn `schedule.*`); `/quan-tri/*` → 403 (thiếu `SUPER_ADMIN`); chỉ toggle module **optional**, module core/không đăng ký/khóa bị từ chối |
+| STAFF / Giáo vụ (`e2e_giao_vu`) | Mọi mục `/dao-tao/*`, kể cả `/dao-tao/tu-dong-xep-lich` | `/to-chuc`, `/co-so-vat-chat`, `/quan-tri` → 403 |
 | TEACHER (`e2e_teacher1..4`) | `/dao-tao/trang-ca-nhan`, `/dao-tao/giao-vien/cua-toi`, `/dao-tao/lop-hoc-cua-toi`, `/dao-tao/lich-cua-toi` | Ẩn các màn quản lý (`/dao-tao/hoc-sinh`, `/lop-hoc`, `/mon-hoc`, `/chuong-trinh-dao-tao`, `/lich`, `/tu-dong-xep-lich`); `/to-chuc`, `/co-so-vat-chat`, `/quan-tri` → 403; gõ thẳng URL quản lý hiện "Không có quyền" |
 | STUDENT (`e2e_student`) | `/dao-tao/trang-ca-nhan`, `/dao-tao/hoc-sinh/cua-toi`, `/dao-tao/hoc-sinh/lop-cua-toi`, `/dao-tao/lich-cua-toi` | Giống TEACHER, thêm không có nút ghi danh/chuyển lớp (`CLASS_EDIT`) |
 | SUPER_ADMIN *(tùy chọn)* | `/quan-tri/to-chuc`, `/quan-tri/to-chuc/:id`, `/quan-tri/to-chuc/:id/lich-su`, `/quan-tri/tai-khoan/:id` | Không cần thuộc org; lần đầu đăng nhập bắt đổi mật khẩu |
 
 Cách test nhanh: đăng nhập `e2e_teacher1` → menu chỉ còn mục cá nhân; gõ thẳng
-`/dao-tao/tu-dong-xep-lich` → trang báo không có quyền; đăng nhập `e2e_owner` → đủ menu.
+`/dao-tao/tu-dong-xep-lich` → trang báo không có quyền; đăng nhập `e2e_giao_vu` → đủ menu.
+Đăng nhập `e2e_owner` → gõ `/dao-tao/lich` cũng báo "Truy cập bị hạn chế".
 
 ### 7.3 Tương tác giữa các tài khoản trên dữ liệu có sẵn
 
 **a) Owner quản lý lớp, giáo viên/học sinh nhìn lại**
-1. `e2e_owner` → `/dao-tao/hoc-sinh` → ghi danh `E2EN001` vào 10W, chuyển `E2EN009` từ 10Y sang 10W
+1. `e2e_giao_vu` → `/dao-tao/hoc-sinh` → ghi danh `E2EN001` vào 10W, chuyển `E2EN009` từ 10Y sang 10W
    (kịch bản D3). Reload vẫn giữ lớp mới.
 2. `e2e_teacher1` → `/dao-tao/lop-hoc-cua-toi` → thấy đúng 10A, 10B, 10E, 10X. `e2e_teacher4`
    thấy 10D, 10Z, 10O. Đây là danh sách lớp có `class_subject` gán cho giáo viên đó.
 3. `e2e_student` → `/dao-tao/hoc-sinh/lop-cua-toi` → thấy lớp 10A.
    Lưu ý `E2EN001..012` **không có tài khoản đăng nhập**, nên không thể tự đăng nhập để xem lớp mới.
-   Muốn kiểm chứng thay đổi theo thời gian thực bằng UI: cho `e2e_owner` chuyển lớp `E2E-SELF`
+   Muốn kiểm chứng thay đổi theo thời gian thực bằng UI: cho `e2e_giao_vu` chuyển lớp `E2E-SELF`
    sang 10W rồi đăng nhập `e2e_student` → trang lớp của tôi hiện 10W; xong chạy mục 5 để về baseline.
 
-**b) Owner xếp lịch → giáo viên/học sinh thấy buổi học**
-1. Trên baseline: `e2e_teacher4` → `/dao-tao/lich-cua-toi` thấy **5 buổi** (10D: 30/11 + 07/12 tại R3;
-   10O: 3 buổi sáng 03/12 tại R1 — 07:30, 09:15, 10:55). `e2e_student` → `/dao-tao/lich-cua-toi` thấy **0 buổi**
-   vì 10A chưa có session; đây là điểm khác giữa "nháp" (chưa ghi) và "lịch thật".
-2. Muốn test luồng ghi: `e2e_owner` →
-   `/dao-tao/tu-dong-xep-lich?departmentId=eeeeeeee-dddd-4ddd-8ddd-ddddddddddd1` (phòng ban của org 1) → 10A,
-   `30/11–13/12`, Thứ Hai + Thứ Ba → "Tạo nháp lịch" (6 buổi) → **"Xác nhận xếp lịch"**.
-3. Đăng nhập lại `e2e_teacher1` → `/dao-tao/lich-cua-toi` thấy 2 buổi Toán 10A;
-   `e2e_student` → `/dao-tao/lich-cua-toi` thấy 6 buổi của 10A.
-   **Đây là kịch bản GHI DB**, làm xong phải chạy lại mục 5; không trộn với D5 (chỉ nháp, giữ 5 session).
+**b) Giáo vụ xếp lịch → giáo viên/học sinh thấy buổi học (đã ghi sẵn dữ liệu thật)**
+Hiện trạng thái DB e2e có **11 session**: 5 buổi gốc + 6 buổi 10A được tạo qua luồng
+`/schedules/drafts` → `confirm` (không phải SQL trực tiếp).
+
+| Tài khoản | `/dao-tao/lich-cua-toi` thấy |
+|---|---|
+| `e2e_teacher1` | 2 buổi Toán 10A (30/11, 07/12 — 07:30, R2) |
+| `e2e_teacher2` | 2 buổi Văn 10A (30/11, 07/12 — 09:15, R2) |
+| `e2e_teacher3` | 2 buổi Lý 10A (01/12, 08/12 — 07:30, R2) |
+| `e2e_teacher4` | 5 buổi gốc (10D: 30/11 + 07/12 tại R3; 10O: 03/12 lúc 07:30, 09:15, 10:55 tại R1) |
+| `e2e_student` | **6 buổi của 10A** (Toán + Văn + Lý), liên kết qua lớp `E2E-SELF` |
+
+Muốn tự làm lại luồng ghi: đăng nhập `e2e_giao_vu` →
+`/dao-tao/tu-dong-xep-lich?departmentId=eeeeeeee-dddd-4ddd-8ddd-ddddddddddd1` (phòng ban của org 1) → 10A,
+`30/11–13/12`, Thứ Hai + Thứ Ba → "Tạo nháp lịch" (6 buổi) → **"Xác nhận xếp lịch"**.
+Nếu chạy lại khi 6 buổi đã tồn tại sẽ tạo thêm buổi trùng lịch; muốn về đúng 5 buổi gốc thì chạy mục 5
+trước, rồi mới làm luồng này. **Đây là kịch bản GHI DB** — không trộn với D5 (chỉ nháp, giữ nguyên số session).
 
 **c) Thông báo in-app riêng từng người**
 - `e2e_owner`: chuông 4 dòng, 2 chưa đọc (`ORG_APPROVED`, `PASSWORD_RESET`).
@@ -325,8 +337,8 @@ Cách test nhanh: đăng nhập `e2e_teacher1` → menu chỉ còn mục cá nh�
   `org_id + user_id` từ JWT, nên không đọc trộm thông báo của người khác qua API.
 
 **d) Cách ly tổ chức**
-- Đăng nhập `e2e_owner2` → `/dao-tao/lop-hoc`, `/dao-tao/hoc-sinh` không thấy 10A/10Y/E2EN001
-  của org 1; `/to-chuc` chỉ thấy org 2. Mọi query BE đều mang `org_id` của JWT.
+- Đăng nhập `e2e_owner2` → `/to-chuc` chỉ thấy org 2; gõ `/dao-tao/lop-hoc` bị chặn vì chủ tổ chức
+  chỉ dùng `/to-chuc`. Mọi query BE đều mang `org_id` của JWT (khi test đào tạo dùng `e2e_giao_vu` của org 1).
 
 ### 7.4 Đăng ký tổ chức → chờ duyệt → duyệt/từ chối (cần SUPER_ADMIN)
 
