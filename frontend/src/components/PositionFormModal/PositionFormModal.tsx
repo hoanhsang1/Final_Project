@@ -150,7 +150,7 @@ export default function PositionFormModal({
               <CheckboxListItem
                 key={p.code}
                 value={p.code}
-                label={`${permissionLabel(p.code)} (${p.description})`}
+                label={permissionLabel(p.code)}
               />
             ))}
           </CheckboxList>
