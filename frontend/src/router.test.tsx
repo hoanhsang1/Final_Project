@@ -30,7 +30,7 @@ vi.mock('./features/facility/facilityApi', async (importOriginal) => {
   };
 });
 
-// Index redirect tới /giao-vien cho OWNER — mock danh sách để test không gọi mạng.
+// Index /dao-tao redirect tới màn đầu của menu đào tạo — mock để test không gọi mạng.
 vi.mock('./features/sprint4/sprint4Api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./features/sprint4/sprint4Api')>();
   return {
@@ -152,7 +152,7 @@ function signInAcademic(permissions: string[], backendRoles: string[] = []) {
   });
 }
 
-it('index /dao-tao của OWNER vẫn tới danh sách giáo viên', async () => {
+it('chủ tổ chức gõ /dao-tao thì bị chặn tại chỗ, không tới danh sách giáo viên', () => {
   useAuthStore.setState({
     userId: 'owner-1',
     username: 'owner',
@@ -164,10 +164,8 @@ it('index /dao-tao của OWNER vẫn tới danh sách giáo viên', async () => 
 
   const router = renderAt('/dao-tao');
 
-  expect(router.state.location.pathname).toBe('/dao-tao/giao-vien');
-  expect(
-    await screen.findByRole('heading', { name: 'Giáo viên', level: 1 }, { timeout: 3000 }),
-  ).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe('/dao-tao');
+  expect(screen.getByText(MSG_S4.NO_PERMISSION)).toBeInTheDocument();
 });
 
 it('index /dao-tao của user self-only tới trang cá nhân', async () => {
