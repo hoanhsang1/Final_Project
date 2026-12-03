@@ -11,6 +11,7 @@ import com.mems.dto.ScheduleRequest;
 import com.mems.dto.ScheduleResponse;
 import com.mems.exception.AppException;
 import com.mems.exception.ErrorCode;
+import com.mems.time.SchoolClock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,8 @@ class AutoScheduleServiceTest {
     private PeopleClient people;
     @Mock
     private FacilityClient facility;
+    @Mock
+    private SchoolClock schoolClock;
 
     @InjectMocks
     private AutoScheduleService autoScheduleService;
@@ -80,6 +83,24 @@ class AutoScheduleServiceTest {
         assertThat(result.summary().unscheduled()).isEqualTo(0);
         assertThat(result.scheduled()).hasSize(1);
         assertThat(result.unscheduled()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("TC-AUTO-010: Facility không phản hồi -> báo chưa có phòng thay vì lỗi 500")
+    void testFacilityUnavailableReportsNoRoom() {
+        ClassInfo classInfo = new ClassInfo("class-1", ORG, "C1", "Lớp 1", "DANG_DIEN_RA", "NONE",
+            "teacher-1", "Giáo viên 1", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
+            "subj-1", "Toán", 20);
+        when(people.classInfo(ORG, "class-1")).thenReturn(classInfo);
+        when(people.classSubjects(ORG, "class-1")).thenReturn(List.of());
+        when(scheduleService.countScheduledSessions(eq(ORG), eq("class-1"), any())).thenReturn(0);
+        when(facility.rooms(ORG, DEPT)).thenThrow(new AppException(ErrorCode.FACILITY_UNAVAILABLE));
+
+        AutoScheduleResult result = autoScheduleService.generate(ORG, DEPT, sampleRequest);
+
+        assertThat(result.summary().scheduled()).isEqualTo(0);
+        assertThat(result.summary().unscheduled()).isEqualTo(1);
+        assertThat(result.unscheduled().get(0).reason()).contains("Không có phòng học khả dụng");
     }
 
     @Test

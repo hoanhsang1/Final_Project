@@ -17,6 +17,7 @@ import type {
   CurriculumSubjectUpdateRequest,
   CurriculumSummary,
   CurriculumUpdateRequest,
+  EligibleTeacher,
   PageResponse,
   PrimarySubjectChangeRequest,
   PrimarySubjectChangeResponse,
@@ -28,11 +29,13 @@ import type {
   StudentClass,
   StudentInput,
   Subject,
+  SubjectCategory,
   SubjectCodeCheckResponse,
   SubjectCreateRequest,
   SubjectInput,
   SubjectUpdateRequest,
   SubjectUsageResponse,
+  TeachableSubject,
   TeacherDetail,
   TeacherItem,
   TeacherSubject,
@@ -141,6 +144,10 @@ export const classesApi = {
     status?: string
     selectable?: boolean
     needsReassignment?: boolean
+    /** Chỉ lớp thuộc phòng ban đã chọn (giáo viên/chủ lớp là thành viên phòng ban). */
+    departmentId?: string
+    /** Chỉ lớp đã có môn học trong lớp (điều kiện xếp lịch được). */
+    hasSubjects?: boolean
   }): Promise<PageResponse<SchoolClass>> {
     const { data } = await api.get<PageResponse<SchoolClass>>('/classes', { params })
     return data
@@ -298,6 +305,38 @@ export const subjectsApi = {
   /** Đề xuất lấy thông tin sử dụng môn học trong các lớp (Phase 1) */
   async usage(id: string): Promise<SubjectUsageResponse> {
     const { data } = await api.get<SubjectUsageResponse>(`/api/subjects/${id}/usage`)
+    return data
+  },
+
+  /** Giáo viên đang dạy (DANG_DAY) đủ điều kiện dạy môn theo quy tắc D1. */
+  async eligibleTeachers(id: string): Promise<EligibleTeacher[]> {
+    const { data } = await api.get<EligibleTeacher[]>(`/api/subjects/${id}/eligible-teachers`)
+    return data
+  },
+}
+
+export const subjectCategoriesApi = {
+  async list(params?: { includeInactive?: boolean }): Promise<SubjectCategory[]> {
+    const { data } = await api.get<SubjectCategory[]>('/api/subject-categories', {
+      params: { includeInactive: params?.includeInactive || undefined },
+    })
+    return data
+  },
+
+  async create(name: string): Promise<SubjectCategory> {
+    const { data } = await api.post<SubjectCategory>('/api/subject-categories', { name })
+    return data
+  },
+
+  async update(id: string, name: string): Promise<SubjectCategory> {
+    const { data } = await api.put<SubjectCategory>(`/api/subject-categories/${id}`, { name })
+    return data
+  },
+
+  async setActive(id: string, active: boolean): Promise<SubjectCategory> {
+    const { data } = await api.patch<SubjectCategory>(`/api/subject-categories/${id}/status`, {
+      active,
+    })
     return data
   },
 }
@@ -460,6 +499,23 @@ export const classSubjectsApi = {
 export const teacherSubjectsApi = {
   async list(staffId: string): Promise<TeacherSubjectListResponse> {
     const { data } = await api.get<TeacherSubjectListResponse>(`/api/teachers/${staffId}/subjects`)
+    return data
+  },
+
+  /**
+   * Môn giáo viên dạy được theo quy tắc D1 (cùng danh mục chuyên môn hoặc ngoại lệ).
+   * Backend trả kèm lý do để phân biệt ngoại lệ cần duyệt.
+   */
+  async teachable(staffId: string): Promise<TeachableSubject[]> {
+    const { data } = await api.get<TeachableSubject[]>(`/api/teachers/${staffId}/subjects`)
+    return data
+  },
+
+  /** Thay toàn bộ danh sách ngoại lệ môn học (nguồn MANUAL) của giáo viên. */
+  async replaceExceptions(staffId: string, subjectIds: string[]): Promise<TeachableSubject[]> {
+    const { data } = await api.put<TeachableSubject[]>(`/api/teachers/${staffId}/subjects`, {
+      subjectIds,
+    })
     return data
   },
 

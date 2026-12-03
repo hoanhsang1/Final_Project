@@ -6,6 +6,7 @@ import {
   curriculaApi,
   specialtySubjectsApi,
   studentsApi,
+  subjectCategoriesApi,
   subjectsApi,
   teacherSubjectsApi,
   teachersApi,
@@ -48,6 +49,7 @@ export const academicKeys = {
   classEvents: (id: string) => ['classes', id, 'close-events'] as const,
   subjects: (params: unknown) => ['subjects', params] as const,
   subjectUsage: (id: string) => ['subjects', id, 'usage'] as const,
+  subjectCategories: (params: unknown) => ['subject-categories', params] as const,
   curricula: (params: unknown) => ['curricula', params] as const,
   curriculum: (id: string) => ['curricula', id] as const,
   curriculumSubjects: (id: string) => ['curricula', id, 'subjects'] as const,
@@ -55,6 +57,8 @@ export const academicKeys = {
   classSubjectHistory: (classId: string, params: unknown) =>
     ['classes', classId, 'subject-history', params] as const,
   teacherSubjects: (staffId: string) => ['teachers', staffId, 'subjects'] as const,
+  teachableSubjects: (staffId: string) => ['teachers', staffId, 'teachable-subjects'] as const,
+  eligibleTeachers: (subjectId: string) => ['subjects', subjectId, 'eligible-teachers'] as const,
   specialtySubjects: (specialtyId: string) => ['specialties', specialtyId, 'subjects'] as const,
 }
 
@@ -189,6 +193,8 @@ export function useClasses(
     status?: string
     selectable?: boolean
     needsReassignment?: boolean
+    departmentId?: string
+    hasSubjects?: boolean
   },
   enabled = true,
 ) {
@@ -347,6 +353,7 @@ export function useSubjectMutations() {
     // Lớp đang hiển thị tên môn — làm mới để đồng bộ khi môn đổi tên/ngừng dùng.
     await queryClient.invalidateQueries({ queryKey: ['classes'] })
     await queryClient.invalidateQueries({ queryKey: ['curricula'] })
+    await queryClient.invalidateQueries({ queryKey: ['subject-categories'] })
   }
   return {
     create: useMutation({
@@ -372,6 +379,38 @@ export function useSubjectUsage(id: string | undefined, enabled = true) {
     queryFn: () => subjectsApi.usage(id!),
     enabled: Boolean(id) && enabled,
   })
+}
+
+export function useSubjectCategories(includeInactive = false) {
+  return useQuery({
+    queryKey: academicKeys.subjectCategories({ includeInactive }),
+    queryFn: () => subjectCategoriesApi.list({ includeInactive }),
+    staleTime: 60_000,
+  })
+}
+
+export function useSubjectCategoryMutations() {
+  const queryClient = useQueryClient()
+  const invalidate = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['subject-categories'] })
+    await queryClient.invalidateQueries({ queryKey: ['subjects'] })
+  }
+  return {
+    create: useMutation({
+      mutationFn: (name: string) => subjectCategoriesApi.create(name),
+      onSuccess: invalidate,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, name }: { id: string; name: string }) =>
+        subjectCategoriesApi.update(id, name),
+      onSuccess: invalidate,
+    }),
+    setActive: useMutation({
+      mutationFn: ({ id, active }: { id: string; active: boolean }) =>
+        subjectCategoriesApi.setActive(id, active),
+      onSuccess: invalidate,
+    }),
+  }
 }
 
 // ============================================================================
@@ -574,5 +613,40 @@ export function useSpecialtySubjectMutations(specialtyId: string) {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: academicKeys.specialtySubjects(specialtyId) })
     },
+  })
+}
+
+// ============================================================================
+// Teacher eligibility (D1) — môn dạy được & ngoại lệ
+// ============================================================================
+
+/** Môn giáo viên dạy được, kèm lý do CATEGORY (cùng danh mục) hoặc EXCEPTION (ngoại lệ). */
+export function useTeachableSubjects(staffId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: academicKeys.teachableSubjects(staffId ?? ''),
+    queryFn: () => teacherSubjectsApi.teachable(staffId!),
+    enabled: Boolean(staffId) && enabled,
+  })
+}
+
+export function useTeachableSubjectMutations(staffId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (subjectIds: string[]) => teacherSubjectsApi.replaceExceptions(staffId, subjectIds),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: academicKeys.teachableSubjects(staffId) })
+      await queryClient.invalidateQueries({ queryKey: academicKeys.teacher(staffId) })
+      await queryClient.invalidateQueries({ queryKey: ['subjects'] })
+    },
+  })
+}
+
+/** Giáo viên đang dạy và đủ điều kiện dạy môn; dùng cho picker giáo viên của lớp. */
+export function useEligibleTeachers(subjectId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: academicKeys.eligibleTeachers(subjectId ?? ''),
+    queryFn: () => subjectsApi.eligibleTeachers(subjectId!),
+    enabled: Boolean(subjectId) && enabled,
+    staleTime: 60_000,
   })
 }

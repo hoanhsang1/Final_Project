@@ -1,5 +1,6 @@
 package com.mems.service;
 
+import com.mems.dto.ApplyCurriculumRequest;
 import com.mems.dto.ClassTeacherAssignRequest;
 import com.mems.dto.SchoolClassRequest;
 import com.mems.dto.SchoolClassResponse;
@@ -38,13 +39,15 @@ public class SchoolClassService {
     private final TeacherRepository teacherRepository;
     private final ClassStatusService classStatusService;
     private final SubjectRepository subjectRepository;
+    private final ClassSubjectService classSubjectService;
     private final OutboxEventRepository outbox;
     private final String teacherAssignmentModuleCode;
 
     public SchoolClassService(SchoolClassRepository repository, StudentRepository studentRepository,
                               Actor actor, OrganizationModuleGuard moduleGuard, PeopleAuditService audit,
                               TeacherRepository teacherRepository, ClassStatusService classStatusService,
-                              SubjectRepository subjectRepository, OutboxEventRepository outbox,
+                              SubjectRepository subjectRepository, ClassSubjectService classSubjectService,
+                              OutboxEventRepository outbox,
                               @Value("${TEACHER_ASSIGNMENT_MODULE_CODE:TEACHER_ASSIGNMENT}")
                               String teacherAssignmentModuleCode) {
         this.repository = repository;
@@ -55,6 +58,7 @@ public class SchoolClassService {
         this.teacherRepository = teacherRepository;
         this.classStatusService = classStatusService;
         this.subjectRepository = subjectRepository;
+        this.classSubjectService = classSubjectService;
         this.outbox = outbox;
         this.teacherAssignmentModuleCode = teacherAssignmentModuleCode;
     }
@@ -67,11 +71,36 @@ public class SchoolClassService {
     @Transactional
     public Map<String, Object> list(int page, int size, String q, String status, boolean selectable,
                                     Boolean needsReassignment) {
+        return list(page, size, q, status, selectable, needsReassignment, null);
+    }
+
+    @Transactional
+    public Map<String, Object> list(int page, int size, String q, String status, boolean selectable,
+                                    Boolean needsReassignment, String departmentId) {
+        return list(page, size, q, status, selectable, needsReassignment, departmentId, false);
+    }
+
+    /** @param hasSubjects chỉ lớp đã có môn học trong lớp (điều kiện xếp lịch được) */
+    @Transactional
+    public Map<String, Object> list(int page, int size, String q, String status, boolean selectable,
+                                    Boolean needsReassignment, String departmentId,
+                                    boolean hasSubjects) {
         String orgId = actor.orgId();
         moduleGuard.requireModuleReadable(orgId, "STUDENT_MANAGEMENT");
         classStatusService.refreshOrganization(orgId);
         return repository.list(orgId, page, size, q, status, selectable, needsReassignment,
-            null, classViewDepartments());
+            null, departmentViewScope(departmentId), hasSubjects);
+    }
+
+    /** Lọc theo một phòng ban cụ thể nhưng không vượt quá phạm vi xem lớp của người dùng. */
+    private Set<String> departmentViewScope(String departmentId) {
+        Set<String> allowed = classViewDepartments();
+        if (departmentId == null || departmentId.isBlank()) return allowed;
+        if (allowed == null) return Set.of(departmentId);
+        if (!allowed.contains(departmentId)) {
+            throw actor.forbidden("Missing permission in scope: class.view");
+        }
+        return Set.of(departmentId);
     }
 
     /** Lớp được phân công cho chính giáo viên đang đăng nhập. */
@@ -82,7 +111,7 @@ public class SchoolClassService {
         teacherRepository.requireTeacher(actor.userId(), orgId, false);
         classStatusService.refreshOrganization(orgId);
         return repository.list(orgId, page, size, q, status, selectable, null,
-            actor.userId(), null);
+            actor.userId(), null, false);
     }
 
     @Transactional
@@ -113,6 +142,13 @@ public class SchoolClassService {
         );
 
         audit.record(orgId, actor.userId(), "CLASS_CREATED", id, created);
+
+        if (request.curriculumId() != null && !request.curriculumId().isBlank()) {
+            // Cùng một transaction: chương trình lỗi thì không lớp nào được lưu lại.
+            classSubjectService.applyCurriculum(id, new ApplyCurriculumRequest(
+                request.curriculumId().trim(), Math.toIntExact(created.version()), null, null));
+            return repository.require(id, orgId, false);
+        }
         return created;
     }
 

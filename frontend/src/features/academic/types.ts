@@ -9,6 +9,7 @@ export interface PageResponse<T> {
 export interface Specialty {
   id: string
   name: string
+  categoryId?: string | null
 }
 
 export interface TeacherItem {
@@ -143,6 +144,9 @@ export interface SchoolClass {
   subjectName: string | null
   cancelState: string | null
   cancelRequestReason: string | null
+  /** Chương trình đào tạo đã áp cho lớp; null khi lớp chưa được gán. */
+  curriculumId?: string | null
+  curriculumName?: string | null
 }
 
 export interface ClassInput {
@@ -150,6 +154,7 @@ export interface ClassInput {
   name: string
   academicYear?: string
   subjectId?: string
+  curriculumId?: string
   startDate?: string
   endDate?: string
 }
@@ -185,6 +190,13 @@ export interface ClassCloseEvent {
   createdAt: string
 }
 
+export type RoomRequirement = 'ANY' | 'COMPUTER'
+
+export const ROOM_REQUIREMENT_LABELS: Record<RoomRequirement, string> = {
+  ANY: 'Bất kỳ',
+  COMPUTER: 'Phòng máy',
+}
+
 export interface Subject {
   id: string
   code: string | null
@@ -193,12 +205,27 @@ export interface Subject {
   active: boolean
   createdAt: string | null
   updatedAt: string | null
+  categoryId?: string | null
+  categoryName?: string | null
+  roomRequirement?: RoomRequirement
+}
+
+export interface SubjectCategory {
+  id: string
+  name: string
+  active: boolean
+  subjectCount: number
+  createdAt: string | null
+  updatedAt: string | null
 }
 
 export interface SubjectInput {
   code?: string
   name: string
   description?: string
+  categoryId?: string | null
+  roomRequirement?: RoomRequirement
+  confirm?: boolean
 }
 
 // ============================================================================
@@ -210,12 +237,18 @@ export interface SubjectCreateRequest {
   code?: string | null
   name: string
   description?: string | null
+  categoryId?: string | null
+  roomRequirement?: RoomRequirement
+  confirm?: boolean
 }
 
 export interface SubjectUpdateRequest {
   code?: string | null
   name: string
   description?: string | null
+  categoryId?: string | null
+  roomRequirement?: RoomRequirement
+  confirm?: boolean
 }
 
 export interface SubjectStatusUpdateRequest {
@@ -234,6 +267,15 @@ export interface SubjectUsageResponse {
   subjectId: string
   classesUsingSubject: number
   classIds?: string[]
+  classSubjectsUsingSubject?: number
+  classSubjects?: {
+    classId: string
+    classCode: string
+    name: string
+    status: string
+  }[]
+  curriculaUsingSubject?: number
+  curricula?: { curriculumId: string; code: string; name: string }[]
 }
 
 // ----------------------------------------------------------------------------
@@ -309,6 +351,7 @@ export interface CurriculumSubject {
   sequenceNo: number
   requiredSessions: number
   sessionMinutes: number
+  sessionsPerWeek: number | null
   theoryHours: number | null
   practiceHours: number | null
   isRequired: boolean
@@ -322,6 +365,7 @@ export interface CurriculumSubjectCreateRequest {
   sequenceNo: number
   requiredSessions: number
   sessionMinutes: number
+  sessionsPerWeek?: number | null
   theoryHours?: number | null
   practiceHours?: number | null
   isRequired?: boolean
@@ -333,6 +377,7 @@ export interface CurriculumSubjectUpdateRequest {
   sequenceNo: number
   requiredSessions: number
   sessionMinutes: number
+  sessionsPerWeek?: number | null
   theoryHours?: number | null
   practiceHours?: number | null
   isRequired?: boolean
@@ -381,6 +426,31 @@ export interface SpecialtySubjectUpdateRequest {
 }
 
 // ----------------------------------------------------------------------------
+// Teacher eligibility — quy tắc D1 dùng chung cho mọi màn hình
+// ----------------------------------------------------------------------------
+
+/** Lý do giáo viên dạy được môn: cùng danh mục chuyên môn hoặc ngoại lệ được duyệt. */
+export type TeacherSubjectReason = 'CATEGORY' | 'EXCEPTION'
+
+export const TEACHER_SUBJECT_REASON_LABELS: Record<TeacherSubjectReason, string> = {
+  CATEGORY: 'Cùng danh mục chuyên môn',
+  EXCEPTION: 'Ngoại lệ được duyệt',
+}
+
+export interface TeachableSubject {
+  subjectId: string
+  subjectCode: string | null
+  subjectName: string
+  reason: TeacherSubjectReason
+}
+
+export interface EligibleTeacher {
+  userId: string
+  fullName: string
+  departmentId: string
+}
+
+// ----------------------------------------------------------------------------
 // Class Subject Types (D-01, D-08, D-09, D-15)
 // ----------------------------------------------------------------------------
 
@@ -397,6 +467,8 @@ export interface ClassSubject {
   requiredSessions: number | null
   plannedSessions: number | null
   sessionMinutes: number | null
+  sessionsPerWeek: number | null
+  stageNo: number
   teacherId: string | null
   teacherName: string | null
   isPrimary: boolean
@@ -413,12 +485,16 @@ export interface ClassSubjectCreateRequest {
   subjectId: string
   plannedSessions: number
   sessionMinutes: number
+  sessionsPerWeek?: number | null
+  stageNo?: number | null
   teacherId?: string | null
 }
 
 export interface ClassSubjectUpdateRequest {
   plannedSessions?: number
   sessionMinutes?: number
+  sessionsPerWeek?: number
+  stageNo?: number
   teacherId?: string | null
   version: number // school_class.version
 }
