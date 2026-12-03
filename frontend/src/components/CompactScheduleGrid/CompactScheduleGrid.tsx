@@ -55,7 +55,7 @@ function SessionButton({
       style={{ backgroundColor: session.color }}
       aria-label={`${dayLabel} ${dateLabel}, buổi ${buoiLabel}, ${session.timeLabel}, ${labelTitle}, ${
         item.teacherName || '—'
-      }, ${item.roomCode || '—'}, ${item.status}`}
+      }, ${item.roomCode || '—'}`}
       onClick={onSelect ? () => onSelect(item) : undefined}
     >
       <span className="compact-session__time">

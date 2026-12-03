@@ -31,7 +31,7 @@ describe('CompactScheduleGrid', () => {
     expect(screen.getByText('Tuần 30/11–06/12/2026')).toBeInTheDocument();
   });
 
-  it('labels a session with its day, buổi, time, subject, class, teacher, room and status', () => {
+  it('labels a session with its day, buổi, time, subject, class, teacher and room', () => {
     const maths = item({
       id: 'm',
       subjectName: 'Toán',
@@ -45,7 +45,7 @@ describe('CompactScheduleGrid', () => {
     // 2026-12-01 là thứ Ba → T3.
     expect(
       screen.getByRole('button', {
-        name: 'T3 01/12, buổi Sáng, 07:30–09:00, Toán, 10A1, Nguyễn Văn A, P101, DRAFT',
+        name: 'T3 01/12, buổi Sáng, 07:30–09:00, Toán, 10A1, Nguyễn Văn A, P101',
       }),
     ).toBeInTheDocument();
   });
@@ -55,7 +55,7 @@ describe('CompactScheduleGrid', () => {
     render(<CompactScheduleGrid items={[noSubject]} emptyText="rỗng" />);
 
     const btn = screen.getByRole('button', {
-      name: 'T3 01/12, buổi Sáng, 07:30–09:00, 12A1, —, —, scheduled',
+      name: 'T3 01/12, buổi Sáng, 07:30–09:00, 12A1, —, —',
     });
     expect(btn).toBeInTheDocument();
     expect(within(btn).getByText('12A1')).toBeInTheDocument();
@@ -81,7 +81,7 @@ describe('CompactScheduleGrid', () => {
     render(<CompactScheduleGrid items={[cancelled]} emptyText="rỗng" onSelect={onSelect} />);
 
     const btn = screen.getByRole('button', {
-      name: /07:30–09:00, Java cơ bản, 12A1, Võ Thị Vy, P201, cancelled/,
+      name: /07:30–09:00, Java cơ bản, 12A1, Võ Thị Vy, P201/,
     });
     expect(btn).toHaveClass('compact-session--cancelled');
     expect(within(btn).getByText('Đã hủy')).toBeInTheDocument();

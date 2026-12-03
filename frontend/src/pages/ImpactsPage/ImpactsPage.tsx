@@ -5,14 +5,13 @@ import {
   HStack,
   pixel,
   proportional,
+  Selector,
   Stack,
   Table,
-  TextInput,
 } from '@astryxdesign/core';
 import type { TableColumn } from '@astryxdesign/core';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { AppLink } from '../../components/AppLink/AppLink';
 import EmptyState from '../../components/EmptyState/EmptyState';
 import ForbiddenNotice from '../../components/ForbiddenNotice/ForbiddenNotice';
@@ -24,13 +23,46 @@ import { fetchImpacts, scheduleErrorMessage } from '../../features/schedule/sche
 import { MSG_SCHEDULE } from '../../features/schedule/scheduleMessages';
 import type { SessionImpact } from '../../features/schedule/types';
 import { useAuthStore } from '../../stores/authStore';
+import { useDepartmentScope } from '../../hooks/useDepartmentScope';
 
 type ImpactRow = SessionImpact & Record<string, unknown>;
 
+/** Bộ lọc trạng thái — người dùng chọn, không gõ mã. `PENDING` không có trong
+ * bảng trạng thái nên trước đây gõ đúng chữ vẫn ra rỗng. */
+const IMPACT_STATUS_OPTIONS = [
+  { value: 'OPEN', label: 'Chờ xử lý' },
+  { value: 'RESOLVED', label: 'Đã xử lý' },
+  { value: 'DISMISSED', label: 'Bỏ qua' },
+];
+
+/**
+ * Nhãn cho người dùng — không in mã kỹ thuật (`FACILITY_INCIDENT`) hay UUID nguồn.
+ * BE hiện chỉ phát một loại nguồn; giá trị lạ rơi về câu chung.
+ */
+function impactSourceLabel(sourceType?: string | null): string {
+  if (!sourceType) return 'Thay đổi từ hệ thống';
+  if (sourceType === 'FACILITY_INCIDENT') return 'Sự cố phòng học hoặc thiết bị';
+  return 'Thay đổi từ hệ thống';
+}
+
+/** Trạng thái xử lý của buổi bị ảnh hưởng. */
+function impactStatusLabel(status?: string | null): string {
+  switch ((status ?? '').toUpperCase()) {
+    case 'OPEN':
+      return 'Chờ xử lý';
+    case 'RESOLVED':
+      return 'Đã xử lý';
+    case 'DISMISSED':
+      return 'Bỏ qua';
+    default:
+      return 'Chưa rõ trạng thái';
+  }
+}
+
 /** Màn danh sách buổi bị ảnh hưởng (`/dao-tao/lich/buoi-bi-anh-huong`). */
 export default function ImpactsPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const departmentId = searchParams.get('departmentId') ?? '';
+  // Phòng ban lấy từ phiên đăng nhập (hoặc `?departmentId=` khi mở từ liên kết).
+  const { departmentId } = useDepartmentScope();
   const permissions = useAuthStore((s) => s.permissions);
   const backendRoles = useAuthStore((s) => s.backendRoles);
   const canView =
@@ -50,14 +82,13 @@ export default function ImpactsPage() {
       key: 'className',
       header: 'Lớp',
       width: proportional(1, { minWidth: 140 }),
-      renderCell: (row) => row.className || row.classId,
+      renderCell: (row) => row.className || 'Lớp chưa đặt tên',
     },
     {
       key: 'source',
       header: 'Nguồn ảnh hưởng',
-      width: proportional(1, { minWidth: 180 }),
-      renderCell: (row) =>
-        row.sourceType ? `${row.sourceType}${row.sourceId ? ` · ${row.sourceId}` : ''}` : '—',
+      width: proportional(1, { minWidth: 200 }),
+      renderCell: (row) => impactSourceLabel(row.sourceType),
     },
     {
       key: 'startTime',
@@ -66,16 +97,10 @@ export default function ImpactsPage() {
       renderCell: (row) => formatDateTime(row.startTime),
     },
     {
-      key: 'roomId',
-      header: 'Phòng',
-      width: pixel(120),
-      renderCell: (row) => row.roomId || '—',
-    },
-    {
       key: 'status',
       header: 'Trạng thái',
       width: pixel(140),
-      renderCell: (row) => <Badge variant="neutral" label={row.status || '—'} />,
+      renderCell: (row) => <Badge variant="neutral" label={impactStatusLabel(row.status)} />,
     },
     {
       key: 'details',
@@ -93,23 +118,13 @@ export default function ImpactsPage() {
       >
         {canView ? (
           <HStack gap={3} wrap="wrap" align="end">
-            <TextInput
-              label={MSG_SCHEDULE.DEPARTMENT}
-              value={departmentId}
-              onChange={(value) =>
-                setSearchParams(value.trim() ? { departmentId: value.trim() } : {}, {
-                  replace: true,
-                })
-              }
-              placeholder="d1"
-              width={180}
-            />
-            <TextInput
+            <Selector
               label={MSG_SCHEDULE.STATUS}
-              value={statusInput}
-              onChange={setStatusInput}
-              placeholder="PENDING"
-              width={180}
+              hasClear
+              placeholder="Tất cả trạng thái"
+              options={IMPACT_STATUS_OPTIONS}
+              value={statusInput || null}
+              onChange={(value) => setStatusInput(value ?? '')}
             />
             <Button
               variant="secondary"
@@ -127,7 +142,7 @@ export default function ImpactsPage() {
         <Banner
           status="warning"
           title={MSG_SCHEDULE.DEPARTMENT_HINT}
-          description={MSG_SCHEDULE.DEPARTMENT}
+          description={MSG_SCHEDULE.DEPARTMENT_MISSING}
           collapsible={false}
           role="status"
         />

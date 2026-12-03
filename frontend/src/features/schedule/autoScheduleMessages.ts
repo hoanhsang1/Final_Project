@@ -12,6 +12,7 @@ export const MSG_AUTO = {
   AUTO_SCHEDULE_LINK: 'Tự động xếp lịch',
 
   CLASS_LABEL: 'Chọn lớp',
+  CLASS_HELP: 'Có thể chọn nhiều lớp để xếp lịch trong cùng một lần chạy.',
   SOURCE_LABEL: 'Nguồn đầu vào',
   SOURCE_CURRICULUM: 'Chương trình có sẵn',
   SOURCE_MANUAL: 'Nhập tay',
@@ -63,8 +64,9 @@ export const MSG_AUTO = {
   RETRY_LABEL: 'Thử lại',
   NO_PERMISSION_MESSAGE: 'Bạn không có quyền tự động xếp lịch.',
 
-  REQUIRED_DEPARTMENT: 'Vui lòng nhập mã phòng ban trong địa chỉ trang.',
-  REQUIRED_CLASS: 'Vui lòng chọn lớp.',
+  REQUIRED_DEPARTMENT:
+    'Tài khoản của bạn chưa thuộc phòng ban nào nên chưa xếp lịch được. Liên hệ quản trị viên tổ chức để được xếp vào phòng ban.',
+  REQUIRED_CLASS: 'Vui lòng chọn ít nhất một lớp.',
   REQUIRED_DATE: 'Vui lòng chọn khoảng ngày học.',
   REQUIRED_DAYS: 'Vui lòng chọn ít nhất một ngày học.',
   REQUIRED_SLOTS: 'Vui lòng giữ ít nhất một tiết hợp lệ.',

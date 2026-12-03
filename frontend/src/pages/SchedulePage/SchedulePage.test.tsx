@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -25,6 +25,31 @@ vi.mock('../../features/schedule/scheduleApi', async (importOriginal) => {
     deleteSession: vi.fn(),
   };
 });
+
+// Màn Lịch chọn lớp bằng Selector (theo tên) chứ không nhập mã lớp.
+vi.mock('../../features/sprint4/sprint4Api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../features/sprint4/sprint4Api')>();
+  return {
+    ...actual,
+    fetchClasses: vi.fn(),
+    fetchTeachers: vi.fn(),
+    fetchAssignableTeachers: vi.fn(),
+  };
+});
+vi.mock('../../features/academic/classSubjectsApi', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../features/academic/classSubjectsApi')>();
+  return { ...actual, fetchClassSubjects: vi.fn() };
+});
+
+const { fetchAssignableTeachers, fetchClasses, fetchTeachers } = await import(
+  '../../features/sprint4/sprint4Api'
+);
+const { fetchClassSubjects } = await import('../../features/academic/classSubjectsApi');
+const mockClasses = vi.mocked(fetchClasses);
+const mockTeachers = vi.mocked(fetchTeachers);
+const mockAssignable = vi.mocked(fetchAssignableTeachers);
+const mockClassSubjects = vi.mocked(fetchClassSubjects);
 
 const { cancelSession, createSchedule, deleteSession, fetchRoomSuggestions, fetchSchedules } =
   await import('../../features/schedule/scheduleApi');
@@ -98,6 +123,27 @@ function renderPage(
 
 beforeEach(() => {
   mockFetch.mockReset();
+  mockClasses.mockReset();
+  mockClasses.mockResolvedValue({
+    items: [{ id: 'c2', classCode: '10A1', name: 'Lớp 10A1' }],
+    total: 1,
+    page: 1,
+    size: 200,
+  } as unknown as Awaited<ReturnType<typeof fetchClasses>>);
+  mockTeachers.mockReset();
+  mockTeachers.mockResolvedValue({ items: [], total: 0, page: 1, size: 200 } as unknown as Awaited<
+    ReturnType<typeof fetchTeachers>
+  >);
+  mockAssignable.mockReset();
+  mockAssignable.mockResolvedValue({ items: [], total: 0, page: 1, size: 200 } as unknown as Awaited<
+    ReturnType<typeof fetchAssignableTeachers>
+  >);
+  mockClassSubjects.mockReset();
+  mockClassSubjects.mockResolvedValue({
+    classId: 'c2',
+    curriculumId: null,
+    subjects: [],
+  } as unknown as Awaited<ReturnType<typeof fetchClassSubjects>>);
   mockSuggestions.mockReset();
   mockCreate.mockReset();
   mockCancel.mockReset();
@@ -134,7 +180,7 @@ describe('SchedulePage — 5 trạng thái', () => {
     renderPage();
 
     const block = await screen.findByRole('button', {
-      name: /07:30–09:00, Toán, 10A1, Nguyễn Văn A, P101, DRAFT/,
+      name: /07:30–09:00, Toán, 10A1, Nguyễn Văn A, P101/,
     });
     expect(block).toBeInTheDocument();
     // P4 bị BLOCKED: không được render nút tự xếp lịch.
@@ -173,13 +219,14 @@ describe('SchedulePage — 5 trạng thái', () => {
 });
 
 describe('SchedulePage — lọc tuần/lớp và thao tác', () => {
-  it('gõ mã lớp rồi bấm Tìm thì gửi classId cho fetchSchedules', async () => {
+  it('chọn lớp theo tên rồi bấm Tìm thì gửi classId cho fetchSchedules', async () => {
     mockFetch.mockResolvedValue([]);
 
     renderPage();
     await screen.findByText('Chưa có buổi học nào.');
 
-    await userEvent.type(screen.getByRole('textbox', { name: 'Mã lớp' }), 'c2');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Lớp' }));
+    await userEvent.click(await screen.findByRole('option', { name: '10A1 — Lớp 10A1' }));
     await userEvent.click(screen.getByRole('button', { name: 'Tìm' }));
 
     await waitFor(() =>
@@ -216,10 +263,10 @@ describe('SchedulePage — lọc tuần/lớp và thao tác', () => {
     renderPage(['schedule.view', 'schedule.update', 'schedule.cancel_session', 'schedule.delete']);
     await userEvent.click(await screen.findByRole('button', { name: /10A1/ }));
     const dialog = screen.getByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Huỳ buổi' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Huỷ buổi' }));
     await waitFor(() => expect(mockCancel).toHaveBeenCalledWith('d1', 's1'));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Xoá buổi' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Xoá' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Vô hiệu hoá buổi' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Vô hiệu hoá' }));
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith('d1', 's1'));
   });
 
@@ -232,29 +279,39 @@ describe('SchedulePage — lọc tuần/lớp và thao tác', () => {
 
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('Chi tiết buổi học')).toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Huỳ buổi' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Huỷ buổi' }));
     await waitFor(() => expect(mockCancel).toHaveBeenCalledWith('d1', 's1'));
     expect(within(dialog).queryByRole('button', { name: 'Lưu' })).not.toBeInTheDocument();
   });
 });
 
+/** Giờ địa phương người dùng chọn → instant gửi BE (phụ thuộc múi giờ máy chạy test). */
+const localInstant = (local: string) => new Date(local).toISOString();
+
 describe('SchedulePage — room picker và lỗi trùng lịch', () => {
+  // Người dùng chọn lớp, chọn ngày trên lịch, chọn giờ trong danh sách — không gõ ISO.
   async function fillForm(dialog: HTMLElement) {
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Mã lớp' }), 'c2');
-    await userEvent.type(
-      within(dialog).getByRole('textbox', { name: 'Bắt đầu (ISO)' }),
-      '2026-12-02T07:30:00',
-    );
-    await userEvent.type(
-      within(dialog).getByRole('textbox', { name: 'Kết thúc (ISO)' }),
-      '2026-12-02T09:00:00',
-    );
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Lớp' }));
+    await userEvent.click(await screen.findByRole('option', { name: '10A1 — Lớp 10A1' }));
+    fireEvent.change(within(dialog).getByLabelText('Ngày học'), {
+      target: { value: '2026-12-02' },
+    });
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Bắt đầu' }));
+    await userEvent.click(await screen.findByRole('option', { name: '07:30' }));
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Kết thúc' }));
+    await userEvent.click(await screen.findByRole('option', { name: '09:00' }));
   }
 
   it('chọn phòng gợi ý rồi tạo buổi học: payload có roomId, suggestion không nhận classId', async () => {
     mockFetch.mockResolvedValue([]);
     mockSuggestions.mockResolvedValue([ROOM]);
     mockCreate.mockResolvedValue({ ...SESSION, id: 's2' });
+    mockTeachers.mockResolvedValue({
+      items: [{ userId: 't1', fullName: 'Nguyễn Văn A' }],
+      total: 1,
+      page: 1,
+      size: 200,
+    } as unknown as Awaited<ReturnType<typeof fetchTeachers>>);
 
     const { invalidateQueriesSpy } = renderPage(['schedule.view', 'schedule.create']);
     await screen.findByText('Chưa có buổi học nào.');
@@ -266,12 +323,17 @@ describe('SchedulePage — room picker và lỗi trùng lịch', () => {
     await waitFor(() =>
       expect(mockSuggestions).toHaveBeenCalledWith({
         departmentId: 'd1',
-        startTime: '2026-12-02T07:30:00',
-        endTime: '2026-12-02T09:00:00',
+        startTime: localInstant('2026-12-02T07:30:00'),
+        endTime: localInstant('2026-12-02T09:00:00'),
       }),
     );
-    await userEvent.click(within(dialog).getByRole('button', { name: 'P9 — Phòng 9 (40)' }));
-    expect(within(dialog).getByRole('textbox', { name: 'Phòng học (mã)' })).toHaveValue('r9');
+    // BE lưu tên giáo viên ngay lúc tạo → FE phải gửi kèm tên, không chỉ id.
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Giáo viên' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Nguyễn Văn A' }));
+
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Phòng học' }));
+    await userEvent.click(await screen.findByRole('option', { name: /P9 — Phòng 9/ }));
+    expect(within(dialog).getByRole('combobox', { name: 'Phòng học' })).toHaveTextContent('P9');
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Tạo buổi học' }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
@@ -279,9 +341,12 @@ describe('SchedulePage — room picker và lỗi trùng lịch', () => {
       'd1',
       expect.objectContaining({
         classId: 'c2',
+        teacherId: 't1',
+        teacherName: 'Nguyễn Văn A',
         roomId: 'r9',
-        startTime: '2026-12-02T07:30:00',
-        endTime: '2026-12-02T09:00:00',
+        // BE nhận Instant nên FE gửi kèm múi giờ, không phải giờ trần.
+        startTime: localInstant('2026-12-02T07:30:00'),
+        endTime: localInstant('2026-12-02T09:00:00'),
       }),
     );
     expect(notifySpies.success).toHaveBeenCalledWith('Đã tạo buổi học.');
@@ -317,10 +382,104 @@ describe('SchedulePage — room picker và lỗi trùng lịch', () => {
     await userEvent.click(block);
 
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByRole('textbox', { name: 'Bắt đầu (ISO)' })).toHaveValue(
-      '2026-12-01T07:30:00',
-    );
+    // Buổi cũ được hiện lại bằng ngày + giờ người dùng đọc được, không phải chuỗi ISO.
+    expect(within(dialog).getByLabelText('Ngày học')).toHaveValue('2026-12-01');
+    expect(within(dialog).getByRole('combobox', { name: 'Bắt đầu' })).toHaveTextContent('07:30');
     expect(mockSuggestions).not.toHaveBeenCalled();
+  });
+
+  it('sửa buổi do BE trả Instant UTC vẫn hiện đúng giờ địa phương', async () => {
+    // BE trả Instant (UTC, hậu tố Z): 06:00 giờ máy → toISOString().
+    const instantSession: ScheduleItem = {
+      ...SESSION,
+      id: 's-utc',
+      startTime: new Date('2026-12-01T06:00:00').toISOString(),
+      endTime: new Date('2026-12-01T07:30:00').toISOString(),
+    };
+    mockFetch.mockResolvedValue([instantSession]);
+    mockSuggestions.mockResolvedValue([]);
+
+    renderPage(['schedule.view', 'schedule.update']);
+    await userEvent.click(await screen.findByRole('button', { name: /10A1/ }));
+
+    const dialog = screen.getByRole('dialog');
+    // Cắt chuỗi ISO cũ sẽ ra giờ UTC (00:30); giờ người dùng đọc phải là 06:00.
+    expect(within(dialog).getByLabelText('Ngày học')).toHaveValue('2026-12-01');
+    expect(within(dialog).getByRole('combobox', { name: 'Bắt đầu' })).toHaveTextContent('06:00');
+    expect(within(dialog).getByRole('combobox', { name: 'Kết thúc' })).toHaveTextContent('07:30');
+  });
+
+  it('lỗi tiếng Anh của BE không lọt ra UI: TEACHER_NOT_ASSIGNED hiện câu tiếng Việt', async () => {
+    mockFetch.mockResolvedValue([]);
+    mockSuggestions.mockResolvedValue([]);
+    mockCreate.mockRejectedValueOnce({
+      response: {
+        status: 400,
+        data: { code: 'TEACHER_NOT_ASSIGNED', message: 'Teacher is not assigned to this class' },
+      },
+    });
+
+    renderPage(['schedule.view', 'schedule.create']);
+    await screen.findByText('Chưa có buổi học nào.');
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm buổi học' }));
+
+    const dialog = screen.getByRole('dialog');
+    await fillForm(dialog);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Tạo buổi học' }));
+
+    expect(
+      await within(dialog).findByText(/chưa được phân công giáo viên/),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Teacher is not assigned/)).not.toBeInTheDocument();
+  });
+
+  it('bị 403 danh sách giáo viên thì chuyển sang danh sách giáo viên gán được', async () => {
+    mockFetch.mockResolvedValue([]);
+    mockSuggestions.mockResolvedValue([]);
+    mockCreate.mockResolvedValue({ ...SESSION, id: 's2' });
+    mockTeachers.mockRejectedValue({ response: { status: 403 } });
+    mockAssignable.mockResolvedValue({
+      items: [{ userId: 't9', fullName: 'Cô Lan' }],
+      total: 1,
+      page: 1,
+      size: 200,
+    } as unknown as Awaited<ReturnType<typeof fetchAssignableTeachers>>);
+
+    renderPage(['schedule.view', 'schedule.create']);
+    await screen.findByText('Chưa có buổi học nào.');
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm buổi học' }));
+
+    const dialog = screen.getByRole('dialog');
+    await waitFor(() => expect(mockAssignable).toHaveBeenCalled());
+    await fillForm(dialog);
+
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Giáo viên' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Cô Lan' }));
+    expect(
+      within(dialog).getByText('Danh sách gồm các giáo viên đang dạy và có thể phân công.'),
+    ).toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Tạo buổi học' }));
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
+    expect(mockCreate).toHaveBeenCalledWith(
+      'd1',
+      expect.objectContaining({ teacherId: 't9', teacherName: 'Cô Lan' }),
+    );
+  });
+
+  it('bị 403 cả hai danh sách giáo viên thì báo rõ, không bày ô chọn rỗng', async () => {
+    mockFetch.mockResolvedValue([]);
+    mockTeachers.mockRejectedValue({ response: { status: 403 } });
+    mockAssignable.mockRejectedValue({ response: { status: 403 } });
+
+    renderPage(['schedule.view', 'schedule.create']);
+    await screen.findByText('Chưa có buổi học nào.');
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm buổi học' }));
+
+    expect(
+      await screen.findByText(/chưa được xem danh sách giáo viên/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Giáo viên' })).not.toBeInTheDocument();
   });
 
   it('form chưa hợp lệ thì không gọi API', async () => {
@@ -351,8 +510,9 @@ describe('SchedulePage — chế độ xem lịch gọn 3 buổi', () => {
     mockFetch.mockResolvedValue([SESSION]);
     renderPage(FULL_PERMISSIONS, 'd1', []);
     await userEvent.click(await screen.findByRole('button', { name: 'Theo giờ' }));
-    expect(await screen.findByRole('button', { name: /07:30–09:00, Toán, 10A1, Nguyễn Văn A, P101, DRAFT/ })).toBeInTheDocument();
-    await userEvent.type(screen.getByRole('textbox', { name: 'Mã lớp' }), 'c2');
+    expect(await screen.findByRole('button', { name: /07:30–09:00, Toán, 10A1, Nguyễn Văn A, P101/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Lớp' }));
+    await userEvent.click(await screen.findByRole('option', { name: '10A1 — Lớp 10A1' }));
     await userEvent.click(screen.getByRole('button', { name: 'Tìm' }));
     await waitFor(() => expect(mockFetch).toHaveBeenLastCalledWith({
       departmentId: 'd1', from: undefined, to: undefined, classId: 'c2',
@@ -362,7 +522,7 @@ describe('SchedulePage — chế độ xem lịch gọn 3 buổi', () => {
   it('TEACHER không thấy công tắc và luôn dùng lưới giờ', async () => {
     mockFetch.mockResolvedValue([SESSION]);
     renderPage(FULL_PERMISSIONS, 'd1', ['TEACHER']);
-    await screen.findByRole('button', { name: /07:30–09:00, Toán, 10A1, Nguyễn Văn A, P101, DRAFT/ });
+    await screen.findByRole('button', { name: /07:30–09:00, Toán, 10A1, Nguyễn Văn A, P101/ });
     expect(screen.queryByRole('button', { name: '3 buổi' })).not.toBeInTheDocument();
   });
 

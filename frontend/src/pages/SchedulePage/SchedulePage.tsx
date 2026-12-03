@@ -6,16 +6,16 @@ import {
   Dialog,
   DialogHeader,
   HStack,
+  Selector,
   Stack,
   Text,
-  TextInput,
   VStack,
 } from '@astryxdesign/core';
 import type { ISODateString } from '@astryxdesign/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import dayjs from 'dayjs';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { AppLink, linkWithDepartmentId } from '../../components/AppLink/AppLink';
 import CompactScheduleGrid from '../../components/CompactScheduleGrid/CompactScheduleGrid';
 import ForbiddenNotice from '../../components/ForbiddenNotice/ForbiddenNotice';
@@ -32,53 +32,110 @@ import {
   scheduleErrorMessage,
   updateSchedule,
 } from '../../features/schedule/scheduleApi';
-import { MSG_AUTO } from '../../features/schedule/autoScheduleMessages';
+import { MSG_AUTO, classOptionLabel } from '../../features/schedule/autoScheduleMessages';
+import { fetchClassSubjects } from '../../features/academic/classSubjectsApi';
+import {
+  fetchAssignableTeachers,
+  fetchClasses,
+  fetchTeachers,
+} from '../../features/sprint4/sprint4Api';
 import { MSG_SCHEDULE } from '../../features/schedule/scheduleMessages';
 import type { ScheduleMode } from '../../features/schedule/scheduleViewMode';
 import { canToggleScheduleMode, initialScheduleMode } from '../../features/schedule/scheduleViewMode';
 import { dayEndIso, dayStartIso, isIsoLike } from '../../features/schedule/scheduleTime';
 import type { ScheduleItem, SchedulePayload } from '../../features/schedule/types';
+import { useDepartmentScope } from '../../hooks/useDepartmentScope';
 import { useFormState } from '../../hooks/useFormState';
 import { useNotify } from '../../hooks/useNotify';
 import { useAuthStore } from '../../stores/authStore';
 
+/**
+ * Form nhập buổi học theo cách người dùng nghĩ: chọn lớp, chọn NGÀY trên lịch,
+ * chọn GIỜ trong danh sách, chọn giáo viên/phòng/môn theo TÊN. Không ai phải gõ
+ * chuỗi ISO `2026-12-01T07:30:00` hay dán UUID.
+ * Chuỗi ISO chỉ được ghép ở `buildPayload` — người dùng không nhìn thấy nó.
+ */
 type ScheduleFormValues = {
   classId: string;
-  startTime: string;
-  endTime: string;
+  date: string;
+  startClock: string;
+  endClock: string;
   teacherId: string;
+  /** BE lưu tên giáo viên ngay lúc tạo — gửi kèm để lịch hiện tên thay vì "—". */
+  teacherName: string;
   subjectName: string;
   roomId: string;
 };
 
 const EMPTY_FORM: ScheduleFormValues = {
   classId: '',
-  startTime: '',
-  endTime: '',
+  date: '',
+  startClock: '',
+  endClock: '',
   teacherId: '',
+  teacherName: '',
   subjectName: '',
   roomId: '',
+};
+
+/** Giờ theo bước 30 phút, 06:00–21:30 — đủ cho mọi tiết học phổ thông. */
+const TIME_SLOTS: { value: string; label: string }[] = (() => {
+  const slots: { value: string; label: string }[] = [];
+  for (let minutes = 6 * 60; minutes <= 21 * 60 + 30; minutes += 30) {
+    const clock = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(
+      minutes % 60,
+    ).padStart(2, '0')}`;
+    slots.push({ value: clock, label: clock });
+  }
+  return slots;
+})();
+
+/**
+ * `Instant` do BE trả (UTC, hậu tố `Z`) → ngày/giờ theo đồng hồ người dùng.
+ *
+ * KHÔNG cắt chuỗi ISO: cắt sẽ ra giờ UTC (07:30 thành 00:30) và làm mất giờ thật
+ * khi bấm Lưu. Dùng cùng cách với lưới lịch (`dayjs`) để form Sửa khớp hiển thị.
+ */
+const datePart = (iso: string | null | undefined) => {
+  if (!iso) return '';
+  const value = dayjs(iso);
+  return value.isValid() ? value.format('YYYY-MM-DD') : '';
+};
+const clockPart = (iso: string | null | undefined) => {
+  if (!iso) return '';
+  const value = dayjs(iso);
+  return value.isValid() ? value.format('HH:mm') : '';
 };
 
 function toFormValues(item: ScheduleItem | null): ScheduleFormValues {
   return {
     classId: item?.classId ?? '',
-    startTime: item?.startTime ?? '',
-    endTime: item?.endTime ?? '',
+    date: datePart(item?.startTime),
+    startClock: clockPart(item?.startTime),
+    endClock: clockPart(item?.endTime),
     teacherId: item?.teacherId ?? '',
+    teacherName: item?.teacherName ?? '',
     subjectName: item?.subjectName ?? '',
     roomId: item?.roomId ?? '',
   };
 }
 
 function buildPayload(values: ScheduleFormValues): SchedulePayload {
+  // BE nhận `Instant`: phải gửi kèm múi giờ. Người dùng chọn giờ theo đồng hồ của
+  // mình (UTC+7 ở Việt Nam), nên ghép giờ địa phương rồi đổi sang instant.
+  const time = (clock: string) => {
+    if (!values.date || !clock) return '';
+    const local = new Date(`${values.date}T${clock}:00`);
+    return Number.isNaN(local.getTime()) ? '' : local.toISOString();
+  };
   return {
     classId: values.classId.trim(),
     teacherId: values.teacherId.trim() || null,
+    teacherName: values.teacherName.trim() || null,
     subjectName: values.subjectName.trim() || null,
     roomId: values.roomId.trim() || null,
-    startTime: values.startTime.trim(),
-    endTime: values.endTime.trim(),
+    startTime: time(values.startClock.trim()),
+    endTime: time(values.endClock.trim()),
   };
 }
 
@@ -98,8 +155,9 @@ function sessionLabel(row: ScheduleItem): string {
 export default function SchedulePage() {
   const notify = useNotify();
   const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const departmentId = searchParams.get('departmentId') ?? '';
+  // Phòng ban lấy từ phiên đăng nhập (hoặc `?departmentId=` khi mở từ liên kết) —
+  // người dùng không phải nhập mã phòng ban.
+  const { departmentId } = useDepartmentScope();
 
   const permissions = useAuthStore((s) => s.permissions);
   const backendRoles = useAuthStore((s) => s.backendRoles);
@@ -134,22 +192,67 @@ export default function SchedulePage() {
 
   const form = useFormState<ScheduleFormValues>(EMPTY_FORM, {
     classId: (value) => (value.trim() ? undefined : MSG_SCHEDULE.REQUIRED_CLASS),
-    startTime: (value) => {
-      if (!value.trim()) return MSG_SCHEDULE.REQUIRED_START;
-      return isIsoLike(value) ? undefined : 'Nhập thời gian theo định dạng ISO';
-    },
-    endTime: (value, values) => {
+    date: (value) => (value.trim() ? undefined : MSG_SCHEDULE.REQUIRED_DATE),
+    startClock: (value) => (value.trim() ? undefined : MSG_SCHEDULE.REQUIRED_START),
+    endClock: (value, values) => {
       if (!value.trim()) return MSG_SCHEDULE.REQUIRED_END;
-      if (!isIsoLike(value)) return 'Nhập thời gian theo định dạng ISO';
-      if (
-        isIsoLike(values.startTime) &&
-        new Date(value).getTime() <= new Date(values.startTime).getTime()
-      ) {
+      // `HH:mm` so sánh chuỗi được vì cùng độ dài và cùng hệ 24 giờ.
+      if (values.startClock.trim() && value <= values.startClock) {
         return MSG_SCHEDULE.INVALID_RANGE;
       }
       return undefined;
     },
   });
+
+  // Chọn lớp theo TÊN thay cho ô nhập mã lớp: người dùng không phải nhớ UUID.
+  const classesQuery = useQuery({
+    queryKey: ['classes', { scope: 'schedule-filter' }],
+    queryFn: () => fetchClasses({ page: 1, size: 200 }),
+    enabled: canView,
+  });
+  const classOptions = (classesQuery.data?.items ?? []).map((item) => ({
+    value: item.id,
+    label: classOptionLabel(item),
+  }));
+
+  // Giáo viên chọn theo TÊN, không phải gõ mã nhân sự.
+  const teachersQuery = useQuery({
+    queryKey: ['teachers', { scope: 'schedule-form' }],
+    queryFn: () => fetchTeachers({ page: 1, size: 200 }),
+    enabled: canCreate || canUpdate,
+  });
+  // Giáo vụ KHÔNG có `employee.view` nên `/api/teachers` trả 403. Khi đó dùng
+  // `GET /api/teachers/assignable` — endpoint này chỉ đòi `class.assign_teacher`,
+  // đúng quyền giáo vụ đang có, và trả các giáo viên đang dạy (gán được).
+  const assignableQuery = useQuery({
+    queryKey: ['teachers', 'assignable', { scope: 'schedule-form' }],
+    queryFn: () => fetchAssignableTeachers({ page: 1, size: 200 }),
+    enabled: teachersQuery.isError,
+  });
+
+  const teacherOptions = teachersQuery.isSuccess
+    ? (teachersQuery.data?.items ?? []).map((item) => ({
+        value: item.userId,
+        label: item.fullName || item.staffCode || 'Chưa có tên',
+      }))
+    : (assignableQuery.data?.items ?? []).map((item) => ({
+        value: item.userId,
+        label: item.fullName || item.staffCode || 'Chưa có tên',
+      }));
+
+  // Không chọn được giáo viên chỉ khi cả hai đường đều bị chặn.
+  const teacherListUnavailable = teachersQuery.isError && assignableQuery.isError;
+
+  // Môn lấy từ chính môn của lớp đã chọn — người dùng không gõ lại tên môn.
+  const subjectsQuery = useQuery({
+    queryKey: ['class-subjects', form.values.classId],
+    queryFn: () => fetchClassSubjects(form.values.classId),
+    enabled: Boolean(form.values.classId),
+  });
+  const subjectOptions = (subjectsQuery.data?.subjects ?? [])
+    .map((subject) => subject.subjectName)
+    .filter((name): name is string => Boolean(name))
+    .map((name) => ({ value: name, label: name }));
 
   const listQuery = useQuery({
     queryKey: ['schedules', departmentId, applied.from, applied.to, applied.classId],
@@ -163,8 +266,8 @@ export default function SchedulePage() {
     enabled: canView && Boolean(departmentId),
   });
 
-  const suggestionStart = form.values.startTime.trim();
-  const suggestionEnd = form.values.endTime.trim();
+  const suggestionStart = buildPayload(form.values).startTime;
+  const suggestionEnd = buildPayload(form.values).endTime;
   const suggestionsQuery = useQuery({
     queryKey: ['room-suggestions', departmentId, suggestionStart, suggestionEnd],
     queryFn: () =>
@@ -176,6 +279,25 @@ export default function SchedulePage() {
     // room-suggestions cần schedule.create; chỉ schedule.update không đủ (BE 403).
     enabled: formOpen && canCreate && isIsoLike(suggestionStart) && isIsoLike(suggestionEnd),
   });
+
+  // Phòng chọn theo TÊN; khi sửa buổi cũ, phòng hiện tại vẫn phải chọn lại được
+  // dù nó không còn trong danh sách trống.
+  const roomOptions = (() => {
+    const options = (suggestionsQuery.data ?? []).map((room) => ({
+      value: room.id,
+      label: `${room.code} — ${room.name} · ${room.capacity} chỗ`,
+    }));
+    if (
+      editing?.roomId &&
+      !options.some((option) => option.value === editing.roomId)
+    ) {
+      options.unshift({
+        value: editing.roomId,
+        label: `${editing.roomCode ?? 'Phòng hiện tại'} · phòng hiện tại`,
+      });
+    }
+    return options;
+  })();
 
   const closeForm = () => {
     setFormOpen(false);
@@ -278,17 +400,6 @@ export default function SchedulePage() {
       >
         {canView ? (
           <HStack gap={3} wrap="wrap" align="end">
-            <TextInput
-              label={MSG_SCHEDULE.DEPARTMENT}
-              value={departmentId}
-              onChange={(value) =>
-                setSearchParams(value.trim() ? { departmentId: value.trim() } : {}, {
-                  replace: true,
-                })
-              }
-              placeholder="d1"
-              width={180}
-            />
             <DateInput
               label={MSG_SCHEDULE.FROM}
               value={(fromDate || undefined) as ISODateString | undefined}
@@ -301,12 +412,14 @@ export default function SchedulePage() {
               onChange={(value) => setToDate(value ?? '')}
               width={180}
             />
-            <TextInput
-              label={MSG_SCHEDULE.CLASS_ID}
-              value={classFilter}
-              onChange={setClassFilter}
-              placeholder="c1"
-              width={160}
+            <Selector
+              label="Lớp"
+              hasClear
+              placeholder="Tất cả các lớp"
+              options={classOptions}
+              isLoading={classesQuery.isLoading}
+              value={classFilter || null}
+              onChange={(value) => setClassFilter(value ?? '')}
             />
             <Button variant="secondary" size="lg" label={MSG_SCHEDULE.SEARCH} onClick={applyFilters} />
             {canCreate ? (
@@ -314,6 +427,9 @@ export default function SchedulePage() {
                 {MSG_AUTO.AUTO_SCHEDULE_LINK}
               </AppLink>
             ) : null}
+            <AppLink to={linkWithDepartmentId('/dao-tao/lich-nhap', departmentId)}>
+              Nhập lịch
+            </AppLink>
             <AppLink to={linkWithDepartmentId('/dao-tao/lich/buoi-bi-anh-huong', departmentId)}>
               {MSG_SCHEDULE.IMPACTS_LINK}
             </AppLink>
@@ -348,7 +464,7 @@ export default function SchedulePage() {
         <Banner
           status="warning"
           title={MSG_SCHEDULE.DEPARTMENT_HINT}
-          description={MSG_SCHEDULE.DEPARTMENT}
+          description={MSG_SCHEDULE.DEPARTMENT_MISSING}
           collapsible={false}
           role="status"
         />
@@ -406,61 +522,113 @@ export default function SchedulePage() {
               ) : null}
 
               <HStack gap={3} wrap="wrap">
-                <TextInput
-                  label={MSG_SCHEDULE.CLASS_ID}
-                  value={form.values.classId}
-                  onChange={(value) => form.setValue('classId', value)}
+                <Selector
+                  label="Lớp"
+                  placeholder="Chọn lớp"
+                  options={classOptions}
+                  isLoading={classesQuery.isLoading}
+                  value={form.values.classId || undefined}
                   isDisabled={savePending || readOnly}
-                  containerStyle={{ flex: '1 1 220px', minWidth: 0 }}
+                  onChange={(value) => {
+                    // Đổi lớp thì môn đã chọn không còn thuộc lớp mới.
+                    form.setValue('classId', value);
+                    form.setValue('subjectName', '');
+                  }}
                   status={
                     form.errorOf('classId')
                       ? { type: 'error', message: form.errorOf('classId') }
                       : undefined
                   }
                 />
-                <TextInput
-                  label={MSG_SCHEDULE.START_TIME}
-                  value={form.values.startTime}
-                  onChange={(value) => form.setValue('startTime', value)}
-                  placeholder="2026-12-01T07:30:00"
+                <DateInput
+                  presentation="native"
+                  label={MSG_SCHEDULE.DATE}
+                  value={(form.values.date || undefined) as ISODateString | undefined}
+                  onChange={(value) => form.setValue('date', value ?? '')}
                   isDisabled={savePending || readOnly}
-                  containerStyle={{ flex: '1 1 220px', minWidth: 0 }}
+                  containerStyle={{ flex: '1 1 170px', minWidth: 0 }}
                   status={
-                    form.errorOf('startTime')
-                      ? { type: 'error', message: form.errorOf('startTime') }
+                    form.errorOf('date')
+                      ? { type: 'error', message: form.errorOf('date') }
                       : undefined
                   }
                 />
-                <TextInput
-                  label={MSG_SCHEDULE.END_TIME}
-                  value={form.values.endTime}
-                  onChange={(value) => form.setValue('endTime', value)}
-                  placeholder="2026-12-01T09:00:00"
+                <Selector
+                  label={MSG_SCHEDULE.START_CLOCK}
+                  placeholder="--:--"
+                  options={TIME_SLOTS}
+                  value={form.values.startClock || undefined}
                   isDisabled={savePending || readOnly}
-                  containerStyle={{ flex: '1 1 220px', minWidth: 0 }}
+                  onChange={(value) => form.setValue('startClock', value)}
                   status={
-                    form.errorOf('endTime')
-                      ? { type: 'error', message: form.errorOf('endTime') }
+                    form.errorOf('startClock')
+                      ? { type: 'error', message: form.errorOf('startClock') }
+                      : undefined
+                  }
+                />
+                <Selector
+                  label={MSG_SCHEDULE.END_CLOCK}
+                  placeholder="--:--"
+                  options={TIME_SLOTS}
+                  value={form.values.endClock || undefined}
+                  isDisabled={savePending || readOnly}
+                  onChange={(value) => form.setValue('endClock', value)}
+                  status={
+                    form.errorOf('endClock')
+                      ? { type: 'error', message: form.errorOf('endClock') }
                       : undefined
                   }
                 />
               </HStack>
 
               <HStack gap={3} wrap="wrap">
-                <TextInput
-                  label={MSG_SCHEDULE.TEACHER_ID}
-                  value={form.values.teacherId}
-                  onChange={(value) => form.setValue('teacherId', value)}
-                  isDisabled={savePending || readOnly}
-                  containerStyle={{ flex: '1 1 220px', minWidth: 0 }}
-                />
-                <TextInput
+                {/* Không có quyền xem danh sách giáo viên (BE trả 403) thì không bày
+                    một ô chọn rỗng: báo rõ và giữ nguyên giáo viên cũ khi sửa buổi. */}
+                {teacherListUnavailable ? (
+                  <Text type="supporting">
+                    {form.values.teacherId
+                      ? `Giáo viên: ${editing?.teacherName ?? 'đã phân công'}. `
+                      : ''}
+                    {MSG_SCHEDULE.TEACHER_NO_PERMISSION}
+                  </Text>
+                ) : (
+                  <VStack gap={1}>
+                    <Selector
+                      label={MSG_SCHEDULE.TEACHER}
+                      placeholder={MSG_SCHEDULE.TEACHER_PLACEHOLDER}
+                      hasClear
+                      options={teacherOptions}
+                      isLoading={teachersQuery.isLoading || assignableQuery.isLoading}
+                      value={form.values.teacherId || null}
+                      isDisabled={savePending || readOnly}
+                      onChange={(value) => {
+                        form.setValue('teacherId', value ?? '');
+                        form.setValue(
+                          'teacherName',
+                          value ? (teacherOptions.find((o) => o.value === value)?.label ?? '') : '',
+                        );
+                      }}
+                    />
+                    {teachersQuery.isError && assignableQuery.isSuccess ? (
+                      <Text type="supporting">{MSG_SCHEDULE.TEACHER_FROM_ASSIGNABLE}</Text>
+                    ) : null}
+                  </VStack>
+                )}
+                <Selector
                   label={MSG_SCHEDULE.SUBJECT}
-                  value={form.values.subjectName}
-                  onChange={(value) => form.setValue('subjectName', value)}
+                  placeholder={MSG_SCHEDULE.SUBJECT_PLACEHOLDER}
+                  hasClear
+                  options={subjectOptions}
+                  isLoading={subjectsQuery.isLoading}
+                  value={form.values.subjectName || null}
                   isDisabled={savePending || readOnly}
-                  containerStyle={{ flex: '1 1 220px', minWidth: 0 }}
+                  onChange={(value) => form.setValue('subjectName', value ?? '')}
                 />
+                {form.values.classId &&
+                subjectsQuery.isSuccess &&
+                subjectOptions.length === 0 ? (
+                  <Text type="supporting">{MSG_SCHEDULE.SUBJECT_EMPTY}</Text>
+                ) : null}
               </HStack>
 
               <VStack gap={2}>
@@ -483,31 +651,19 @@ export default function SchedulePage() {
                     }
                   />
                 ) : null}
-                <div role="group" aria-label={MSG_SCHEDULE.ROOM_SUGGESTIONS}>
-                  <HStack gap={2} wrap="wrap">
-                    {(suggestionsQuery.data ?? []).map((room) => (
-                      <Button
-                        key={room.id}
-                        type="button"
-                        size="sm"
-                        variant={form.values.roomId === room.id ? 'primary' : 'secondary'}
-                        label={`${room.code} — ${room.name} (${room.capacity})`}
-                        aria-pressed={form.values.roomId === room.id}
-                        onClick={() => form.setValue('roomId', room.id)}
-                      />
-                    ))}
-                  </HStack>
-                </div>
-                {suggestionsQuery.isSuccess && (suggestionsQuery.data?.length ?? 0) === 0 ? (
+                <Selector
+                  label={MSG_SCHEDULE.ROOM}
+                  placeholder={MSG_SCHEDULE.ROOM_PLACEHOLDER}
+                  hasClear
+                  options={roomOptions}
+                  isLoading={suggestionsQuery.isLoading}
+                  value={form.values.roomId || null}
+                  isDisabled={savePending || readOnly}
+                  onChange={(value) => form.setValue('roomId', value ?? '')}
+                />
+                {suggestionsQuery.isSuccess && roomOptions.length === 0 ? (
                   <Text type="supporting">{MSG_SCHEDULE.ROOM_SUGGESTIONS_EMPTY}</Text>
                 ) : null}
-                <TextInput
-                  label={MSG_SCHEDULE.ROOM_ID}
-                  value={form.values.roomId}
-                  onChange={(value) => form.setValue('roomId', value)}
-                  isDisabled={savePending || readOnly}
-                  width={240}
-                />
               </VStack>
 
               <HStack justify="end" gap={2}>
@@ -532,7 +688,7 @@ export default function SchedulePage() {
                     onClick={() => setPendingDelete(editing)}
                   />
                 ) : null}
-                <Button type="button" variant="secondary" size="lg" label="Hủy" onClick={closeForm} />
+                <Button type="button" variant="secondary" size="lg" label="Huỷ" onClick={closeForm} />
                 {readOnly ? null : (
                   <Button
                     type="submit"
@@ -556,11 +712,11 @@ export default function SchedulePage() {
         title={MSG_SCHEDULE.DELETE_SESSION}
         description={
           pendingDelete
-            ? `Buổi học của ${sessionLabel(pendingDelete)} sẽ bị xoá. Bạn có chắc muốn xoá?`
+            ? `Buổi học của ${sessionLabel(pendingDelete)}. ${MSG_SCHEDULE.DELETE_SESSION_CONFIRM}`
             : ''
         }
-        cancelLabel="Hủy"
-        actionLabel="Xoá"
+        cancelLabel="Huỷ"
+        actionLabel={MSG_SCHEDULE.CONFIRM_DELETE_SESSION}
         actionVariant="destructive"
         isActionLoading={deleteMut.isPending}
         onAction={() => {

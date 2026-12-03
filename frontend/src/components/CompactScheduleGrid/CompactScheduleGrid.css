@@ -63,7 +63,8 @@
 
 .compact-grid__table {
   width: 100%;
-  min-width: 720px;
+  /* 7 ngày × ~112px + cột buổi: đủ rộng để tên không bị cắt; hẹp hơn thì cuộn ngang. */
+  min-width: 860px;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -146,6 +147,19 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/*
+ * Tên môn/lớp và tên giáo viên được xuống dòng tối đa 2 dòng thay vì bị cắt
+ * "Toán · 10...". Cột hẹp thì thẻ cao thêm, không mất chữ.
+ */
+.compact-session__title,
+.compact-session__teacher {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .compact-session__time {

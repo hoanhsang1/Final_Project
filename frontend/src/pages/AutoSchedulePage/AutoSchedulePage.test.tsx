@@ -46,6 +46,20 @@ const LOP_01 = {
   studentCount: 42,
 } satisfies ClassListItem;
 
+const LOP_02 = {
+  id: 'c2',
+  classCode: 'LOP-02',
+  name: 'Lý 10A1',
+  startDate: '2025-09-05',
+  endDate: '2026-05-30',
+  version: 1,
+  academicYear: '2025-2026',
+  status: 'DANG_DIEN_RA',
+  closeState: 'NONE',
+  teacher: null,
+  studentCount: 40,
+} satisfies ClassListItem;
+
 const paged = (items: ClassListItem[]) => ({
   items,
   total: items.length,
@@ -233,6 +247,24 @@ describe('AutoSchedulePage — nháp → xem trước → xác nhận', () => {
     } finally {
       consoleError.mockRestore();
     }
+  });
+
+  it('chọn nhiều lớp thì gửi đủ classIds trong một lần chạy', async () => {
+    mockFetch.mockResolvedValue(paged([LOP_01, LOP_02]));
+    renderPage();
+    await userEvent.click(await screen.findByRole('combobox', { name: MSG_AUTO.CLASS_LABEL }));
+    await userEvent.click(await screen.findByRole('option', { name: classOptionLabel(LOP_01) }));
+    await userEvent.click(await screen.findByRole('option', { name: classOptionLabel(LOP_02) }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Thứ Hai' }));
+
+    await userEvent.click(screen.getByRole('button', { name: MSG_AUTO.SUBMIT_DRAFT }));
+
+    await waitFor(() => expect(mockGenerate).toHaveBeenCalledTimes(1));
+    expect(mockGenerate).toHaveBeenCalledWith(
+      'd1',
+      expect.objectContaining({ classIds: ['c1', 'c2'] }),
+      true,
+    );
   });
 
   it('nguồn nhập tay gửi số buổi/phút làm override cho BE', async () => {

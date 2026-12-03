@@ -87,7 +87,7 @@ describe('MySchedulePage — 5 trạng thái', () => {
     renderPage();
 
     const block = await screen.findByRole('button', {
-      name: /07:30–09:00, Toán, 10A1, Tôi, P101, CONFIRMED/,
+      name: /07:30–09:00, Toán, 10A1, Tôi, P101/,
     });
     expect(block).toBeInTheDocument();
     expect(mockFetch).toHaveBeenCalledWith({ from: undefined, to: undefined });
@@ -182,7 +182,7 @@ describe('MySchedulePage — chế độ xem theo vai trò', () => {
 
     expect(
       await screen.findByRole('button', {
-        name: /07:30–09:00, Toán, 10A1, Tôi, P101, CONFIRMED/,
+        name: /07:30–09:00, Toán, 10A1, Tôi, P101/,
       }),
     ).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Lịch tuần' })).toBeInTheDocument();

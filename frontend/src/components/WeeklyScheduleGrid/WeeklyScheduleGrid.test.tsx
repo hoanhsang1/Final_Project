@@ -27,20 +27,23 @@ describe('WeeklyScheduleGrid', () => {
     expect(screen.getByRole('columnheader', { name: 'T2' })).toBeInTheDocument();
     expect(
       screen.getByRole('button', {
-        name: /07:30–09:00, Java cơ bản, 12A1, Võ Thị Vy, P201, scheduled/,
+        name: /07:30–09:00, Java cơ bản, 12A1, Võ Thị Vy, P201/,
       }),
     ).toBeInTheDocument();
+    // Mã trạng thái thô không được lọt vào tên đọc của trình đọc màn hình.
+    expect(screen.queryByRole('button', { name: /scheduled/ })).not.toBeInTheDocument();
   });
 
   it('renders a cancelled session as a muted, strike-through button', () => {
     render(<WeeklyScheduleGrid items={[{ ...base[0], status: 'cancelled' }]} emptyText="Trống" />);
-    const block = screen.getByRole('button', { name: /cancelled/ });
+    // Nhãn không chứa mã trạng thái thô; chọn khối duy nhất theo giờ.
+    const block = screen.getByRole('button', { name: /07:30–09:00/ });
     expect(block).toHaveClass('weekly-block--cancelled');
   });
 
   it('recognises cancelled status case-insensitively', () => {
     render(<WeeklyScheduleGrid items={[{ ...base[0], status: 'CANCELLED' }]} emptyText="Trống" />);
-    expect(screen.getByRole('button', { name: /CANCELLED/ })).toHaveClass(
+    expect(screen.getByRole('button', { name: /07:30–09:00/ })).toHaveClass(
       'weekly-block--cancelled',
     );
   });

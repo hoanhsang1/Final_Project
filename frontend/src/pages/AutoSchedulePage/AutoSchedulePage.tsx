@@ -9,7 +9,7 @@ import {
   NumberInput,
   SegmentedControl,
   SegmentedControlItem,
-  Selector,
+  MultiSelector,
   Skeleton,
   Stack,
   Switch,
@@ -24,7 +24,7 @@ import type { DateRange, ISODateString, TableColumn } from '@astryxdesign/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import type * as React from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import EmptyState from '../../components/EmptyState/EmptyState';
 import ForbiddenNotice from '../../components/ForbiddenNotice/ForbiddenNotice';
 import PageHeader from '../../components/PageHeader/PageHeader';
@@ -50,6 +50,7 @@ import type { ScheduleItem } from '../../features/schedule/types';
 import { formatDateTime } from '../../features/sprint4/labels';
 import { fetchClasses } from '../../features/sprint4/sprint4Api';
 import { linkWithDepartmentId } from '../../components/AppLink/AppLink';
+import { useDepartmentScope } from '../../hooks/useDepartmentScope';
 import { useFormState } from '../../hooks/useFormState';
 import { useNotify } from '../../hooks/useNotify';
 import { useAuthStore } from '../../stores/authStore';
@@ -57,7 +58,7 @@ import { useAuthStore } from '../../stores/authStore';
 type AutoScheduleSource = 'curriculum' | 'manual';
 
 type AutoScheduleValues = {
-  classId: string | null;
+  classIds: string[];
   source: AutoScheduleSource;
   dateRange: DateRange | null;
   days: string[];
@@ -96,7 +97,9 @@ export default function AutoSchedulePage(): React.JSX.Element {
   const notify = useNotify();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
-  const departmentId = searchParams.get('departmentId') ?? '';
+  const navigate = useNavigate();
+  // Phòng ban lấy từ phiên đăng nhập (hoặc `?departmentId=` khi mở từ liên kết).
+  const { departmentId } = useDepartmentScope();
 
   const permissions = useAuthStore((s) => s.permissions);
   const backendRoles = useAuthStore((s) => s.backendRoles);
@@ -106,7 +109,7 @@ export default function AutoSchedulePage(): React.JSX.Element {
   const fromParam = isoDateOrNull(searchParams.get('from'));
   const toParam = isoDateOrNull(searchParams.get('to'));
   const initialValues: AutoScheduleValues = {
-    classId: null,
+    classIds: [],
     source: 'curriculum',
     dateRange: fromParam && toParam ? { start: fromParam, end: toParam } : null,
     days: [],
@@ -117,7 +120,7 @@ export default function AutoSchedulePage(): React.JSX.Element {
   };
 
   const form = useFormState<AutoScheduleValues>(initialValues, {
-    classId: (value) => (value ? undefined : MSG_AUTO.REQUIRED_CLASS),
+    classIds: (value) => (value.length > 0 ? undefined : MSG_AUTO.REQUIRED_CLASS),
     dateRange: (value) =>
       value?.start && value?.end ? undefined : MSG_AUTO.REQUIRED_DATE,
     days: (value) => (value.length > 0 ? undefined : MSG_AUTO.REQUIRED_DAYS),
@@ -175,10 +178,10 @@ export default function AutoSchedulePage(): React.JSX.Element {
       return null;
     }
     if (!form.validate()) return null;
-    if (!values.classId || !values.dateRange) return null;
+    if (values.classIds.length === 0 || !values.dateRange) return null;
 
     return {
-      classIds: [values.classId],
+      classIds: values.classIds,
       dateFrom: values.dateRange.start,
       dateTo: values.dateRange.end,
       slots: values.slots.map((slot) => ({
@@ -322,6 +325,14 @@ export default function AutoSchedulePage(): React.JSX.Element {
       ) : (
         <>
           <Text>{MSG_AUTO.ROOM_INFO}</Text>
+          <HStack gap={2}>
+            <Button
+              variant="secondary"
+              size="sm"
+              label="Cấu hình tiết học"
+              onClick={() => navigate('/dao-tao/cau-hinh-lich')}
+            />
+          </HStack>
           <Banner
             status="info"
             title={MSG_AUTO.BANNER_TITLE}
@@ -353,15 +364,16 @@ export default function AutoSchedulePage(): React.JSX.Element {
           ) : classes.length === 0 ? (
             <EmptyState description={MSG_AUTO.EMPTY_TITLE} />
           ) : (
-            <Selector
+            <MultiSelector
               label={MSG_AUTO.CLASS_LABEL}
+              description={MSG_AUTO.CLASS_HELP}
               options={classes.map((c) => ({ value: c.id, label: classOptionLabel(c) }))}
-              value={values.classId ?? undefined}
-              onChange={(value) => update('classId', value)}
+              value={values.classIds}
+              onChange={(value) => update('classIds', value)}
             />
           )}
-          {form.errorOf('classId') ? (
-            <Text type="supporting">{form.errorOf('classId')}</Text>
+          {form.errorOf('classIds') ? (
+            <Text type="supporting">{form.errorOf('classIds')}</Text>
           ) : null}
 
           <Field

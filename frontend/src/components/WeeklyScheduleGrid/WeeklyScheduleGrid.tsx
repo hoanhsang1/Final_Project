@@ -41,7 +41,7 @@ const timeOf = (value: string): string => dayjs(value).format('HH:mm');
 const labelOf = (item: ScheduleItem): string =>
   `${timeOf(item.startTime)}–${timeOf(item.endTime)}, ${
     item.subjectName || item.className || item.classId
-  }, ${item.className || '—'}, ${item.teacherName || '—'}, ${item.roomCode || '—'}, ${item.status}`;
+  }, ${item.className || '—'}, ${item.teacherName || '—'}, ${item.roomCode || '—'}`;
 
 interface ScheduleBlockProps {
   session: PositionedSession;

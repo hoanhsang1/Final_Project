@@ -38,11 +38,17 @@ function errorInfo(error: unknown): ErrorInfo {
   };
 }
 
+/**
+ * Chữ có dấu tiếng Việt. Dùng để KHÔNG in nguyên văn message tiếng Anh của BE
+ * (vd "Teacher is not assigned to this class") ra giao diện người dùng.
+ */
+const VIETNAMESE_CHAR = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
+
 function vietnameseMessage(info: ErrorInfo): string {
   if (info.code && SCHEDULE_ERROR_MESSAGES[info.code]) {
     return SCHEDULE_ERROR_MESSAGES[info.code];
   }
-  if (info.message) return info.message;
+  if (info.message && VIETNAMESE_CHAR.test(info.message)) return info.message;
   if (info.status === undefined) return MSG_SCHEDULE.NETWORK_ERROR;
   if (info.status === 401) return MSG_SCHEDULE.SESSION_EXPIRED;
   if (info.status === 403) return MSG_SCHEDULE.FORBIDDEN;
