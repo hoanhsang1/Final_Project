@@ -10,7 +10,7 @@ import {
   Text,
 } from '@astryxdesign/core';
 import type { TableColumn } from '@astryxdesign/core';
-import dayjs from 'dayjs';
+import { formatDateTime } from '../../features/platform/format';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import EmptyState from '../../components/EmptyState/EmptyState';
@@ -37,12 +37,6 @@ const STATUS_LABEL: Record<ModuleStatusCode, string> = {
   locked: 'Bị khoá bởi quản trị viên',
   not_registered: 'Chưa đăng ký',
 };
-
-function formatDateTime(value: string | null | undefined): string {
-  if (!value) return EMPTY_VALUE;
-  const parsed = dayjs(value);
-  return parsed.isValid() ? parsed.format('DD/MM/YYYY HH:mm') : EMPTY_VALUE;
-}
 
 /**
  * Màn "Module tổ chức" của OWNER (`/to-chuc/module`).

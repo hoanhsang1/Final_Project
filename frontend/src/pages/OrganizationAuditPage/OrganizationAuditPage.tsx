@@ -1,19 +1,15 @@
-import { Banner, Button, Stack, Text } from '@astryxdesign/core';
+import { Stack, Text } from '@astryxdesign/core';
 import { useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import PageHeader from '../../components/PageHeader/PageHeader';
 import AuditLogTable from '../../components/AuditLogTable/AuditLogTable';
-import { AdminApiError } from '../../features/admin/adminApi';
-import { MSG_HIS, MSG_ORG, msgBackendPending } from '../../features/admin/adminMessages';
+import { MSG_HIS } from '../../features/admin/adminMessages';
 import { backToListPath } from '../../features/admin/consoleMenu';
 import { useOrganizationDetail } from '../OrganizationDetailPage/use-organization-detail';
 import {
   ORG_AUDIT_PAGE_SIZE,
   useOrganizationAudit,
 } from './use-organization-audit';
-
-/** Mã endpoint đang chờ — hiện trên UI để Vy đối chiếu với đặc tả §4.2. */
-const ENDPOINT_CODE = 'D-22';
 
 /**
  * Màn Lịch sử duyệt tổ chức `/quan-tri/to-chuc/:id/lich-su`.
@@ -38,12 +34,6 @@ export default function OrganizationAuditPage() {
 
   const orgName = detailQuery.data?.organization?.name ?? '';
 
-  // 404 từ endpoint COLLECTION = BE chưa làm endpoint → hiện "chờ backend".
-  const isEndpointMissing =
-    auditQuery.isError &&
-    auditQuery.error instanceof AdminApiError &&
-    auditQuery.error.status === 404;
-
   const pageHeader = (
     <PageHeader
       breadcrumb={[{ title: 'Tổ chức', href: backPath }, { title: MSG_HIS.TITLE }]}
@@ -59,30 +49,6 @@ export default function OrganizationAuditPage() {
       }
     />
   );
-
-  if (isEndpointMissing) {
-    return (
-      <Stack direction="vertical" gap={4}>
-        {pageHeader}
-        <Banner
-          status="info"
-          title={msgBackendPending(ENDPOINT_CODE)}
-          description="Backend cần thêm endpoint GET /api/v1/audit-logs để màn này hoạt động. Bấm Thử lại sau khi backend cập nhật."
-          collapsible={false}
-          role="status"
-          endContent={
-            <Button
-              variant="secondary"
-              size="sm"
-              label={MSG_ORG.RETRY}
-              isLoading={auditQuery.isFetching}
-              onClick={() => void auditQuery.refetch()}
-            />
-          }
-        />
-      </Stack>
-    );
-  }
 
   return (
     <Stack direction="vertical" gap={4}>

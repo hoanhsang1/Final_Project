@@ -12,6 +12,7 @@ import {
 } from '@astryxdesign/core';
 import { AppLink } from '../../components/AppLink/AppLink';
 import PageHeader from '../../components/PageHeader/PageHeader';
+import { describeLoadError } from '../../features/platform/loadError';
 import PageLoading from '../../components/PageLoading/PageLoading';
 import { MSG_ADM, MSG_ORG, MSG_OVW } from '../../features/admin/adminMessages';
 import { CONSOLE_MENU } from '../../features/admin/consoleMenu';
@@ -52,7 +53,7 @@ export default function OverviewPage() {
           role="alert"
           collapsible={false}
           title={MSG_OVW.LOAD_ERROR}
-          description="Kiểm tra kết nối máy chủ rồi thử lại. Số liệu chưa được tải."
+          description={describeLoadError(pendingQuery.error ?? modulesQuery.error)}
           endContent={
             <Button
               variant="secondary"

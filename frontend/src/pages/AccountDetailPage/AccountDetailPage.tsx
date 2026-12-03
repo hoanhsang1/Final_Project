@@ -8,7 +8,8 @@ import {
   MetadataListItem,
   Stack,
 } from '@astryxdesign/core';
-import dayjs from 'dayjs';
+import { formatDateTime } from '../../features/platform/format';
+import { describeLoadError } from '../../features/platform/loadError';
 import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import PageHeader from '../../components/PageHeader/PageHeader';
@@ -75,15 +76,6 @@ function targetLabel(from: AccountStatus, to: TargetAccountStatus): string {
     case 'disabled':
       return MSG_ACC.DISABLE;
   }
-}
-
-/** Định dạng ngày giờ; trả về "—" khi BE chưa trả. */
-function formatDateTime(value: string | null | undefined): string {
-  if (!value) {
-    return EMPTY_VALUE;
-  }
-  const parsed = dayjs(value);
-  return parsed.isValid() ? parsed.format('DD/MM/YYYY HH:mm') : EMPTY_VALUE;
 }
 
 /**
@@ -221,7 +213,7 @@ export default function AccountDetailPage() {
         role="alert"
         collapsible={false}
         title={MSG_ACC.DETAIL_ERROR}
-        description="Kiểm tra kết nối máy chủ rồi thử lại."
+        description={describeLoadError(detailQuery.error)}
         endContent={
           <Button
             variant="secondary"

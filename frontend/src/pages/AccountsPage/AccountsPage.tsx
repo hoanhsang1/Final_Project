@@ -14,7 +14,8 @@ import {
 } from '@astryxdesign/core';
 import type { TableColumn, TableSortState } from '@astryxdesign/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import dayjs from 'dayjs';
+import { formatDateTime } from '../../features/platform/format';
+import { describeLoadError } from '../../features/platform/loadError';
 import { useState } from 'react';
 import { AppLink } from '../../components/AppLink/AppLink';
 import AccountCreateModal from '../../components/AccountCreateModal/AccountCreateModal';
@@ -73,15 +74,6 @@ const STATUS_OPTIONS = [
   { value: 'locked', label: accountStatusLabel('locked').label },
   { value: 'disabled', label: accountStatusLabel('disabled').label },
 ];
-
-/** Định dạng ngày giờ; trả về "—" khi BE chưa trả. */
-function formatDateTime(value: string | null | undefined): string {
-  if (!value) {
-    return EMPTY_VALUE;
-  }
-  const parsed = dayjs(value);
-  return parsed.isValid() ? parsed.format('DD/MM/YYYY HH:mm') : EMPTY_VALUE;
-}
 
 /**
  * Màn Quản lý tài khoản `/quan-tri/tai-khoan` (`UC-19`).
@@ -303,7 +295,7 @@ export default function AccountsPage() {
         <Banner
           status="error"
           title={MSG_ACC.LOAD_ERROR}
-          description="Kiểm tra kết nối máy chủ rồi thử lại. Danh sách chưa được tải."
+          description={describeLoadError(result.error)}
           collapsible={false}
           role="alert"
           endContent={

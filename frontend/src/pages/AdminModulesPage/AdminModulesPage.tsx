@@ -14,7 +14,7 @@ import {
   TextArea,
 } from '@astryxdesign/core';
 import type { TableColumn } from '@astryxdesign/core';
-import dayjs from 'dayjs';
+import { formatDateTime } from '../../features/platform/format';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import EmptyState from '../../components/EmptyState/EmptyState';
@@ -48,12 +48,6 @@ interface LockDialogState {
   code: string;
   name: string;
   lock: boolean;
-}
-
-function formatDateTime(value: string | null | undefined): string {
-  if (!value) return EMPTY_VALUE;
-  const parsed = dayjs(value);
-  return parsed.isValid() ? parsed.format('DD/MM/YYYY HH:mm') : EMPTY_VALUE;
 }
 
 /**
@@ -164,7 +158,7 @@ export default function AdminModulesPage() {
             <Text type="supporting">Thời điểm khoá: {formatDateTime(module.locked_at)}</Text>
           </Stack>
         ) : (
-          <Text type="supporting">Vô hiệu hóa lúc: {formatDateTime(module.disabled_at)}</Text>
+          <Text type="supporting">Vô hiệu hoá lúc: {formatDateTime(module.disabled_at)}</Text>
         ),
     },
     {

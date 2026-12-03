@@ -15,6 +15,7 @@ import type { TableColumn } from '@astryxdesign/core';
 import { useState } from 'react';
 import { AppLink } from '../../components/AppLink/AppLink';
 import EmptyState from '../../components/EmptyState/EmptyState';
+import { describeLoadError } from '../../features/platform/loadError';
 import PageHeader from '../../components/PageHeader/PageHeader';
 import PageLoading from '../../components/PageLoading/PageLoading';
 import { MSG_ORG } from '../../features/admin/adminMessages';
@@ -129,7 +130,7 @@ export default function PendingOrganizationsPage() {
         <Banner
           status="error"
           title={MSG_ORG.LOAD_ERROR}
-          description="Kiểm tra kết nối máy chủ rồi thử lại. Danh sách chưa được tải."
+          description={describeLoadError(query.error)}
           collapsible={false}
           role="alert"
           endContent={

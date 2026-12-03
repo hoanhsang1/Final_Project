@@ -1,5 +1,4 @@
 import {
-  Banner,
   Button,
   DateRangeInput,
   HStack,
@@ -11,13 +10,9 @@ import type { DateRange, ISODateString } from '@astryxdesign/core';
 import { useState } from 'react';
 import PageHeader from '../../components/PageHeader/PageHeader';
 import { AUDIT_ACTION_OPTIONS } from '../../features/admin/auditLabels';
-import { MSG_AUD, MSG_ORG, msgBackendPending } from '../../features/admin/adminMessages';
-import { AdminApiError } from '../../features/admin/adminApi';
+import { MSG_AUD } from '../../features/admin/adminMessages';
 import AuditLogTable from '../../components/AuditLogTable/AuditLogTable';
 import { AUDIT_PAGE_SIZE, useAuditLogsPage } from './use-audit-logs';
-
-/** Mã endpoint đang chờ — hiện trên UI để Vy đối chiếu với đặc tả §4.2. */
-const ENDPOINT_CODE = 'D-22';
 
 /** Ngày ISO chỉ-gồm-ngày (`2026-10-21`) — `DateRangeInput` chỉ nhận dạng này. */
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -56,34 +51,6 @@ export default function AuditLogPage() {
   const applySearch = () => {
     updateParams({ q: keywordInput.trim() || null });
   };
-
-  // 404 từ endpoint COLLECTION = BE chưa làm endpoint → hiện "chờ backend".
-  const isEndpointMissing =
-    result.isError && result.error instanceof AdminApiError && result.error.status === 404;
-
-  if (isEndpointMissing) {
-    return (
-      <Stack direction="vertical" gap={4}>
-        <PageHeader title={MSG_AUD.TITLE} subtitle={MSG_AUD.SUBTITLE} />
-        <Banner
-          status="info"
-          title={msgBackendPending(ENDPOINT_CODE)}
-          description="Backend cần thêm endpoint GET /api/v1/audit-logs để màn này hoạt động. Bấm Thử lại sau khi backend cập nhật."
-          collapsible={false}
-          role="status"
-          endContent={
-            <Button
-              variant="secondary"
-              size="sm"
-              label={MSG_ORG.RETRY}
-              isLoading={result.isFetching}
-              onClick={() => void result.refetch()}
-            />
-          }
-        />
-      </Stack>
-    );
-  }
 
   return (
     <Stack direction="vertical" gap={4}>

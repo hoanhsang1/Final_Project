@@ -12,7 +12,8 @@ import {
   Table,
 } from '@astryxdesign/core';
 import type { TableColumn } from '@astryxdesign/core';
-import dayjs from 'dayjs';
+import { formatDateTime } from '../../features/platform/format';
+import { describeLoadError } from '../../features/platform/loadError';
 import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AppLink } from '../../components/AppLink/AppLink';
@@ -61,15 +62,6 @@ const EMPTY_VALUE = '—';
  * để thoả ràng buộc mà **không** nới lỏng DTO (xem `docs/ui-conventions.md` §6.11).
  */
 type OwnerRow = OrganizationOwner & Record<string, unknown>;
-
-/** Định dạng ngày giờ; trả về "—" khi BE chưa trả (`D-19`). */
-function formatDateTime(value: string | null | undefined): string {
-  if (!value) {
-    return EMPTY_VALUE;
-  }
-  const parsed = dayjs(value);
-  return parsed.isValid() ? parsed.format('DD/MM/YYYY HH:mm') : EMPTY_VALUE;
-}
 
 /**
  * Màn chi tiết tổ chức — `UC-ORG-02` (Đặc tả Sprint 2 §3.3).
@@ -223,7 +215,7 @@ export default function OrganizationDetailPage() {
       <Banner
         status="error"
         title={MSG_ORG.DETAIL_ERROR}
-        description="Kiểm tra kết nối máy chủ rồi thử lại. Thông tin tổ chức chưa được tải."
+        description={describeLoadError(detailQuery.error)}
         collapsible={false}
         role="alert"
         endContent={

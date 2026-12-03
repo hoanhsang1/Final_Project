@@ -15,6 +15,7 @@ import {
 import type { TableColumn } from '@astryxdesign/core';
 import { useMemo } from 'react';
 import EmptyState from '../../components/EmptyState/EmptyState';
+import { describeLoadError } from '../../features/platform/loadError';
 import PageHeader from '../../components/PageHeader/PageHeader';
 import PageLoading from '../../components/PageLoading/PageLoading';
 import { MSG_MDL, MSG_ORG } from '../../features/admin/adminMessages';
@@ -139,7 +140,7 @@ export default function ModuleCatalogPage() {
           role="alert"
           collapsible={false}
           title={MSG_MDL.LOAD_ERROR}
-          description="Kiểm tra kết nối máy chủ rồi thử lại. Danh sách chưa được tải."
+          description={describeLoadError(query.error)}
           endContent={
             <Button
               variant="secondary"

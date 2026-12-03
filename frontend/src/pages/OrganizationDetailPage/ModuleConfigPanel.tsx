@@ -9,7 +9,6 @@ import {
   Text,
   VStack,
 } from '@astryxdesign/core';
-import dayjs from 'dayjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 import DetailSection from '../../components/DetailSection/DetailSection';
@@ -25,6 +24,7 @@ import {
   type ModuleConfigDraft,
 } from '../../features/admin/moduleConfigDraft';
 import { moduleStatusLabel } from '../../features/admin/statusLabels';
+import { formatDateTime } from '../../features/platform/format';
 import type { OrganizationModule } from '../../features/admin/types';
 import {
   fetchModuleCatalog,
@@ -260,7 +260,7 @@ export default function ModuleConfigPanel({ orgId, modules, editable }: ModuleCo
             title={MSG_MOD.DRAFT_FOUND}
             description={
               draftToRestore.savedAt
-                ? `Ghi lúc ${dayjs(draftToRestore.savedAt).format('HH:mm DD/MM/YYYY')} — áp dụng để làm tiếp phần đang dở.`
+                ? `Ghi lúc ${formatDateTime(draftToRestore.savedAt)} — áp dụng để làm tiếp phần đang dở.`
                 : 'Áp dụng để làm tiếp phần đang dở.'
             }
             collapsible={false}

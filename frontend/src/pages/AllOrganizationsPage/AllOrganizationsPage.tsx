@@ -14,7 +14,8 @@ import {
   useTableSortable,
 } from '@astryxdesign/core';
 import type { TableColumn, TableSortState } from '@astryxdesign/core';
-import dayjs from 'dayjs';
+import { formatDateTime } from '../../features/platform/format';
+import { describeLoadError } from '../../features/platform/loadError';
 import { useState } from 'react';
 import { AppLink } from '../../components/AppLink/AppLink';
 import EmptyState from '../../components/EmptyState/EmptyState';
@@ -42,9 +43,6 @@ import {
 
 /** Mã endpoint đang chờ — hiện trên UI để Vy đối chiếu với đặc tả §4.2. */
 const ENDPOINT_CODE = 'D-20';
-
-/** Giá trị hiển thị khi BE chưa trả (`D-19`). */
-const EMPTY_VALUE = '—';
 
 /**
  * `Table` của Astryx buộc `T extends Record<string, unknown>`, còn
@@ -79,15 +77,6 @@ const TYPE_OPTIONS = [
   { value: 'school', label: orgTypeLabel('school') },
   { value: 'center', label: orgTypeLabel('center') },
 ];
-
-/** Định dạng ngày giờ; trả về "—" khi BE chưa trả (`D-19`). */
-function formatDateTime(value: string | null | undefined): string {
-  if (!value) {
-    return EMPTY_VALUE;
-  }
-  const parsed = dayjs(value);
-  return parsed.isValid() ? parsed.format('DD/MM/YYYY HH:mm') : EMPTY_VALUE;
-}
 
 /**
  * Màn Tất cả tổ chức `/quan-tri/to-chuc/tat-ca`.
@@ -292,7 +281,7 @@ export default function AllOrganizationsPage() {
         <Banner
           status="error"
           title={MSG_ORG.LOAD_ERROR}
-          description="Kiểm tra kết nối máy chủ rồi thử lại. Danh sách chưa được tải."
+          description={describeLoadError(result.error)}
           collapsible={false}
           role="alert"
           endContent={

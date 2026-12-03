@@ -11,7 +11,8 @@ import {
 } from '@astryxdesign/core';
 import type { TableColumn } from '@astryxdesign/core';
 import type { UseQueryResult } from '@tanstack/react-query';
-import dayjs from 'dayjs';
+import { formatDateTime } from '../../features/platform/format';
+import { describeLoadError } from '../../features/platform/loadError';
 import { AppLink } from '../AppLink/AppLink';
 import EmptyState from '../EmptyState/EmptyState';
 import PageLoading from '../PageLoading/PageLoading';
@@ -20,20 +21,17 @@ import {
   auditTargetPath,
   auditTargetTypeLabel,
 } from '../../features/admin/auditLabels';
-import { MSG_AUD, MSG_ORG, auditTotalLabel } from '../../features/admin/adminMessages';
+import { AdminApiError } from '../../features/admin/adminApi';
+import {
+  MSG_AUD,
+  MSG_ORG,
+  auditTotalLabel,
+  msgBackendPending,
+} from '../../features/admin/adminMessages';
 import type { AuditLogItem, PageResponse } from '../../features/admin/types';
 
 /** Giá trị hiển thị khi BE chưa trả. */
 const EMPTY_VALUE = '—';
-
-/** Định dạng ngày giờ; trả về "—" khi dữ liệu thiếu hoặc không hợp lệ. */
-function formatDateTime(value: string | null | undefined): string {
-  if (!value) {
-    return EMPTY_VALUE;
-  }
-  const parsed = dayjs(value);
-  return parsed.isValid() ? parsed.format('DD/MM/YYYY HH:mm') : EMPTY_VALUE;
-}
 
 /**
  * `Table` của Astryx buộc `T extends Record<string, unknown>`, còn `AuditLogItem`
@@ -160,6 +158,31 @@ export default function AuditLogTable({
     return <PageLoading />;
   }
 
+  // 404 từ endpoint COLLECTION = BE chưa làm endpoint → hiện "Tính năng đang chờ backend",
+  // KHÔNG hiện Empty rỗng. Đặt ở component dùng chung để cả 3 chỗ (nhật ký hệ thống, lịch
+  // sử duyệt tổ chức, nhật ký của tài khoản) xử lý giống nhau, không màn nào quên.
+  if (query.isError && query.error instanceof AdminApiError && query.error.status === 404) {
+    return (
+      <Banner
+        status="info"
+        title={msgBackendPending()}
+        // Ba chỗ dùng bảng đều gọi chung `GET /api/v1/audit-logs` → một câu, không cần prop.
+        description="Backend cần thêm endpoint GET /api/v1/audit-logs để màn này hoạt động. Bấm Thử lại sau khi backend cập nhật."
+        collapsible={false}
+        role="status"
+        endContent={
+          <Button
+            variant="secondary"
+            size="sm"
+            label={MSG_ORG.RETRY}
+            isLoading={query.isFetching}
+            onClick={() => void query.refetch()}
+          />
+        }
+      />
+    );
+  }
+
   if (query.isError) {
     return (
       <Banner
@@ -167,7 +190,7 @@ export default function AuditLogTable({
         role="alert"
         collapsible={false}
         title={errorText}
-        description="Kiểm tra kết nối máy chủ rồi thử lại."
+        description={describeLoadError(query.error)}
         endContent={
           <Button
             variant="secondary"
