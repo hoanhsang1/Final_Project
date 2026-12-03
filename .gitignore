@@ -31,7 +31,6 @@ dist/
 hs_err_pid*
 replay_pid*
 
-.figma-cache/
 
 # E2E runtime (PID cua cac service dang chay)
 docs/phase-1/e2e/results/pids/
