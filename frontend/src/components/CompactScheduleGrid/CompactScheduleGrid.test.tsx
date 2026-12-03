@@ -27,7 +27,7 @@ describe('CompactScheduleGrid', () => {
     expect(screen.getByRole('rowheader', { name: 'Sáng' })).toBeInTheDocument();
     expect(screen.getByRole('rowheader', { name: 'Chiều' })).toBeInTheDocument();
     expect(screen.getByRole('rowheader', { name: 'Tối' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /07:30–09:00/ })).toHaveLength(1);
+    expect(screen.getAllByRole('group', { name: /07:30–09:00/ })).toHaveLength(1);
     expect(screen.getByText('Tuần 30/11–06/12/2026')).toBeInTheDocument();
   });
 
@@ -44,7 +44,7 @@ describe('CompactScheduleGrid', () => {
 
     // 2026-12-01 là thứ Ba → T3.
     expect(
-      screen.getByRole('button', {
+      screen.getByRole('group', {
         name: 'T3 01/12, buổi Sáng, 07:30–09:00, Toán, 10A1, Nguyễn Văn A, P101',
       }),
     ).toBeInTheDocument();
@@ -54,7 +54,7 @@ describe('CompactScheduleGrid', () => {
     const noSubject = item({ id: 'n', subjectName: null, className: '12A1' });
     render(<CompactScheduleGrid items={[noSubject]} emptyText="rỗng" />);
 
-    const btn = screen.getByRole('button', {
+    const btn = screen.getByRole('group', {
       name: 'T3 01/12, buổi Sáng, 07:30–09:00, 12A1, —, —',
     });
     expect(btn).toBeInTheDocument();
@@ -65,8 +65,8 @@ describe('CompactScheduleGrid', () => {
   it('keeps two sessions of the same day and buổi as separate buttons', () => {
     render(<CompactScheduleGrid items={[a, b]} emptyText="rỗng" />);
 
-    expect(screen.getByRole('button', { name: /07:30–09:00/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /09:00–10:30/ })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /07:30–09:00/ })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /09:00–10:30/ })).toBeInTheDocument();
   });
 
   it('renders a cancelled session with a ribbon and calls onSelect', async () => {

@@ -12,6 +12,7 @@
   --weekly-grid-muted: #6B7280;
   --weekly-grid-line: #E5E7EB;
   --weekly-grid-accent: #2461DB;
+  --weekly-grid-cancelled: #B42318;
 
   color: var(--weekly-grid-text);
   background: var(--weekly-grid-background);
@@ -185,8 +186,27 @@
 
 .weekly-block--cancelled {
   border-style: dashed;
+}
+
+/* Buổi đã hủy: nội dung mờ + gạch ngang, kèm nhãn chữ "Đã hủy" (BR-08). */
+.weekly-block--cancelled .weekly-block__time,
+.weekly-block--cancelled .weekly-block__title,
+.weekly-block--cancelled .weekly-block__class,
+.weekly-block--cancelled .weekly-block__teacher {
   opacity: 0.55;
   text-decoration: line-through;
+}
+
+.weekly-block__cancel {
+  align-self: flex-start;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: var(--weekly-grid-cancelled);
+  color: #FFFFFF;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
+  white-space: nowrap;
 }
 
 .weekly-grid--empty {

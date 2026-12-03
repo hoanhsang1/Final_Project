@@ -21,3 +21,13 @@ export function formatDateTime(value?: string | number | null): string {
   const parsed = dayjs(value);
   return parsed.isValid() ? parsed.format('DD/MM/YYYY HH:mm') : '—';
 }
+
+/**
+ * `DD/MM/YYYY` — ngày thuần (ngày sinh, ngày tạo, khoảng ngày của nháp lịch).
+ * Giá trị thiếu/không parse được trả `—`, không trả chuỗi gốc.
+ */
+export function formatDate(value?: string | null): string {
+  if (!value) return '—';
+  const parsed = dayjs(value);
+  return parsed.isValid() ? parsed.format('DD/MM/YYYY') : '—';
+}

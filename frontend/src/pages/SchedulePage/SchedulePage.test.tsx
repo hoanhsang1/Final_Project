@@ -243,7 +243,7 @@ describe('SchedulePage — lọc tuần/lớp và thao tác', () => {
     mockFetch.mockResolvedValue([SESSION]);
     renderPage(['schedule.view']);
 
-    await screen.findByRole('button', { name: /10A1/ });
+    await screen.findByRole('group', { name: /10A1/ });
     expect(screen.queryByRole('button', { name: 'Thêm buổi học' })).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Thao tác' })).not.toBeInTheDocument();
   });
@@ -251,7 +251,8 @@ describe('SchedulePage — lọc tuần/lớp và thao tác', () => {
   it('only schedule.view: block is not editable', async () => {
     mockFetch.mockResolvedValue([SESSION]);
     renderPage(['schedule.view']);
-    const block = await screen.findByRole('button', { name: /10A1/ });
+    // Không có quyền sửa → khối tĩnh, không phải nút bấm được.
+    const block = await screen.findByRole('group', { name: /10A1/ });
     await userEvent.click(block);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -361,7 +362,7 @@ describe('SchedulePage — room picker và lỗi trùng lịch', () => {
     });
 
     renderPage(['schedule.view', 'schedule.create']);
-    await screen.findByRole('button', { name: /10A1/ });
+    await screen.findByRole('group', { name: /10A1/ });
     await userEvent.click(screen.getByRole('button', { name: 'Thêm buổi học' }));
 
     const dialog = screen.getByRole('dialog');
@@ -582,7 +583,7 @@ describe('SchedulePage — chế độ xem lịch gọn 3 buổi', () => {
   it('chỉ schedule.view: ô lịch gọn không mở dialog', async () => {
     mockFetch.mockResolvedValue([SESSION]);
     renderPage(['schedule.view'], 'd1', []);
-    const block = await screen.findByRole('button', { name: /07:30–09:00, Toán, 10A1/ });
+    const block = await screen.findByRole('group', { name: /07:30–09:00, Toán, 10A1/ });
     expect(screen.getByRole('region', { name: 'Lịch tuần gọn' })).toBeInTheDocument();
     await userEvent.click(block);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

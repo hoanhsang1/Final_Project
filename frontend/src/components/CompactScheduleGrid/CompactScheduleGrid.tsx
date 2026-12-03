@@ -40,24 +40,18 @@ function SessionButton({
   // Không có môn thì chỉ hiện lớp một lần, tránh "12A1, 12A1" trong aria-label.
   const title = item.subjectName
     ? `${item.subjectName} · ${item.className || '—'}`
-    : item.className || item.classId;
+    : item.className || 'Buổi học';
   const labelTitle = item.subjectName
     ? `${item.subjectName}, ${item.className || '—'}`
-    : item.className || item.classId || '—';
+    : item.className || 'Buổi học';
   const classes = ['compact-session', session.cancelled ? 'compact-session--cancelled' : '']
     .filter(Boolean)
     .join(' ');
-
-  return (
-    <button
-      type="button"
-      className={classes}
-      style={{ backgroundColor: session.color }}
-      aria-label={`${dayLabel} ${dateLabel}, buổi ${buoiLabel}, ${session.timeLabel}, ${labelTitle}, ${
-        item.teacherName || '—'
-      }, ${item.roomCode || '—'}`}
-      onClick={onSelect ? () => onSelect(item) : undefined}
-    >
+  const ariaLabel = `${dayLabel} ${dateLabel}, buổi ${buoiLabel}, ${session.timeLabel}, ${labelTitle}, ${
+    item.teacherName || '—'
+  }, ${item.roomCode || '—'}${session.cancelled ? `, ${MSG_SCHEDULE.CANCELLED_RIBBON}` : ''}`;
+  const content = (
+    <>
       <span className="compact-session__time">
         {session.timeLabel} · {item.roomCode || '—'}
       </span>
@@ -68,6 +62,32 @@ function SessionButton({
           {MSG_SCHEDULE.CANCELLED_RIBBON}
         </span>
       )}
+    </>
+  );
+
+  // Màn chỉ xem không truyền `onSelect`: khối tĩnh thay vì nút bấm không tác dụng.
+  if (!onSelect) {
+    return (
+      <div
+        className={classes}
+        style={{ backgroundColor: session.color }}
+        role="group"
+        aria-label={ariaLabel}
+      >
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      className={classes}
+      style={{ backgroundColor: session.color }}
+      aria-label={ariaLabel}
+      onClick={() => onSelect(item)}
+    >
+      {content}
     </button>
   );
 }

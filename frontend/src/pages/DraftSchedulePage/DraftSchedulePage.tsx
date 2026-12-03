@@ -35,7 +35,7 @@ import {
   fetchDrafts,
 } from '../../features/schedule/draftScheduleApi';
 import type { DraftSummary } from '../../features/schedule/draftScheduleApi';
-import { formatDateTime } from '../../features/sprint4/labels';
+import { formatPeriod, formatDateTime } from '../../features/sprint4/labels';
 import { fetchClasses } from '../../features/sprint4/sprint4Api';
 import { linkWithDepartmentId } from '../../components/AppLink/AppLink';
 import { useDepartmentScope } from '../../hooks/useDepartmentScope';
@@ -155,7 +155,7 @@ export default function DraftSchedulePage() {
       key: 'range',
       header: MSG_DRAFT.COL_RANGE,
       width: proportional(1, { minWidth: 180 }),
-      renderCell: (row) => `${row.dateFrom} → ${row.dateTo}`,
+      renderCell: (row) => formatPeriod(row.dateFrom, row.dateTo),
     },
     {
       key: 'itemCount',
@@ -185,7 +185,7 @@ export default function DraftSchedulePage() {
             variant="ghost"
             size="sm"
             label={MSG_DRAFT.VIEW}
-            aria-label={`${MSG_DRAFT.ROW_ACTION} ${row.dateFrom} — ${MSG_DRAFT.VIEW}`}
+            aria-label={`${MSG_DRAFT.ROW_ACTION} ${formatPeriod(row.dateFrom, row.dateTo)} — ${MSG_DRAFT.VIEW}`}
             onClick={() => {
               setDialogError(null);
               setDetailId(row.id);
@@ -196,7 +196,7 @@ export default function DraftSchedulePage() {
               variant="ghost"
               size="sm"
               label={MSG_DRAFT.DISCARD}
-              aria-label={`${MSG_DRAFT.ROW_ACTION} ${row.dateFrom} — ${MSG_DRAFT.DISCARD}`}
+              aria-label={`${MSG_DRAFT.ROW_ACTION} ${formatPeriod(row.dateFrom, row.dateTo)} — ${MSG_DRAFT.DISCARD}`}
               onClick={() => {
                 setDialogError(null);
                 setDiscarding(row);
@@ -227,7 +227,7 @@ export default function DraftSchedulePage() {
         title={MSG_DRAFT.TITLE}
         subtitle={MSG_DRAFT.DESCRIPTION}
         breadcrumb={[
-          { title: MSG_DRAFT.BREADCRUMB, href: '/dao-tao/lich' },
+          { title: MSG_DRAFT.BREADCRUMB, href: linkWithDepartmentId('/dao-tao/lich', departmentId) },
           { title: MSG_DRAFT.TITLE },
         ]}
         extra={
@@ -276,7 +276,7 @@ export default function DraftSchedulePage() {
             <EmptyState
               description={MSG_DRAFT.EMPTY}
               action={
-                canWrite
+                canWrite && departmentId
                   ? { label: MSG_DRAFT.CREATE, onClick: () => setCreateOpen(true) }
                   : undefined
               }

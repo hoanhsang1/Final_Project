@@ -143,6 +143,10 @@ export default function AutoSchedulePage(): React.JSX.Element {
     enabled: canCreate,
   });
   const classes = listQuery.data?.items ?? [];
+  // Dùng cho dòng preview khi BE không kèm tên lớp — không bao giờ in UUID.
+  const classNameById = new Map(classes.map((item) => [item.id, classOptionLabel(item)]));
+  const classLabel = (classId: string, fallback?: string | null) =>
+    fallback || classNameById.get(classId) || 'Lớp đã chọn';
 
   const update = <K extends keyof AutoScheduleValues>(key: K, value: AutoScheduleValues[K]) => {
     form.setValue(key, value);
@@ -257,7 +261,7 @@ export default function AutoSchedulePage(): React.JSX.Element {
       key: 'className',
       header: MSG_AUTO.PREVIEW_CLASS,
       width: proportional(1, { minWidth: 140 }),
-      renderCell: (row) => row.className || row.classId,
+      renderCell: (row) => classLabel(row.classId, row.className),
     },
     {
       key: 'subjectName',
@@ -269,13 +273,13 @@ export default function AutoSchedulePage(): React.JSX.Element {
       key: 'teacherName',
       header: MSG_AUTO.PREVIEW_TEACHER,
       width: proportional(1, { minWidth: 160 }),
-      renderCell: (row) => row.teacherName || row.teacherId || '—',
+      renderCell: (row) => row.teacherName || '—',
     },
     {
       key: 'roomCode',
       header: MSG_AUTO.PREVIEW_ROOM,
       width: pixel(120),
-      renderCell: (row) => row.roomCode || row.roomId || '—',
+      renderCell: (row) => row.roomCode || '—',
     },
   ];
 
@@ -291,7 +295,7 @@ export default function AutoSchedulePage(): React.JSX.Element {
       key: 'className',
       header: MSG_AUTO.UNSCHEDULED_CLASS,
       width: proportional(1, { minWidth: 140 }),
-      renderCell: (row) => row.className || row.classId,
+      renderCell: (row) => classLabel(row.classId, row.className),
     },
     {
       key: 'subjectName',
@@ -306,6 +310,8 @@ export default function AutoSchedulePage(): React.JSX.Element {
       renderCell: (row) => row.reason,
     },
   ];
+
+  const autoError = form.errorOf('auto') ?? (values.auto ? null : MSG_AUTO.AUTO_REQUIRED);
 
   return (
     <Stack direction="vertical" gap={4}>
@@ -476,6 +482,9 @@ export default function AutoSchedulePage(): React.JSX.Element {
             value={values.auto}
             onChange={(checked) => update('auto', checked)}
           />
+          {/* Tắt công tắc thì nút gửi vẫn bấm được nhưng BE từ chối; báo ngay tại
+              chỗ bật/tắt thay vì để người dùng bấm rồi không hiểu vì sao. */}
+          {autoError ? <Text type="supporting">{autoError}</Text> : null}
 
           <HStack gap={2} align="center" wrap="wrap">
             <Button

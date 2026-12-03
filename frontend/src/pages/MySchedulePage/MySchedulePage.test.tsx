@@ -86,7 +86,7 @@ describe('MySchedulePage — 5 trạng thái', () => {
 
     renderPage();
 
-    const block = await screen.findByRole('button', {
+    const block = await screen.findByRole('group', {
       name: /07:30–09:00, Toán, 10A1, Tôi, P101/,
     });
     expect(block).toBeInTheDocument();
@@ -110,7 +110,7 @@ describe('MySchedulePage — 5 trạng thái', () => {
     expect(await screen.findByText('Không tải được lịch cá nhân.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
 
-    expect(await screen.findByRole('button', { name: /10A1/ })).toBeInTheDocument();
+    expect(await screen.findByRole('group', { name: /10A1/ })).toBeInTheDocument();
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
@@ -153,7 +153,7 @@ describe('MySchedulePage — chế độ xem theo vai trò', () => {
     renderPage(['schedule.self_view'], ['STUDENT']);
 
     expect(
-      await screen.findByRole('button', { name: /07:30–09:00, Toán, 10A1/ }),
+      await screen.findByRole('group', { name: /07:30–09:00, Toán, 10A1/ }),
     ).toBeInTheDocument();
     // Khẳng định đúng lưới gọn chứ không phải lưới giờ.
     expect(screen.getByRole('region', { name: 'Lịch tuần gọn' })).toBeInTheDocument();
@@ -173,7 +173,7 @@ describe('MySchedulePage — chế độ xem theo vai trò', () => {
       'true',
     );
     expect(
-      await screen.findByRole('button', { name: /07:30–09:00, Toán, 10A1/ }),
+      await screen.findByRole('group', { name: /07:30–09:00, Toán, 10A1/ }),
     ).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Lịch tuần gọn' })).toBeInTheDocument();
     expect(screen.getByRole('rowheader', { name: 'Sáng' })).toBeInTheDocument();
@@ -181,7 +181,7 @@ describe('MySchedulePage — chế độ xem theo vai trò', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Theo giờ' }));
 
     expect(
-      await screen.findByRole('button', {
+      await screen.findByRole('group', {
         name: /07:30–09:00, Toán, 10A1, Tôi, P101/,
       }),
     ).toBeInTheDocument();
@@ -229,7 +229,7 @@ describe('MySchedulePage — chế độ xem theo vai trò', () => {
   it('bấm ô trong lịch gọn trên trang self không mở dialog', async () => {
     mockFetch.mockResolvedValue([SESSION]);
     renderPage(['schedule.self_view'], []);
-    const block = await screen.findByRole('button', { name: /07:30–09:00, Toán, 10A1/ });
+    const block = await screen.findByRole('group', { name: /07:30–09:00, Toán, 10A1/ });
 
     await userEvent.click(block);
 

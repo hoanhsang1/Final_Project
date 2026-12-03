@@ -6,7 +6,9 @@
  * để hiển thị nhất quán.
  */
 import type { BadgeVariant } from '@astryxdesign/core';
-import dayjs from 'dayjs';
+import { formatDate, formatDateTime } from '../platform/format';
+
+export { formatDate, formatDateTime };
 
 export const CLASS_STATUS_LABEL: Record<string, string> = {
   CHUA_BAT_DAU: 'Chưa bắt đầu',
@@ -128,19 +130,6 @@ export function labelOf(map: Record<string, string>, value?: string | null): str
   if (!value) return '—';
   return map[value] ?? value;
 }
-
-/** Ngày `DD/MM/YYYY`; giá trị không parse được thì giữ nguyên để không mất dữ liệu. */
-export function formatDate(value?: string | null): string {
-  if (!value) return '—';
-  const parsed = dayjs(value);
-  return parsed.isValid() ? parsed.format('DD/MM/YYYY') : value;
-}
-
-/**
- * `DD/MM/YYYY HH:mm` — dùng chung toàn app; xem `features/platform/format.ts`.
- * Re-export để các màn Sprint 4 giữ nguyên import cũ.
- */
-export { formatDateTime } from '../platform/format';
 
 /** `startDate → endDate`; thiếu một đầu thì hiện đầu còn lại. */
 export function formatPeriod(start?: string | null, end?: string | null): string {

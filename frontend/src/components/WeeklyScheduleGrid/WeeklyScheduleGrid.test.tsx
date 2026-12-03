@@ -34,16 +34,18 @@ describe('WeeklyScheduleGrid', () => {
     expect(screen.queryByRole('button', { name: /scheduled/ })).not.toBeInTheDocument();
   });
 
-  it('renders a cancelled session as a muted, strike-through button', () => {
+  it('renders a cancelled session as a muted, strike-through block with a label', () => {
     render(<WeeklyScheduleGrid items={[{ ...base[0], status: 'cancelled' }]} emptyText="Trống" />);
     // Nhãn không chứa mã trạng thái thô; chọn khối duy nhất theo giờ.
-    const block = screen.getByRole('button', { name: /07:30–09:00/ });
+    const block = screen.getByRole('group', { name: /07:30–09:00/ });
     expect(block).toHaveClass('weekly-block--cancelled');
+    // BR-08: trạng thái huỷ phải có chữ, không chỉ gạch ngang/màu.
+    expect(screen.getAllByText('Đã hủy').length).toBeGreaterThan(0);
   });
 
   it('recognises cancelled status case-insensitively', () => {
     render(<WeeklyScheduleGrid items={[{ ...base[0], status: 'CANCELLED' }]} emptyText="Trống" />);
-    expect(screen.getByRole('button', { name: /07:30–09:00/ })).toHaveClass(
+    expect(screen.getByRole('group', { name: /07:30–09:00/ })).toHaveClass(
       'weekly-block--cancelled',
     );
   });
@@ -74,16 +76,16 @@ describe('WeeklyScheduleGrid', () => {
 
   it('hides the teacher in the body when showTeacher is false but keeps it in the label', () => {
     render(<WeeklyScheduleGrid items={base} emptyText="Trống" showTeacher={false} />);
-    const block = screen.getByRole('button', { name: /Võ Thị Vy/ });
+    const block = screen.getByRole('group', { name: /Võ Thị Vy/ });
     expect(block).not.toHaveTextContent('Võ Thị Vy');
   });
 
-  it('only calls onSelect when a handler is provided', async () => {
+  it('renders a static block without a handler and a button when onSelect is provided', async () => {
     const onSelect = vi.fn();
     const { rerender } = render(<WeeklyScheduleGrid items={base} emptyText="Trống" />);
-    const plainBlock = screen.getByRole('button', { name: /Java cơ bản/ });
-    expect(plainBlock).toHaveAttribute('type', 'button');
-    await userEvent.click(plainBlock);
+    // Không có `onSelect` thì không được render `<button>` bấm mà không có tác dụng.
+    expect(screen.getByRole('group', { name: /Java cơ bản/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Java cơ bản/ })).not.toBeInTheDocument();
 
     rerender(<WeeklyScheduleGrid items={base} emptyText="Trống" onSelect={onSelect} />);
     await userEvent.click(screen.getByRole('button', { name: /Java cơ bản/ }));

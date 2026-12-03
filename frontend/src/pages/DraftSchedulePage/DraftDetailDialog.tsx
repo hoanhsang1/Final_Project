@@ -17,7 +17,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import EmptyState from '../../components/EmptyState/EmptyState';
 import PageLoading from '../../components/PageLoading/PageLoading';
+import { fetchSubjects } from '../../features/academic/academicCatalogApi';
+import { formatDate } from '../../features/platform/format';
+import { classOptionLabel } from '../../features/schedule/autoScheduleHelpers';
 import {
+  DRAFT_STATUS_LABEL,
   MSG_DRAFT,
   DraftConfirmConflictError,
   confirmDraft,
@@ -27,8 +31,16 @@ import {
 } from '../../features/schedule/draftScheduleApi';
 import type { DraftItem, DraftUnscheduled } from '../../features/schedule/draftScheduleApi';
 import { fetchRoomSuggestions } from '../../features/schedule/scheduleApi';
-import { fetchAssignableTeachers, fetchTeachers } from '../../features/sprint4/sprint4Api';
+import { fetchAssignableTeachers, fetchClasses, fetchTeachers } from '../../features/sprint4/sprint4Api';
 import { useNotify } from '../../hooks/useNotify';
+
+/** Chữ + màu cho trạng thái nháp (BR-08: không dùng màu làm kênh duy nhất). */
+const STATUS_BADGE: Record<string, 'info' | 'success' | 'neutral' | 'warning'> = {
+  DRAFT: 'info',
+  CONFIRMED: 'success',
+  DISCARDED: 'neutral',
+  FAILED: 'warning',
+};
 
 interface DraftDetailDialogProps {
   departmentId: string;
@@ -61,6 +73,7 @@ export default function DraftDetailDialog({
   const [roomId, setRoomId] = useState('');
   const [teacherId, setTeacherId] = useState('');
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
   const [failed, setFailed] = useState<DraftConfirmConflictError['failed']>([]);
 
   const detailQuery = useQuery({
@@ -73,11 +86,34 @@ export default function DraftDetailDialog({
     setWeek(1);
     setEditing(null);
     setDialogError(null);
+    setEditError(null);
     setFailed([]);
   }, [draftId]);
 
   const totalWeeks = detailQuery.data?.totalWeeks ?? 1;
   const detail = detailQuery.data;
+
+  // Tên lớp/môn cho bảng "Buổi chưa xếp": DTO chỉ trả mã, nên tra tên ở danh mục.
+  // Không có quyền xem danh mục thì tra không ra — khi đó hiện nhãn trung tính,
+  // tuyệt đối không in mã UUID ra UI.
+  const classesQuery = useQuery({
+    queryKey: ['classes', { scope: 'draft-detail' }],
+    queryFn: () => fetchClasses({ page: 1, size: 200 }),
+    enabled: draftId !== null,
+  });
+  const subjectsQuery = useQuery({
+    queryKey: ['subjects', { scope: 'draft-detail' }],
+    queryFn: () => fetchSubjects({}),
+    enabled: draftId !== null,
+  });
+  const classNameById = new Map(
+    (classesQuery.data?.items ?? []).map((item) => [item.id, classOptionLabel(item)]),
+  );
+  const subjectNameById = new Map(
+    (subjectsQuery.data ?? []).map((item) => [item.id, item.name]),
+  );
+  const classLabel = (classId: string) => classNameById.get(classId) ?? 'Lớp trong nháp';
+  const subjectLabel = (subjectId: string) => subjectNameById.get(subjectId) ?? 'Môn trong nháp';
 
   // Chọn giáo viên theo TÊN, không bắt gõ mã nhân sự. Giáo vụ không có
   // `employee.view` nên `/api/teachers` trả 403 → dùng danh sách gán được
@@ -146,11 +182,18 @@ export default function DraftDetailDialog({
       }),
     onSuccess: () => {
       notify.success(MSG_DRAFT.EDIT_SAVED);
+      setEditError(null);
       setEditing(null);
       void queryClient.invalidateQueries({ queryKey: ['schedule-draft', departmentId, draftId] });
       onChanged();
     },
-    onError: (error) => setDialogError(draftErrorMessage(error, MSG_DRAFT.EDIT_ERROR)),
+    onError: (error) => {
+      const message = draftErrorMessage(error, MSG_DRAFT.EDIT_ERROR);
+      // Banner của dialog cha bị dialog sửa đè lên → phải hiện lỗi ngay trong
+      // dialog đang mở, nếu không người dùng chỉ thấy "bấm Lưu mà không có gì xảy ra".
+      setEditError(message);
+      setDialogError(message);
+    },
   });
 
   const confirmMutation = useMutation({
@@ -174,6 +217,7 @@ export default function DraftDetailDialog({
 
   const openEdit = (item: DraftItem) => {
     setDialogError(null);
+    setEditError(null);
     setEditing(item);
     setRoomId(item.roomId ?? '');
     setTeacherId(item.teacherId ?? '');
@@ -199,7 +243,7 @@ export default function DraftDetailDialog({
       key: 'date',
       header: MSG_DRAFT.COL_DATE,
       width: pixel(110),
-      renderCell: (row) => row.date,
+      renderCell: (row) => formatDate(row.date),
     },
     {
       key: 'periods',
@@ -211,7 +255,7 @@ export default function DraftDetailDialog({
       key: 'subjectName',
       header: MSG_DRAFT.COL_SUBJECT,
       width: proportional(2, { minWidth: 160 }),
-      renderCell: (row) => row.subjectName ?? row.subjectId,
+      renderCell: (row) => row.subjectName ?? subjectLabel(row.subjectId),
     },
     {
       key: 'teacherName',
@@ -261,12 +305,17 @@ export default function DraftDetailDialog({
   ];
 
   const unscheduledColumns: TableColumn<DraftUnscheduled & Record<string, unknown>>[] = [
-    { key: 'classId', header: MSG_DRAFT.COL_CLASS, width: pixel(160), renderCell: (r) => r.classId },
+    {
+      key: 'classId',
+      header: MSG_DRAFT.COL_CLASS,
+      width: pixel(160),
+      renderCell: (r) => classLabel(r.classId),
+    },
     {
       key: 'subjectId',
       header: MSG_DRAFT.COL_SUBJECT,
       width: proportional(1, { minWidth: 140 }),
-      renderCell: (r) => r.subjectId,
+      renderCell: (r) => subjectLabel(r.subjectId),
     },
     {
       key: 'reason',
@@ -302,7 +351,7 @@ export default function DraftDetailDialog({
             <Text type="label">{MSG_DRAFT.CONFIRM_FAILED_TITLE}</Text>
             {failed.map((item) => (
               <Text key={item.itemId} type="supporting">
-                {`${item.classId} · ${item.subjectName}: ${item.reason}`}
+                {`${classLabel(item.classId)} · ${item.subjectName}: ${item.reason}`}
               </Text>
             ))}
           </VStack>
@@ -329,7 +378,10 @@ export default function DraftDetailDialog({
         ) : detail ? (
           <>
             <HStack gap={3} wrap="wrap" align="center">
-              <Badge variant="info" label={detail.status} />
+              <Badge
+                variant={STATUS_BADGE[detail.status] ?? 'neutral'}
+                label={DRAFT_STATUS_LABEL[detail.status] ?? 'Không xác định'}
+              />
               <Text type="supporting">
                 {MSG_DRAFT.WEEK_OF(detail.week, detail.totalWeeks)} · {detail.classIds.length}{' '}
                 {MSG_DRAFT.COL_CLASSES.toLowerCase()} · {detail.totalItems}{' '}
@@ -408,6 +460,9 @@ export default function DraftDetailDialog({
           }}
         />
         <VStack gap={4} style={{ marginTop: 'var(--spacing-4)' }}>
+          {editError ? (
+            <Banner status="error" title={editError} collapsible={false} role="alert" />
+          ) : null}
           <Text type="supporting">{MSG_DRAFT.EDIT_HELP}</Text>
           <Selector
             label={MSG_DRAFT.EDIT_ROOM}

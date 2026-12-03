@@ -140,7 +140,8 @@ function buildPayload(values: ScheduleFormValues): SchedulePayload {
 }
 
 function sessionLabel(row: ScheduleItem): string {
-  return row.className || row.classId;
+  // Không rơi về `classId`: UUID trên hộp xác nhận là thứ người dùng không đọc được.
+  return row.className || row.subjectName || 'buổi học đã chọn';
 }
 
 /**
@@ -393,6 +394,7 @@ export default function SchedulePage() {
               variant="primary"
               size="lg"
               label={MSG_SCHEDULE.CREATE}
+              isDisabled={!departmentId}
               onClick={openCreate}
             />
           ) : undefined
@@ -712,7 +714,7 @@ export default function SchedulePage() {
         title={MSG_SCHEDULE.DELETE_SESSION}
         description={
           pendingDelete
-            ? `Buổi học của ${sessionLabel(pendingDelete)}. ${MSG_SCHEDULE.DELETE_SESSION_CONFIRM}`
+            ? `${sessionLabel(pendingDelete)}. ${MSG_SCHEDULE.DELETE_SESSION_CONFIRM}`
             : ''
         }
         cancelLabel="Huỷ"

@@ -18,6 +18,7 @@ import {
   weekKeyOf,
 } from '../../features/schedule/weeklyGrid';
 import type { ScheduleItem } from '../../features/schedule/types';
+import { MSG_SCHEDULE } from '../../features/schedule/scheduleMessages';
 import EmptyState from '../EmptyState/EmptyState';
 import './WeeklyScheduleGrid.css';
 
@@ -38,10 +39,12 @@ const HOUR_LABELS = Array.from(
 
 const timeOf = (value: string): string => dayjs(value).format('HH:mm');
 
-const labelOf = (item: ScheduleItem): string =>
-  `${timeOf(item.startTime)}–${timeOf(item.endTime)}, ${
-    item.subjectName || item.className || item.classId
-  }, ${item.className || '—'}, ${item.teacherName || '—'}, ${item.roomCode || '—'}`;
+const labelOf = (item: ScheduleItem): string => {
+  const cancelled = isCancelledStatus(item.status) ? `, ${MSG_SCHEDULE.CANCELLED_RIBBON}` : '';
+  return `${timeOf(item.startTime)}–${timeOf(item.endTime)}, ${
+    item.subjectName || item.className || 'Buổi học'
+  }, ${item.className || '—'}, ${item.teacherName || '—'}, ${item.roomCode || '—'}${cancelled}`;
+};
 
 interface ScheduleBlockProps {
   session: PositionedSession;
@@ -51,40 +54,60 @@ interface ScheduleBlockProps {
 
 function ScheduleBlock({ session, showTeacher, onSelect }: ScheduleBlockProps) {
   const { item } = session;
+  const cancelled = isCancelledStatus(item.status);
   const classes = [
     'weekly-block',
-    isCancelledStatus(item.status) ? 'weekly-block--cancelled' : '',
+    cancelled ? 'weekly-block--cancelled' : '',
     session.clipped ? 'weekly-block--clipped' : '',
   ]
     .filter(Boolean)
     .join(' ');
   const laneWidth = 100 / session.laneCount;
-
-  return (
-    <button
-      type="button"
-      className={classes}
-      style={{
-        top: `${session.topPercent}%`,
-        height: `${session.heightPercent}%`,
-        left: `calc(${session.lane * laneWidth}% + 2px)`,
-        width: `calc(${laneWidth}% - 4px)`,
-        backgroundColor: pastelFor(item),
-      }}
-      aria-label={labelOf(item)}
-      onClick={onSelect ? () => onSelect(item) : undefined}
-    >
+  const style = {
+    top: `${session.topPercent}%`,
+    height: `${session.heightPercent}%`,
+    left: `calc(${session.lane * laneWidth}% + 2px)`,
+    width: `calc(${laneWidth}% - 4px)`,
+    backgroundColor: pastelFor(item),
+  };
+  const content = (
+    <>
       <span className="weekly-block__time">
         {timeOf(item.startTime)}–{timeOf(item.endTime)}
       </span>
       <span className="weekly-block__title">
-        {item.subjectName || item.className || item.classId}
+        {item.subjectName || item.className || 'Buổi học'}
       </span>
+      {cancelled && (
+        <span className="weekly-block__cancel">{MSG_SCHEDULE.CANCELLED_RIBBON}</span>
+      )}
       {item.className && <span className="weekly-block__class">{item.className}</span>}
       {showTeacher && (
         <span className="weekly-block__teacher">{item.teacherName || '—'}</span>
       )}
       <span className="weekly-block__room">{item.roomCode || '—'}</span>
+    </>
+  );
+
+  // Màn chỉ xem (lịch cá nhân) không truyền `onSelect`: render khối tĩnh thay vì
+  // một `<button>` bấm không có tác dụng — tránh bẫy bàn phím/trình đọc màn hình.
+  if (!onSelect) {
+    return (
+      <div className={classes} style={style} role="group" aria-label={labelOf(item)}>
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      className={classes}
+      style={style}
+      aria-label={labelOf(item)}
+      onClick={() => onSelect(item)}
+    >
+      {content}
     </button>
   );
 }

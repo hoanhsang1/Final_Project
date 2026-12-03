@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MSG_DRAFT } from '../../features/schedule/draftScheduleApi';
+import { formatPeriod } from '../../features/sprint4/labels';
 import { useAuthStore } from '../../stores/authStore';
 import DraftSchedulePage from './DraftSchedulePage';
 
@@ -198,7 +199,9 @@ describe('DraftSchedulePage', () => {
     await screen.findByText('Nháp');
 
     await userEvent.click(
-      screen.getAllByRole('button', { name: `${MSG_DRAFT.ROW_ACTION} 2026-09-05 — ${MSG_DRAFT.DISCARD}` })[0],
+      screen.getAllByRole('button', {
+        name: `${MSG_DRAFT.ROW_ACTION} ${formatPeriod(SUMMARY.dateFrom, SUMMARY.dateTo)} — ${MSG_DRAFT.DISCARD}`,
+      })[0],
     );
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: MSG_DRAFT.DISCARD_OK }));
@@ -212,7 +215,9 @@ describe('DraftSchedulePage', () => {
     await screen.findByText('Nháp');
 
     await userEvent.click(
-      screen.getAllByRole('button', { name: `${MSG_DRAFT.ROW_ACTION} 2026-09-05 — ${MSG_DRAFT.VIEW}` })[0],
+      screen.getAllByRole('button', {
+        name: `${MSG_DRAFT.ROW_ACTION} ${formatPeriod(SUMMARY.dateFrom, SUMMARY.dateTo)} — ${MSG_DRAFT.VIEW}`,
+      })[0],
     );
 
     await waitFor(() => expect(mockDetail).toHaveBeenCalledWith('d1', 'dr1', 1));
@@ -230,7 +235,9 @@ describe('DraftSchedulePage', () => {
     await screen.findByText('Nháp');
 
     await userEvent.click(
-      screen.getAllByRole('button', { name: `${MSG_DRAFT.ROW_ACTION} 2026-09-05 — ${MSG_DRAFT.VIEW}` })[0],
+      screen.getAllByRole('button', {
+        name: `${MSG_DRAFT.ROW_ACTION} ${formatPeriod(SUMMARY.dateFrom, SUMMARY.dateTo)} — ${MSG_DRAFT.VIEW}`,
+      })[0],
     );
     await screen.findByText('Hết phòng máy');
 
@@ -249,7 +256,7 @@ describe('DraftSchedulePage', () => {
 
     await userEvent.click(
       screen.getAllByRole('button', {
-        name: `${MSG_DRAFT.ROW_ACTION} 2026-09-05 — ${MSG_DRAFT.VIEW}`,
+        name: `${MSG_DRAFT.ROW_ACTION} ${formatPeriod(SUMMARY.dateFrom, SUMMARY.dateTo)} — ${MSG_DRAFT.VIEW}`,
       })[0],
     );
     await screen.findByText('Hết phòng máy');
