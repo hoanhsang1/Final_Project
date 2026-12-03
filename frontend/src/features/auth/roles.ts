@@ -38,8 +38,8 @@ export const ROLES: readonly Role[] = [
   },
   {
     id: 'student',
-    label: 'Sinh viên',
-    description: 'Xem thời khóa biểu',
+    label: 'Học sinh',
+    description: 'Xem lịch học',
   },
 ];
 

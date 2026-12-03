@@ -1,6 +1,7 @@
 import type { PropsWithChildren } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { MSG_ADM } from '../../features/admin/adminMessages';
+import { homePathFor } from '../../features/auth/landing';
 import { useAuthStore } from '../../stores/authStore';
 import StatusScreen from '../StatusScreen/StatusScreen';
 
@@ -19,6 +20,8 @@ import StatusScreen from '../StatusScreen/StatusScreen';
 export default function AdminGuard({ children }: PropsWithChildren) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const backendRoles = useAuthStore((s) => s.backendRoles);
+  const permissions = useAuthStore((s) => s.permissions);
+  const role = useAuthStore((s) => s.role);
   const navigate = useNavigate();
 
   // 1. Chưa đăng nhập.
@@ -32,7 +35,10 @@ export default function AdminGuard({ children }: PropsWithChildren) {
       <StatusScreen
         code="403"
         title={MSG_ADM.NO_PERMISSION}
-        action={{ label: 'Về trang đăng nhập', onClick: () => navigate('/dang-nhap') }}
+        action={{
+          label: 'Về trang chủ',
+          onClick: () => navigate(homePathFor({ backendRoles, permissions, role })),
+        }}
         fullHeight
       />
     );

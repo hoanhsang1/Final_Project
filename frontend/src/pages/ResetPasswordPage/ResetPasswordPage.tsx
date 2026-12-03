@@ -113,6 +113,7 @@ export default function ResetPasswordPage() {
         <VStack gap={4}>
           <Banner
             status="success"
+            role="status"
             title="Bạn có thể đăng nhập bằng mật khẩu mới"
             description="Vì lý do an toàn, các phiên đăng nhập cũ trên thiết bị khác sẽ hết hiệu lực."
             collapsible={false}

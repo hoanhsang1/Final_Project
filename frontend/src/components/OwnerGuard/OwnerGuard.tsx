@@ -1,5 +1,6 @@
 import type { PropsWithChildren } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { homePathFor } from '../../features/auth/landing';
 import { MSG_OWNER } from '../../features/owner/ownerMessages';
 import { useAuthStore } from '../../stores/authStore';
 import StatusScreen from '../StatusScreen/StatusScreen';
@@ -21,6 +22,8 @@ import StatusScreen from '../StatusScreen/StatusScreen';
 export default function OwnerGuard({ children }: PropsWithChildren) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const backendRoles = useAuthStore((s) => s.backendRoles);
+  const permissions = useAuthStore((s) => s.permissions);
+  const role = useAuthStore((s) => s.role);
   const navigate = useNavigate();
 
   // 1. Chưa đăng nhập.
@@ -34,7 +37,11 @@ export default function OwnerGuard({ children }: PropsWithChildren) {
       <StatusScreen
         code="403"
         title={MSG_OWNER.NO_PERMISSION}
-        action={{ label: 'Về trang đăng nhập', onClick: () => navigate('/dang-nhap') }}
+        // Không đẩy người đã đăng nhập về trang đăng nhập: đưa về trang làm việc.
+        action={{
+          label: 'Về trang chủ',
+          onClick: () => navigate(homePathFor({ backendRoles, permissions, role })),
+        }}
         fullHeight
       />
     );

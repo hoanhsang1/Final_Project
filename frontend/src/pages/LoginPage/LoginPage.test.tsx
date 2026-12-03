@@ -3,7 +3,6 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { beforeEach, vi } from 'vitest';
-import { ROLES } from '../../features/auth/roles';
 import { ApiError } from '../../features/platform/errorCodes';
 import { routes } from '../../router';
 import { useAuthStore } from '../../stores/authStore';
@@ -57,21 +56,8 @@ it('có ô tên đăng nhập và ô mật khẩu', () => {
   expect(screen.getByLabelText('Mật khẩu')).toBeInTheDocument();
 });
 
-it('có đủ 4 nút tác nhân', () => {
-  renderLogin();
-
-  for (const role of ROLES) {
-    expect(screen.getByRole('button', { name: new RegExp(role.label, 'i') })).toBeInTheDocument();
-  }
-});
-
-it('bấm "Giáo viên" thì chuyển sang /xem-thu/teacher', async () => {
-  const router = renderLogin();
-
-  await userEvent.click(screen.getByRole('button', { name: /giáo viên/i }));
-
-  expect(router.state.location.pathname).toBe('/xem-thu/teacher');
-});
+// Đã bỏ lối "xem thử theo vai trò" trên trang Đăng nhập (người dùng thật đăng nhập
+// bằng tài khoản của mình), nên hai test cho các nút đó cũng bỏ theo.
 
 it('bỏ trống rồi bấm Đăng nhập thì hiện lỗi ngay tại từng trường', async () => {
   renderLogin();
@@ -104,11 +90,8 @@ it('nhập đúng rồi bấm Đăng nhập thì gọi API và vào trang theo v
 
   // Đợi mutation chạy xong và điều hướng sang màn xem thử vai trò.
   //
-  // Trước đây câu này chờ chữ "hoặc xem thử theo vai trò" của **chính trang Đăng nhập** —
-  // chữ đó đã có sẵn TRƯỚC khi bấm nên `findByText` trả về ngay, rồi trong lúc `await`
-  // React kịp điều hướng và tháo trang Đăng nhập → phần tử vừa lấy bị tách khỏi DOM.
-  // Test chỉ "xanh" nhờ thứ tự thời gian tình cờ (trang xem thử bản trước nặng hơn nên
-  // commit chậm hơn). Chờ đúng chữ của trang ĐÍCH vừa hết đua, vừa kiểm tra đúng ý định.
+  // Chờ đúng chữ của trang ĐÍCH (không chờ chữ có sẵn trên trang Đăng nhập) để không
+  // đua với React khi trang nguồn bị tháo khỏi DOM.
   expect(await screen.findByText('Đã đăng nhập')).toBeInTheDocument();
   // TanStack Query truyền thêm context (QueryClient, meta) làm argument thứ 2 → chỉ so field đầu.
   expect(mockLogin).toHaveBeenCalledWith({ username: 'gv', password: '123456' }, expect.anything());

@@ -23,6 +23,14 @@ import {
 interface AuthSession {
   userId: string | null;
   username: string | null;
+  /**
+   * Phòng ban của tài khoản (từ JWT). `null` với tài khoản không thuộc phòng ban
+   * (chủ tổ chức, giáo viên, học sinh).
+   *
+   * Mọi màn nghiệp vụ dùng giá trị này để tự xác định phạm vi dữ liệu — người dùng
+   * không phải nhập/dán mã phòng ban.
+   */
+  departmentId: string | null;
   /** Slug vai trò phía FE, đã ánh xạ từ role backend. */
   role: RoleId | null;
   /**
@@ -64,6 +72,7 @@ function restoreSession(): Pick<
   AuthSession,
   | 'userId'
   | 'username'
+  | 'departmentId'
   | 'role'
   | 'backendRoles'
   | 'permissions'
@@ -76,6 +85,7 @@ function restoreSession(): Pick<
     return {
       userId: null,
       username: null,
+      departmentId: null,
       role: null,
       backendRoles: [],
       permissions: [],
@@ -89,6 +99,7 @@ function restoreSession(): Pick<
   return {
     userId: payload.userId ?? null,
     username: payload.username ?? null,
+    departmentId: payload.departmentId ?? null,
     role: mapBackendRole(roles),
     backendRoles: roles,
     permissions: normalizePermissions(payload.permissions),
@@ -108,6 +119,7 @@ export const useAuthStore = create<AuthSession>((set) => ({
     set({
       userId: payload.userId ?? null,
       username: payload.username ?? null,
+      departmentId: payload.departmentId ?? null,
       role: mapBackendRole(roles),
       backendRoles: roles,
       permissions: normalizePermissions(payload.permissions),
@@ -122,6 +134,7 @@ export const useAuthStore = create<AuthSession>((set) => ({
     set({
       userId: null,
       username: null,
+      departmentId: null,
       role: null,
       backendRoles: [],
       permissions: [],
@@ -153,6 +166,7 @@ export function syncSessionFromToken(): void {
   useAuthStore.setState({
     userId: payload.userId ?? null,
     username: payload.username ?? null,
+    departmentId: payload.departmentId ?? null,
     role: mapBackendRole(roles),
     backendRoles: roles,
     permissions: normalizePermissions(payload.permissions),

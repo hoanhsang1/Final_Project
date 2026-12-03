@@ -74,6 +74,7 @@ export default function ForgotPasswordPage() {
         <VStack gap={4}>
           <Banner
             status="success"
+            role="status"
             title="Đã gửi yêu cầu đặt lại mật khẩu"
             description={
               <>

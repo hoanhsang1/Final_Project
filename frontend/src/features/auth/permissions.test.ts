@@ -124,7 +124,7 @@ describe('alias employee/class trong menu đào tạo', () => {
     const keys = getAcademicMenu(['employee.view', 'class.view', 'student.view'], false).map(
       (item) => item.key,
     );
-    expect(keys).toEqual(['giao-vien', 'lop-hoc', 'hoc-sinh']);
+    expect(keys).toEqual(['giao-vien', 'lop-hoc', 'hoc-sinh', 'quyen-cua-toi']);
   });
 });
 
@@ -356,6 +356,6 @@ describe('quyen môn học / chương trình đào tạo (D2)', () => {
       canAccessAcademicArea({ backendRoles: [], permissions: ['curriculum.manage'] }),
     ).toBe(true);
     const keys = getAcademicMenu(['subject.view', 'CURRICULUM_VIEW'], false).map((i) => i.key);
-    expect(keys).toEqual(['mon-hoc', 'chuong-trinh-dao-tao']);
+    expect(keys).toEqual(['mon-hoc', 'chuong-trinh-dao-tao', 'quyen-cua-toi']);
   });
 });

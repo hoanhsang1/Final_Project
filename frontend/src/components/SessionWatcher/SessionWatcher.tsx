@@ -27,7 +27,8 @@ export default function SessionWatcher() {
   useEffect(() => {
     onUnauthorized(() => {
       clearSession();
-      navigate('/dang-nhap', { replace: true });
+      // `het-phien=1` để trang đăng nhập nói rõ vì sao bị đưa về đây.
+      navigate('/dang-nhap?het-phien=1', { replace: true });
     });
     onTokenRefreshed(() => {
       syncSessionFromToken();

@@ -2,8 +2,6 @@ import {
   Banner,
   Button,
   Card,
-  CheckboxInput,
-  Divider,
   Heading,
   HStack,
   Text,
@@ -13,24 +11,20 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import loginIllustration from '../../assets/auth/login-illustration.png';
 import { AppLink } from '../../components/AppLink/AppLink';
 import { AuthCard } from '../../components/AuthCard/AuthCard';
 import { AuthSwitch } from '../../components/AuthCard/AuthSwitch';
-import { RoleButton } from '../../components/RoleButton/RoleButton';
 import { login } from '../../features/auth/authApi';
 import { landingPathFor } from '../../features/auth/landing';
 import { ApiError } from '../../features/platform/errorCodes';
-import { ROLES, rolePreviewPath } from '../../features/auth/roles';
-import type { Role } from '../../features/auth/roles';
 import { useAuthStore } from '../../stores/authStore';
 import { useFormState } from '../../hooks/useFormState';
 
 type LoginFormValues = {
   username: string;
   password: string;
-  remember: boolean;
 };
 
 /**
@@ -45,6 +39,9 @@ type LoginFormValues = {
  */
 export default function LoginPage() {
   const navigate = useNavigate();
+  // `?het-phien=1` do `SessionWatcher` gắn khi refresh token thất bại.
+  const [searchParams] = useSearchParams();
+  const sessionExpired = searchParams.get('het-phien') === '1';
   const setSession = useAuthStore((s) => s.setSession);
   const requirePasswordChange = useAuthStore((s) => s.requirePasswordChange);
 
@@ -54,7 +51,7 @@ export default function LoginPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const form = useFormState<LoginFormValues>(
-    { username: '', password: '', remember: false },
+    { username: '', password: '' },
     {
       username: (value) => (value.trim() ? undefined : 'Vui lòng nhập tên đăng nhập'),
       password: (value) => (value ? undefined : 'Vui lòng nhập mật khẩu'),
@@ -115,10 +112,6 @@ export default function LoginPage() {
       username: form.values.username.trim(),
       password: form.values.password,
     });
-  };
-
-  const handleSelectRole = (role: Role) => {
-    navigate(rolePreviewPath(role.id));
   };
 
   const hero = (
@@ -205,6 +198,15 @@ export default function LoginPage() {
 
             <AuthSwitch current="login" />
 
+            {sessionExpired && (
+              <Banner
+                status="warning"
+                title="Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+                collapsible={false}
+                role="status"
+              />
+            )}
+
             {formError && (
               <Banner
                 status="error"
@@ -235,7 +237,7 @@ export default function LoginPage() {
                   value={form.values.username}
                   onChange={(value) => form.setValue('username', value)}
                   autoComplete="username"
-                  placeholder="Ví dụ: nghia.ledai"
+                  placeholder="Ví dụ: nguyen.van.a"
                   size="lg"
                   aria-required="true"
                   status={
@@ -261,12 +263,7 @@ export default function LoginPage() {
                   }
                 />
 
-                <HStack justify="between" align="center" gap={2} wrap="wrap">
-                  <CheckboxInput
-                    label="Ghi nhớ tôi"
-                    value={form.values.remember}
-                    onChange={(checked) => form.setValue('remember', checked)}
-                  />
+                <HStack justify="end" align="center" gap={2} wrap="wrap">
                   <AppLink to="/quen-mat-khau" type="body" weight="medium">
                     Quên mật khẩu?
                   </AppLink>
@@ -310,19 +307,9 @@ export default function LoginPage() {
           </Text>
         </Card>
 
-        <Divider />
-
-        {/* Giữ luồng xem thử/điều hướng theo role cho Sprint 1 + test contract;
-            không có trong spec Figma. */}
-        <VStack gap={2}>
-          <Text type="supporting" color="secondary" style={{ textAlign: 'center' }}>
-            hoặc xem thử theo vai trò
-          </Text>
-          {ROLES.map((role) => (
-            <RoleButton key={role.id} role={role} onSelect={handleSelectRole} />
-          ))}
-        </VStack>
-
+        {/* Không còn lối "xem thử theo vai trò": người dùng thật đăng nhập bằng
+            tài khoản của mình. Giữ nguyên route `/xem-thu/:role` cho ảnh chụp và
+            kiểm thử nội bộ, nhưng không mời người dùng vào đó nữa. */}
         <Text type="supporting" color="secondary" style={{ textAlign: 'center' }}>
           © MEMS · Hệ thống Quản lý Giáo dục theo Module
         </Text>

@@ -64,6 +64,9 @@ const TeachersPage = lazy(() => import('./pages/TeachersPage/TeachersPage'));
 const TeacherDetailPage = lazy(() => import('./pages/TeacherDetailPage/TeacherDetailPage'));
 const ClassesPage = lazy(() => import('./pages/ClassesPage/ClassesPage'));
 const ClassDetailPage = lazy(() => import('./pages/ClassDetailPage/ClassDetailPage'));
+const ClassSubjectsPage = lazy(
+  () => import('./pages/ClassSubjectsPage/ClassSubjectsPage'),
+);
 const StudentsPage = lazy(() => import('./pages/StudentsPage/StudentsPage'));
 const StudentDetailPage = lazy(() => import('./pages/StudentDetailPage/StudentDetailPage'));
 const AdminModulesPage = lazy(() => import('./pages/AdminModulesPage/AdminModulesPage'));
@@ -72,6 +75,14 @@ const OrganizationModulesPage = lazy(
 );
 const SchedulePage = lazy(() => import('./pages/SchedulePage/SchedulePage'));
 const AutoSchedulePage = lazy(() => import('./pages/AutoSchedulePage/AutoSchedulePage'));
+const ScheduleConfigPage = lazy(
+  () => import('./pages/ScheduleConfigPage/ScheduleConfigPage'),
+);
+const DraftSchedulePage = lazy(() => import('./pages/DraftSchedulePage/DraftSchedulePage'));
+const ApprovalInboxPage = lazy(() => import('./pages/ApprovalInboxPage/ApprovalInboxPage'));
+const EffectivePermissionsPage = lazy(
+  () => import('./pages/EffectivePermissionsPage/EffectivePermissionsPage'),
+);
 const ImpactsPage = lazy(() => import('./pages/ImpactsPage/ImpactsPage'));
 const MySchedulePage = lazy(() => import('./pages/MySchedulePage/MySchedulePage'));
 const RoomsPage = lazy(() => import('./pages/RoomsPage/RoomsPage'));
@@ -178,13 +189,20 @@ function LegacyFacilityRedirect() {
  * Tách riêng để test chạy trên chính bảng route đang chạy thật.
  */
 function RootLayout() {
+  // Đang bị ép đổi mật khẩu tạm → CHỈ render modal, không render màn phía sau.
+  // Nếu vẫn render: mỗi màn tự gọi API, BE trả 403 `PASSWORD_CHANGE_REQUIRED`,
+  // và người dùng thấy "Kiểm tra kết nối máy chủ rồi thử lại" — sai nguyên nhân
+  // (lỗi thật là "chưa đổi mật khẩu tạm"). Đây là lỗi phát hiện khi kiểm thử hộp đen.
+  const mustChangePassword = useAuthStore((s) => s.mustChangePassword);
   return (
     <>
       <DocumentTitle />
       {/* Route tách chunk → treo tại đây trong lúc tải (không thấy "màn trắng"). */}
-      <Suspense fallback={<RouteFallback />}>
-        <Outlet />
-      </Suspense>
+      {mustChangePassword ? null : (
+        <Suspense fallback={<RouteFallback />}>
+          <Outlet />
+        </Suspense>
+      )}
       <SessionWatcher />
     </>
   );
@@ -372,6 +390,11 @@ export const routes: RouteObject[] = [
           },
           { path: 'lop-hoc', element: <ClassesPage />, handle: { title: 'Lớp học' } },
           { path: 'lop-hoc/:id', element: <ClassDetailPage />, handle: { title: 'Chi tiết lớp học' } },
+          {
+            path: 'lop-hoc/:id/mon-hoc',
+            element: <ClassSubjectsPage />,
+            handle: { title: 'Môn học của lớp' },
+          },
           { path: 'hoc-sinh', element: <StudentsPage />, handle: { title: 'Học sinh' } },
           {
             // Self phải khai TRƯỚC `/hoc-sinh/:id` để không bị nuốt như một id.
@@ -406,6 +429,26 @@ export const routes: RouteObject[] = [
             handle: { title: MSG_ACADEMIC.CURRICULUM_TITLE },
           },
           { path: 'lich', element: <SchedulePage />, handle: { title: 'Lịch đào tạo' } },
+          {
+            path: 'cau-hinh-lich',
+            element: <ScheduleConfigPage />,
+            handle: { title: 'Cấu hình tiết học' },
+          },
+          {
+            path: 'lich-nhap',
+            element: <DraftSchedulePage />,
+            handle: { title: 'Nhập lịch' },
+          },
+          {
+            path: 'quyen-cua-toi',
+            element: <EffectivePermissionsPage />,
+            handle: { title: 'Quyền hiệu lực của tôi' },
+          },
+          {
+            path: 'duyet-yeu-cau',
+            element: <ApprovalInboxPage />,
+            handle: { title: 'Hộp duyệt yêu cầu' },
+          },
           {
             path: 'tu-dong-xep-lich',
             element: <AutoSchedulePage />,

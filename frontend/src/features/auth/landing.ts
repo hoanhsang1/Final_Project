@@ -32,3 +32,19 @@ export function landingPathFor(state: {
 
   return preview;
 }
+
+/**
+ * Đích của nút "Về trang chủ" cho người ĐÃ đăng nhập.
+ *
+ * Trước đây các guard điều hướng về `/`; route index lại chuyển thẳng
+ * `/dang-nhap` nên người đã đăng nhập bấm xong lại thấy form đăng nhập. Dùng
+ * chung `landingPathFor` để về đúng khu vực của vai trò (quản trị/tổ chức/đào
+ * tạo/CSVC). Chỉ khi không xác định được khu vực nào mới về đăng nhập.
+ */
+export function homePathFor(state: {
+  backendRoles: string[];
+  permissions: string[];
+  role: RoleId | null;
+}): string {
+  return landingPathFor(state) ?? '/dang-nhap';
+}

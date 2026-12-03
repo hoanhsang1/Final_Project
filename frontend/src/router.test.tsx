@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, vi } from 'vitest';
 import { fetchStudentSelfClasses } from './features/sprint4/sprint4Api';
-import { MSG_S4, MSG_SELF } from './features/sprint4/sprint4Messages';
+import { MSG_CLASS, MSG_S4, MSG_SELF } from './features/sprint4/sprint4Messages';
 import { routes } from './router';
 import { useAuthStore } from './stores/authStore';
 
@@ -85,6 +85,7 @@ afterEach(() => {
     backendRoles: [],
     permissions: [],
     isAuthenticated: false,
+    mustChangePassword: false,
   });
 });
 
@@ -151,6 +152,22 @@ function signInAcademic(permissions: string[], backendRoles: string[] = []) {
     isAuthenticated: true,
   });
 }
+
+/**
+ * Lỗi phát hiện khi kiểm thử hộp đen: tài khoản có mật khẩu tạm vẫn render màn
+ * phía sau modal; màn đó gọi API, BE trả 403 `PASSWORD_CHANGE_REQUIRED`, và người
+ * dùng thấy "Kiểm tra kết nối máy chủ rồi thử lại" — sai nguyên nhân.
+ */
+it('đang bị ép đổi mật khẩu tạm → chỉ hiện modal, không render màn phía sau', () => {
+  signInAcademic(['class.view'], ['ACADEMIC_STAFF']);
+  useAuthStore.setState({ mustChangePassword: true });
+
+  renderAt('/dao-tao/lop-hoc');
+
+  expect(screen.getByText('Đổi mật khẩu tạm')).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: MSG_CLASS.TITLE })).not.toBeInTheDocument();
+  expect(screen.queryByText('Kiểm tra kết nối máy chủ rồi thử lại.')).not.toBeInTheDocument();
+});
 
 it('chủ tổ chức gõ /dao-tao thì bị chặn tại chỗ, không tới danh sách giáo viên', () => {
   useAuthStore.setState({
@@ -431,10 +448,9 @@ it('route CSVC của FACILITY_STAFF + FACILITY_READ hiện nội dung thật, kh
 
   renderAt('/co-so-vat-chat?departmentId=d1');
 
-  expect(
-    await screen.findByRole('textbox', { name: 'Phòng ban (mã)' }, { timeout: 3000 }),
-  ).toBeInTheDocument();
+  // Phòng ban lấy từ phiên/URL, KHÔNG còn ô nhập mã cho người dùng.
   expect(await screen.findByText('Chưa có phòng nào.')).toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: 'Phòng ban (mã)' })).toBeNull();
   expect(screen.queryByText(MSG_S4.NO_PERMISSION)).toBeNull();
 });
 

@@ -1,5 +1,6 @@
 import type { PropsWithChildren } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { homePathFor } from '../../features/auth/landing';
 import { canAccessFacilityArea } from '../../features/auth/permissions';
 import { MSG_S4 } from '../../features/sprint4/sprint4Messages';
 import { useAuthStore } from '../../stores/authStore';
@@ -14,6 +15,7 @@ export default function FacilityGuard({ children }: PropsWithChildren) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const backendRoles = useAuthStore((s) => s.backendRoles);
   const permissions = useAuthStore((s) => s.permissions);
+  const role = useAuthStore((s) => s.role);
   const navigate = useNavigate();
 
   if (!isAuthenticated) return <Navigate to="/dang-nhap" replace />;
@@ -23,7 +25,10 @@ export default function FacilityGuard({ children }: PropsWithChildren) {
       <StatusScreen
         code="403"
         title={MSG_S4.NO_PERMISSION}
-        action={{ label: 'Về trang đăng nhập', onClick: () => navigate('/dang-nhap') }}
+        action={{
+          label: 'Về trang chủ',
+          onClick: () => navigate(homePathFor({ backendRoles, permissions, role })),
+        }}
         fullHeight
       />
     );

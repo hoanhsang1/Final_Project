@@ -18,7 +18,7 @@ it('mọi nhãn đều có chữ tiếng Việt có dấu', () => {
     'Chủ tổ chức',
     'Cán bộ quản lý',
     'Giáo viên',
-    'Sinh viên',
+    'Học sinh',
   ]);
 });
 

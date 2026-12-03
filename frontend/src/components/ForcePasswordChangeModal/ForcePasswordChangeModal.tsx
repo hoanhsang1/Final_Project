@@ -149,7 +149,19 @@ export default function ForcePasswordChangeModal({ open = true }: ForcePasswordC
             }
           />
 
-          <HStack justify="end">
+          <HStack justify="end" gap={2}>
+            {/* Không có nút đóng (bắt buộc đổi), nhưng phải có lối thoát: đăng xuất. */}
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              label="Đăng xuất"
+              isDisabled={changeMutation.isPending}
+              onClick={() => {
+                clearSession();
+                navigate('/dang-nhap', { replace: true });
+              }}
+            />
             <Button
               type="submit"
               variant="primary"

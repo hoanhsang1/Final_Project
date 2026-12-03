@@ -139,6 +139,7 @@ export default function RegisterPage() {
         <VStack gap={4}>
           <Banner
             status="success"
+            role="status"
             title="Gửi đăng ký thành công!"
             description={
               <>

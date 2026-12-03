@@ -9,6 +9,15 @@
 export interface JwtClaims {
   userId?: string;
   username?: string;
+  /** Tổ chức đang làm việc — FE dùng để hiển thị, không phải để phân quyền. */
+  orgId?: string;
+  /**
+   * Phòng ban của tài khoản (BE gắn vào token khi tài khoản thuộc một phòng ban).
+   *
+   * Dùng để mọi màn nghiệp vụ tự biết phạm vi dữ liệu — người dùng KHÔNG phải
+   * nhập hay dán UUID phòng ban nữa.
+   */
+  departmentId?: string;
   /** Role backend GỐC, vd `["SUPER_ADMIN"]`. */
   roles?: unknown;
   /** Quyền (permissions) — dùng cho phân quyền nghiệp vụ Sprint 4+. */
