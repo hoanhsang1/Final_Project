@@ -1,4 +1,7 @@
-> ⚠️ **Cập nhật 2026-11-26:** một số mục bên dưới là snapshot cũ; đọc cùng `D:\Final_Project\docs\trang-thai-hien-tai-2026-11-26.md` để có trạng thái hiện tại.
+> ✅ **Cập nhật 2026-12-01:** trạng thái hiện tại đọc ở `docs/trang-thai-hien-tai-2026-12-01.md`.
+> Tài liệu này là **nguồn thiết kế duy nhất** của FE: không còn Figma (đã bỏ ngày
+> 01/12/2026), không còn antd (`grep -r "from 'antd'" src` = 0). Sửa giao diện thì
+> sửa `frontend/src/astryx-theme.ts` / `frontend/src/theme.ts` trước, rồi màn hình theo.
 
 # Quy ước giao diện MEMS — v2 (14/11/2026)
 
@@ -44,9 +47,9 @@ Ba tính từ để tự kiểm: **mật độ** (nhiều dữ liệu, ít kho�
 | File | Chứa gì | Ai đọc |
 |---|---|---|
 | `frontend/src/astryx-theme.ts` | Toàn bộ token màu / chữ / radius của Astryx; tên theme `mems` | Mọi component đã port |
-| `frontend/src/theme.ts` | Palette gốc (`color.*`) + `fontPrimary`/`fontFallbacks` + token antd cũ | `astryx-theme.ts` và các trang **chưa** port |
+| `frontend/src/theme.ts` | Palette gốc (`color.*`) + `fontPrimary`/`fontFallbacks` | `astryx-theme.ts` và mọi màn |
 | `frontend/src/main.tsx` | Gắn `Theme mode="light"`, i18n `vi-VN`, font cho `body` | Toàn app |
-| `frontend/src/theme.ts` → phần `themeToken`/`themeComponents` | Chỉ còn giá trị cho antd | **Xoá ở P5** |
+| `docs/ui-conventions.md` (file này) | Quy ước + cạm bẫy thực tế khi port từng màn | Người sửa FE |
 
 **Cách dùng token trong code (quan trọng nhất tài liệu này):**
 
@@ -172,6 +175,44 @@ Mọi màn hình / khối dữ liệu phải xử lý đủ 5 trạng thái, k�
 | **Error** | `Banner status="error"` + nút "Thử lại" ở `endContent` | Nêu lỗi và **cách sửa** | Không nuốt lỗi, không chỉ "Có lỗi xảy ra" |
 | **Success** | `Banner status="success"` gắn với khối dữ liệu; toast cho việc tức thời | Động từ đã xong: "Đã lưu lớp", "Đã gửi duyệt" | Phải đọc được bằng screen reader (xem 9) |
 | **No-permission** | `ForbiddenNotice` → `Banner status="warning"` | Thiếu quyền gì + liên hệ ai | Không hiện "403" trần |
+
+### 5.1 Empty do lọc KHÁC empty do chưa có dữ liệu
+
+Kiểm thử hộp đen phát hiện: bảng có 12 lớp, gõ từ khoá không khớp thì hiện
+"Chưa có lớp học nào." — người dùng hiểu là hệ thống mất dữ liệu, trong khi thực
+chất chỉ là bộ lọc không khớp.
+
+Luật:
+
+1. Đang có điều kiện lọc/tìm → câu rỗng là **"Không có … khớp bộ lọc."** và CTA
+   **"Xoá bộ lọc"** (xoá từ khoá + trạng thái, đưa về trang 1).
+2. Không có điều kiện lọc → câu rỗng là **"Chưa có … ."**; CTA tạo **chỉ khi**
+   người dùng có quyền và màn hình thật sự có luồng tạo.
+3. Màn không có luồng tạo ở FE (ví dụ Lớp học — lớp do BE/đơn vị tạo) thì **không**
+   bày CTA dẫn sang màn khác chỉ để "cho có"; nút phải dẫn tới hành động thật.
+
+### 5.2 Câu lỗi tải dữ liệu
+
+Một helper duy nhất: `frontend/src/features/platform/loadError.ts` → `describeLoadError(error)`.
+
+- Nói **nguyên nhân theo mã lỗi/HTTP status**: không có response → mất kết nối; 401 → hết phiên;
+  `PASSWORD_CHANGE_REQUIRED` → cần đổi mật khẩu tạm; 403 → thiếu quyền; 404 → không còn dữ liệu;
+  409 → dữ liệu vừa đổi; 429 → thao tác quá nhanh; 503/5xx → sự cố phía máy chủ.
+- **Không** hard-code "Kiểm tra kết nối máy chủ rồi thử lại" cho mọi lỗi, và không nói "mất kết nối"
+  khi request đã tới máy chủ (lỗi quyền/máy chủ). Đây là lỗi đã gặp khi kiểm thử hộp đen.
+- "Không kết nối được máy chủ" chỉ dành cho lỗi axios/mạng (`status` không có) hoặc lỗi FE khai
+  báo `status: null`; lỗi JS thường (`TypeError` khi xử lý dữ liệu) rơi về câu chung, không đổ
+  cho mạng người dùng.
+- Vẫn giữ 1 CTA "Thử lại" ở `endContent` và giữ header màn hình ở nhánh lỗi.
+
+### 5.3 Định dạng ngày giờ
+
+Một helper duy nhất: `frontend/src/features/platform/format.ts` → `formatDateTime`.
+
+- Định dạng: **`DD/MM/YYYY HH:mm`** (khớp `docs/phase-1/frontend-ui-plan.md`).
+- Thiếu hoặc không parse được → `—`; **không** in chuỗi gốc (ISO/rác) ra UI.
+- Không viết lại `dayjs(...).format(...)` trong page; admin/tổ chức không import
+  chéo sang `features/sprint4`.
 
 ### NFR-REL-001 — kiểm tra xung đột không được "ăn" thành công
 
@@ -425,6 +466,31 @@ Ghi lại vì cả 4 màn đều đụng, và P3–P4 sẽ đụng lại.
    `endContent` — đúng quy ước ở §5 bảng trạng thái và ở `ClassesPage`/`TeachersPage`.
    Trạng thái **empty** thì **tắt** nút hành động chính để tránh ngõ cụt (`N-02`).
 
+### 6.12 Cạm bẫy phát hiện khi thêm màn 01/12/2026 (`ClassSubjectsPage`, `ScheduleConfigPage`)
+
+- **`Table` của Astryx dựng thêm một hàng đo kích thước**: cùng một ô văn bản xuất hiện
+  **hai lần** trong DOM. Test dùng `findByText`/`getByText` sẽ nổ "Found multiple
+  elements" → dùng `findAllByText(...)` rồi kiểm `length > 0`, hoặc `getAllByRole(...)[0]`.
+  Đừng sửa component cho vừa test.
+- **Nút trong `PageHeader.extra` và nút xác nhận trong `Dialog` không được trùng nhãn**: BE
+  gọi là "Áp chương trình" ở cả hai chỗ thì `getByRole('button', { name })` mơ hồ và
+  người dùng cũng khó phân biệt. Quy ước: nút mở = động từ + đối tượng
+  ("Áp chương trình"), nút xác nhận = "Áp dụng cho lớp".
+- **`useMutation` không nhận hàm 2 tham số**: `mutationFn: addClassSubject` với
+  `(classId, payload)` bị TypeScript hiểu tham số đầu là *variables* và tham số thứ hai là
+  `MutationFunctionContext`. Luôn bọc lại: `mutationFn: (payload) => addX(id, payload)`.
+- **`useFormState<T>` yêu cầu `T` là `type`, không phải `interface`**: interface không có
+  index signature ngầm nên `T extends Record<string, unknown>` báo lỗi TS2344. Dùng
+  `type X = { ... }`, hoặc thêm `& Record<string, unknown>`.
+- **Giá trị gửi BE phải lấy từ nguồn đúng**: `PUT /classes/{id}/subjects/{subjectId}` so
+  `version` với **version của lớp**, không phải của môn. Vì vậy trang đọc `fetchClassDetail`
+  và gửi `classDetail.version`; đừng "đoán" bằng `subject.version`.
+- **PUT thay toàn bộ (time-slots)**: `PUT /schedule-config/time-slots` xoá rồi chèn lại
+  toàn bộ lưới tiết. UI phải giữ cả danh sách trong state và gửi một lần; không làm
+  "lưu từng dòng".
+- **Validate giờ trước khi gọi API**: `HH:mm` + `end > start` kiểm ở client để không mất
+  một vòng request; nhưng vẫn hiển thị lỗi `VALIDATION_ERROR` từ BE nếu có.
+
 ## 7. Sáu khối dùng chung (v2)
 
 | Khối | Spec v2 |
@@ -492,7 +558,7 @@ Breakpoint của Astryx: **sm 640 · md 768 · lg 1024 · xl 1280 · 2xl 1536**.
 - [ ] `prefers-reduced-motion` không còn animation.
 - [ ] Che logo: vẫn nhận ra là phần mềm quản lý giáo dục?
 
-## 13. Trạng thái chuyển tiếp (snapshot — antd + Astryx cùng chạy)
+## 13. Chuyển tiếp antd → Astryx (đã xong, giữ để tra cứu lịch sử)
 
 > ✅ **Cập nhật 26/11/2026:** mục này mô tả giai đoạn port, **không còn đúng hiện tại**.
 > `frontend/src` hiện có **0 import `from 'antd'`**, form dùng `useFormState.ts` (không
@@ -500,7 +566,8 @@ Breakpoint của Astryx: **sm 640 · md 768 · lg 1024 · xl 1280 · 2xl 1536**.
 > React 19, class `.ant-*` và "xoá antd ở P5" bên dưới là **đã hoàn tất**; giữ lại chỉ để
 > tra cứu lịch sử port. Quy ước hiện tại là các mục 3/4/6 ở đầu file.
 
-Đang trong lúc port (snapshot), **cả hai** thư viện cùng tồn tại. Quy tắc để không sinh lỗi khó tìm:
+> Phần dưới là ghi chép **lịch sử** của giai đoạn port. Không áp dụng lại: hiện toàn bộ
+> `frontend/src` là Astryx thuần, form dùng `useFormState`, i18n `vi-VN` một chỗ.
 
 - CSS layer: `reset → astryx-base → astryx-theme`. CSS antd **không** nằm trong layer
   nên **antd thắng** ở selector trùng. Vì vậy **mỗi trang là một trong hai**, không
@@ -534,6 +601,21 @@ Breakpoint của Astryx: **sm 640 · md 768 · lg 1024 · xl 1280 · 2xl 1536**.
   ảnh hero. Vẫn dùng token, chỉ khác là được phép "rộng tay" hơn console.
 - `AuditLogPage`: bảng dài được phép dùng card nếu khối là "một bản ghi mở rộng".
 - Bảng có cột hành động: nút `ghost` + icon, không dùng `primary` trong từng dòng.
+- **Màn console owner/admin không có màn "không có quyền" tại chỗ**: `OwnerGuard`/`AdminGuard`
+  chuyển hướng khi sai vai trò (13 màn). Đây là ngoại lệ đã biết của yêu cầu "đủ 5 state",
+  không phải thiếu sót — "không có quyền" nằm ở tầng guard. Màn học vụ (`/dao-tao`) thì mỗi
+  màn tự render `ForbiddenNotice` vì quyền chi tiết theo phòng ban.
+- **BR-04 theo đúng hành vi BE** (rà 01/12/2026): xoá mềm → chữ **"Vô hiệu hoá"** (học sinh,
+  phòng, thiết bị, chức vụ, buổi học, môn, CTĐT); xoá cứng → chữ "Xoá" (phòng ban — BE chặn
+  khi còn thành viên); gỡ quan hệ → chữ **"Gỡ"** (gỡ khỏi phòng ban, gỡ khỏi lớp).
+  Hộp thoại xoá mềm **không** được ghi "không hoàn tác được" — bản ghi vẫn còn trong danh sách
+  (câu này chỉ đúng ở hộp thoại xoá phòng ban: `DepartmentRepository` chạy `DELETE FROM department`).
+- **Ngoại lệ có chủ ý**: nhãn quyền trong `features/owner/permissionLabels.ts` vẫn ghi "Xoá …"
+  vì chúng đặt tên cho mã quyền của BE (`student.delete`, `facility.room.delete`…) trong màn
+  cấu hình chức vụ, không phải nhãn nút thao tác trên bản ghi.
+- **Câu xác nhận xoá mềm dùng chung một khuôn**: "<Đối tượng> sẽ bị vô hiệu hoá. <Đối tượng>
+  vẫn còn trong danh sách ở trạng thái đã vô hiệu hoá." Đặt câu ở `*Messages.ts` của domain,
+  không viết cứng trong page (xem `scheduleMessages.DELETE_SESSION_CONFIRM`).
 
 ## Phụ lục — đo tham chiếu (13/11/2026)
 

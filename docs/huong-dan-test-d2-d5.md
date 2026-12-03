@@ -272,7 +272,7 @@ Vì vậy khi test quyền phải thử cả gõ thẳng URL lẫn quan sát men
 
 | Username | Mật khẩu | Vai trò / tổ chức | Dùng để test |
 |---|---|---|---|
-| `e2e_giao_vu` | `Sample@123456` | STAFF, org 1, chức vụ Giáo vụ | Vào được `/dao-tao/*`: D2–D5, ghi danh/chuyển lớp, tạo nháp lịch |
+| `e2e_giao_vu` | `Sample@123456` | STAFF, org 1, chức vụ Giáo vụ | Vào được `/dao-tao/*`: D2–D5, ghi danh/chuyển lớp, **Nhập lịch** (`/dao-tao/lich-nhap`) |
 | `e2e_owner` | `Sample@123456` | OWNER, org 1 "E2E Xep lich" | Chỉ `/to-chuc/*`: bật/tắt module, thông báo tổ chức; gõ `/dao-tao/*` bị chặn |
 | `e2e_owner2` | `Sample@123456` | OWNER, org 2 "E2E To chuc 2" | Kiểm tra cách ly dữ liệu theo org; org 2 chỉ có 6 tiết học + module lịch, không có lớp/học sinh |
 | `e2e_teacher1` | `Sample@123456` | TEACHER, org 1 | Dạy 10A (Toán), 10B (Toán), 10E (Sử), 10X (Sử); **đang có 2 buổi Toán 10A** để test lịch cá nhân |
@@ -388,6 +388,38 @@ tắt bootstrap admin. Để test trọn vẹn luồng bạn nêu ("đăng ký r
 - BE còn có endpoint reset của People (`employee.reset_password`, do OWNER có quyền) trả mật khẩu
   tạm nhưng **không** gửi `PASSWORD_RESET` và **không có UI** — chỉ test qua API nếu cần.
 - Mật khẩu mới phải ≥ 12 ký tự và ≤ 72 byte UTF-8 (FE màn reset cũ cho phép 8 ký tự → dễ lệch).
+
+### 7.6 Ca kiểm thử hộp đen đã dùng (chạy lại được)
+
+**a) Ép đổi mật khẩu tạm.** Đăng nhập `e2e_admin` khi cờ còn bật → FE **chỉ** hiện modal
+`Đổi mật khẩu tạm`; màn phía sau **không** render nên không còn dòng "Kiểm tra kết nối máy chủ
+rồi thử lại" (lỗi cũ: màn tự gọi API, BE trả 403 `PASSWORD_CHANGE_REQUIRED`, FE báo sai nguyên
+nhân). Muốn thử lại sau khi đã đổi mật khẩu:
+
+```sql
+UPDATE mems_e2e_identity_db.account SET must_change_password = 1 WHERE username = 'e2e_admin';
+```
+
+rồi đăng nhập lại (claim nằm trong JWT mới). Không quên đặt lại `0` sau khi thử.
+
+**b) Học sinh chưa có lớp.** Xoá ghi danh của `E2E-SELF` (nhớ sao lưu trước, xong khôi phục):
+
+```sql
+CREATE TABLE _bak_cs_self AS SELECT * FROM mems_e2e_people_db.class_student
+  WHERE student_id = 'eeeeeeee-aaaa-4aaa-8aaa-aaaaaaaaaa05';
+DELETE FROM mems_e2e_people_db.class_student
+  WHERE student_id = 'eeeeeeee-aaaa-4aaa-8aaa-aaaaaaaaaa05';
+-- kiểm xong:
+INSERT INTO mems_e2e_people_db.class_student SELECT * FROM _bak_cs_self;
+DROP TABLE _bak_cs_self;
+```
+
+Đăng nhập `e2e_student` → `/dao-tao/hoc-sinh/lop-cua-toi`: empty state "Bạn chưa được ghi danh
+vào lớp nào." + nút **Xem lịch học** → `/dao-tao/lich-cua-toi` ("Lịch cá nhân").
+
+**c) Empty do lọc.** Ở `/dao-tao/lop-hoc` (hoặc `/mon-hoc`, `/hoc-sinh`) gõ từ khoá không khớp:
+câu phải là "Không có … khớp bộ lọc." + nút **Xoá bộ lọc** — **không** phải "Chưa có …"
+(xem `docs/ui-conventions.md` §5.1).
 
 Dọn dẹp sau các luồng ghi (trước khi bàn giao):
 - 7.3b (xác nhận lịch): chạy `rollback-d2-d5.sql` + nạp lại `seed-d2-d5.sql` như mục 5 là đủ.

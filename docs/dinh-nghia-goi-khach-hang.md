@@ -62,6 +62,6 @@ Phương án đã loại: bảng phụ ánh xạ `department → nhóm`; đếm 
 ## 6. Tham chiếu
 
 - `docs/scope-cau-hoi-can-chot.md` — checklist thảo luận 16–18/11 (snapshot, chưa phải quyết định).
-- `docs/trang-thai-hien-tai-2026-11-26.md` — trạng thái hiện tại của repo.
+- `docs/trang-thai-hien-tai-2026-12-03.md` — trạng thái hiện tại của repo.
 - `05_seed_admin.sql` — module code đang seed.
 - `db.sql` — `module_legacy_map`, dữ liệu `department`/`department_module` mẫu.

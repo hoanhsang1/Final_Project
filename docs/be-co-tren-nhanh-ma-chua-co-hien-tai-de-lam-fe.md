@@ -1,7 +1,7 @@
 # BE có trên các nhánh mà working tree hiện tại chưa có — snapshot 2026-11-26 (để bắt đầu FE)
 
 > Tài liệu là **điểm tham chiếu inventory**, không thay thế quyết định sản phẩm. Quyết định/chốt nằm ở
-> `docs/scope-can-chot-xep-lich.md`; trạng thái repo nằm ở `docs/trang-thai-hien-tai-2026-11-26.md`.
+> `docs/scope-can-chot-xep-lich.md`; trạng thái repo nằm ở `docs/trang-thai-hien-tai-2026-12-03.md`.
 >
 > **Snapshot:** HEAD `5a4a286` (`chore/sync-main-class-flow`). Chỉ đọc/git object (`git ls-remote`,
 > `git fetch` object/ref, `git show`, `git grep`, `git diff`), **không checkout/merge/commit**, không chạy

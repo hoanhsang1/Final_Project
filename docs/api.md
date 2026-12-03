@@ -1,4 +1,4 @@
-> ⚠️ **Cập nhật 2026-11-26:** một số mục bên dưới là snapshot cũ; đọc cùng `D:\Final_Project\docs\trang-thai-hien-tai-2026-11-26.md` để có trạng thái hiện tại.
+> ⚠️ **Cập nhật 2026-11-26:** một số mục bên dưới là snapshot cũ; đọc cùng `D:\Final_Project\docs\trang-thai-hien-tai-2026-12-03.md` để có trạng thái hiện tại.
 
 # MEMS Backend API Documentation
 
@@ -524,7 +524,7 @@ Cấu hình module của một tổ chức (màn "Cấu hình module" trong màn
 
 | Mã | Method & Path | Query / Body | Thành công | Trạng thái |
 |---|---|---|---|---|
-> **Cập nhật 26/11/2026:** cột "Trạng thái" bên dưới đã được đối chiếu với code hiện tại và smoke test thật (xem `docs/trang-thai-hien-tai-2026-11-26.md`). Các dòng ❌ cũ đã có code; phần còn mở được ghi rõ.
+> **Cập nhật 26/11/2026:** cột "Trạng thái" bên dưới đã được đối chiếu với code hiện tại và smoke test thật (xem `docs/trang-thai-hien-tai-2026-12-03.md`). Các dòng ❌ cũ đã có code; phần còn mở được ghi rõ.
 
 | Mã | Method & Path | Query / Body | Thành công | Trạng thái (26/11) |
 |---|---|---|---|---|

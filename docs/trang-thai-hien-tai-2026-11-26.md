@@ -1,3 +1,5 @@
+> ⚠️ **Snapshot lịch sử.** Trạng thái hiện tại: [`trang-thai-hien-tai-2026-12-01.md`](trang-thai-hien-tai-2026-12-01.md).
+
 # Trạng thái hiện tại MEMS — snapshot 2026-11-26
 
 > File này là **điểm tham chiếu duy nhất cho trạng thái hiện tại**. Các tài liệu cũ

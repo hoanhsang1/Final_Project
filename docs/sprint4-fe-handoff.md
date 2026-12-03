@@ -1,4 +1,4 @@
-> ⚠️ **Cập nhật 2026-11-26:** một số mục bên dưới là snapshot cũ; đọc cùng `D:\Final_Project\docs\trang-thai-hien-tai-2026-11-26.md` để có trạng thái hiện tại.
+> ⚠️ **Cập nhật 2026-11-26:** một số mục bên dưới là snapshot cũ; đọc cùng `D:\Final_Project\docs\trang-thai-hien-tai-2026-12-03.md` để có trạng thái hiện tại.
 
 # Sprint 4 — Bàn giao Frontend (giao diện quản lý giáo viên & lớp)
 

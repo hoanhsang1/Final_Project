@@ -5,7 +5,7 @@
 > Viết chốt này **không đổi code, route, permission, API hay DB**. Mỗi mục muốn triển khai cần một spec/plan riêng.
 >
 > Nguồn tham chiếu:
-> - `../trang-thai-hien-tai-2026-11-26.md` — trạng thái hiện hành của dự án.
+> - `../trang-thai-hien-tai-2026-12-03.md` — trạng thái hiện hành của dự án.
 > - `../scope-can-chot-xep-lich.md` — các quyết định nghiệp vụ đã chốt cho xếp lịch.
 > - Rà soát mã nguồn ngày 28/11/2026 (FE `frontend/src`, BE `backend/*/src/main`, `*.sql`, `docs/`).
 

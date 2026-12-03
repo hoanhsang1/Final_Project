@@ -33,7 +33,9 @@ Repo gồm **backend microservices** (Spring Boot), **frontend** (React + TypeSc
 | Chạy test | [8](#8-kiểm-thử) |
 | Gọi thử API bằng tài khoản mẫu | [9](#9-dữ-liệu-mẫu-và-gọi-thử-api) |
 | **Test backlog D2–D5 bằng dữ liệu mẫu có sẵn** | [`docs/huong-dan-test-d2-d5.md`](docs/huong-dan-test-d2-d5.md) |
-| Tra cứu API | [`docs/sprint4-api.md`](docs/sprint4-api.md) · [`docs/api.md`](docs/api.md) |
+| **Truy vết SRS ↔ màn hình ↔ test** | [`docs/truy-vet-srs-fe-test.md`](docs/truy-vet-srs-fe-test.md) |
+| **Kịch bản demo 12 phút** | [`docs/kich-ban-demo.md`](docs/kich-ban-demo.md) |
+| Tra cứu API | [`docs/sprint4-fe-handoff.md`](docs/sprint4-fe-handoff.md) · [`docs/api.md`](docs/api.md) · [`docs/phase-1/api-contract.md`](docs/phase-1/api-contract.md) |
 
 ---
 
@@ -254,7 +256,8 @@ mysql -u root -p < 09_schedule_department_access.sql
 ```
 
 > **Sao lưu trước khi chạy** ở môi trường dùng chung. Áp migration **trước khi** deploy bản
-> backend mới. Hướng dẫn Sprint 4: `docs/sprint4-migration.md`.
+> backend mới. Hướng dẫn chạy test cách ly: `docs/huong-dan-test-d2-d5.md` (mục 1.2 tự áp
+> migration 51–59 vào 4 schema `mems_e2e_*`), danh sách migration: `docs/phase-1/migrations/`.
 
 ### 4.4. Kiểm tra nhanh sau khi nạp
 
@@ -518,9 +521,10 @@ npm run build
 | `sample_teacher2` | `Sample@123456` | Giáo viên, `TAM_NGHI` | Không xuất hiện trong danh sách gán lớp |
 
 Kịch bản HTTP đầy đủ (đăng nhập → tạo chuyên môn → tạo giáo viên → tạo lớp → gán giáo
-viên → huỷ lớp → yêu cầu đóng → duyệt → mở lại) nằm trong
-[`docs/sprint4-manual-scenario.http`](docs/sprint4-manual-scenario.http). Mở bằng
-IntelliJ HTTP Client hoặc VS Code REST Client.
+viên → huỷ lớp → yêu cầu đóng → duyệt → mở lại) nằm trong tài liệu nộp ngoài repo
+(`D:\Đồ án tốt nghiệp\Tài liệu liên quan dự án\Sprint-van-hanh\`). Trong repo, kịch bản
+thay thế là [`docs/huong-dan-test-d2-d5.md`](docs/huong-dan-test-d2-d5.md) và
+[`docs/department-access.http`](docs/department-access.http).
 
 Riêng backlog D2–D5 dùng seed riêng trên 4 schema `mems_e2e_*` với các tài khoản
 `e2e_owner` / `e2e_teacher1` / `e2e_student` (mật khẩu `Sample@123456`), gateway `9080`.
@@ -553,14 +557,16 @@ curl -s "http://localhost:8080/api/classes?page=1&size=20" \
 | [`docs/scope-backlog-2026-11-28.md`](docs/scope-backlog-2026-11-28.md) | Trạng thái D1–D6 và quyết định phase 1 |
 | [`docs/phase-1/e2e/TEST-DATA.md`](docs/phase-1/e2e/TEST-DATA.md) | Tạo schema e2e, seed auto-schedule, chạy 5 service |
 | [`docs/adr/0004-auto-schedule-khong-ghi-khi-chua-xac-nhan.md`](docs/adr/0004-auto-schedule-khong-ghi-khi-chua-xac-nhan.md) | Vì sao `/auto-generate` mặc định `dryRun=true` |
-| [`docs/sprint4-api.md`](docs/sprint4-api.md) | Hợp đồng API Sprint 4: endpoint, quyền, request/response, mã lỗi |
-| [`docs/sprint4-fe-handoff.md`](docs/sprint4-fe-handoff.md) | Hướng dẫn frontend dựng giao diện Sprint 4 |
-| [`docs/sprint4-feature-file-map.md`](docs/sprint4-feature-file-map.md) | Chức năng ↔ file nguồn |
-| [`docs/sprint4-implementation-report.md`](docs/sprint4-implementation-report.md) | Báo cáo triển khai Sprint 4 |
-| [`docs/sprint4-ac-matrix.md`](docs/sprint4-ac-matrix.md) | Đối chiếu AC-15 → AC-19 với test/kịch bản |
-| [`docs/sprint4-migration.md`](docs/sprint4-migration.md) | Chạy migration DB ở local và môi trường khác |
-| [`docs/sprint4-manual-scenario.http`](docs/sprint4-manual-scenario.http) | Kịch bản gọi API thủ công |
-| [`docs/sprint4-survey.md`](docs/sprint4-survey.md) | Khảo sát code và quyết định kỹ thuật |
+| [`AGENTS.md`](AGENTS.md) | Rule làm việc cho agent: chỉ sửa `frontend/`, stack, UI, verify |
+| [`docs/trang-thai-hien-tai-2026-12-01.md`](docs/trang-thai-hien-tai-2026-12-01.md) | **Trạng thái hiện tại** (nhánh, số test, phần nào xong/còn thiếu) |
+| [`docs/yeu-cau-be-con-thieu.md`](docs/yeu-cau-be-con-thieu.md) | Việc BE còn thiếu để FE hoàn thiện (kèm ưu tiên, bằng chứng) |
+| [`docs/scope-can-chot-xep-lich.md`](docs/scope-can-chot-xep-lich.md) | Quyết định nghiệp vụ đã chốt cho xếp lịch tự động (D1, D7–D11, S1–S7) |
+| [`docs/phase-1/api-contract.md`](docs/phase-1/api-contract.md) | Hợp đồng API theo phase 1 |
+| [`docs/sprint4-fe-handoff.md`](docs/sprint4-fe-handoff.md) | Hợp đồng/bàn giao Sprint 4 cho frontend |
+| [`docs/phase-1/e2e/TEST-DATA.md`](docs/phase-1/e2e/TEST-DATA.md) | Seed + kịch bản kiểm thử cách ly |
+| [`docs/be-co-tren-nhanh-ma-chua-co-hien-tai-de-lam-fe.md`](docs/be-co-tren-nhanh-ma-chua-co-hien-tai-de-lam-fe.md) | Inventory endpoint BE dùng khi làm FE |
+| [`docs/ui-conventions.md`](docs/ui-conventions.md) | Quy ước UI v2 (Astryx token, 5 state, BR-04/08, NFR-REL-001) |
+| [`docs/phase-1/migrations/`](docs/phase-1/migrations/) | Migration 51–59 (không tự apply) |
 | [`docs/api.md`](docs/api.md) | API auth, tổ chức, tài khoản, audit |
 | [`docs/department-access.md`](docs/department-access.md) | Phân quyền theo phòng ban |
 | [`docs/docker-postman-guide.md`](docs/docker-postman-guide.md) | Chạy bằng Docker và gọi Postman |

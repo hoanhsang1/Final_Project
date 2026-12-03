@@ -1,0 +1,144 @@
+# Trạng thái hiện tại MEMS — snapshot 2026-12-03
+
+> Đây là **điểm tham chiếu trạng thái hiện tại**. `trang-thai-hien-tai-2026-12-01.md` và
+> `trang-thai-hien-tai-2026-11-26.md` là snapshot lịch sử; khi mâu thuẫn, **file này thắng**.
+> Phạm vi làm việc: **chỉ Frontend** (xem `AGENTS.md`).
+
+## 1. Git & working copy
+
+| Mục | Giá trị |
+|---|---|
+| Nhánh | `feat/combine-fe-be-all-in-one-20261128` |
+| HEAD | `f01d4d2 test(router): cap nhat ki vong owner bi chan /dao-tao` (chưa commit gì thêm) |
+| Remote | `origin/feat/combine-fe-be-all-in-one-20261128` |
+| Working tree | **bẩn** — 152 đường dẫn thay đổi (FE + `docs/`), chưa commit/push |
+
+Thay đổi chưa commit nằm trong 3 nhóm: (a) đợt rà soát "người dùng thật" 02/12,
+(b) đợt rà soát UI 03/12 (định dạng ngày giờ, empty state khi lọc, chính tả "Huỷ"),
+(c) kiểm thử hộp đen 03/12 (cổng mật khẩu tạm, câu lỗi tải dữ liệu).
+
+## 2. Kiểm chứng Frontend (2026-12-03)
+
+Node portable `C:/Users/night/AppData/Local/Temp/node-v22.20.0-win-x64/node.exe` (v22.20.0),
+chạy trong `frontend/`:
+
+| Lệnh | Kết quả |
+|---|---|
+| `node_modules/typescript/bin/tsc -b --pretty false` | EXIT 0 |
+| `node_modules/eslint/bin/eslint.js .` | EXIT 0 |
+| `node_modules/vitest/vitest.mjs run --maxWorkers=2` | **78 file / 690 test pass** |
+
+Đây là unit/component với mock — **không phải** integration.
+
+**E2E thật đã chạy 03/12** (MySQL 3306 + 5 service BE + Vite 5173, schema `mems_e2e_*`,
+không mock): kiểm bằng trình duyệt theo từng vai trò, gồm cả 7 màn `/quan-tri` sau khi bật
+`SUPER_ADMIN_BOOTSTRAP_*`. Kết quả chi tiết ở mục 4.
+
+## 3. Phần đã xong (FE)
+
+Giữ nguyên các mục của snapshot 12-01 (Sprint 1–4, P4 xếp lịch, D2–D5, RBAC), cộng thêm:
+
+- **02/12 — rà soát "người dùng thật"**: form "Thêm/Sửa buổi học" chọn ngày bằng lịch và giờ
+  bằng danh sách (không nhập chuỗi ISO/mã); form nháp lịch dùng `Selector` thay vì gõ mã;
+  4 guard (`AdminGuard`, `OwnerGuard`, `AcademicGuard`, `FacilityGuard`) điều hướng về đúng
+  trang chủ của vai trò; menu `/dao-tao` lấy từ `getAcademicConsoleMenu`; chuông thông báo có
+  trạng thái lỗi + "Thử lại"; modal đổi mật khẩu tạm có nút **Đăng xuất** (không kẹt người
+  dùng); lọc câu tiếng Anh lọt từ BE (`isVietnameseText`); CSVC/Sự cố/Impacts dùng `Selector`
+  + nhãn trạng thái tiếng Việt; `STUDENT_STATUS_LABEL`; xác nhận trước khi đổi trạng thái môn
+  và trước khi bỏ môn khỏi lớp.
+- **03/12 — định dạng ngày giờ**: một helper `features/platform/format.ts` → `formatDateTime`
+  (`DD/MM/YYYY HH:mm`, thiếu/hỏng → `—`, nhận cả epoch). 7 màn `/quan-tri` + `ModuleConfigPanel`
+  dùng helper; `sprint4/labels.ts` re-export để không phá call-site cũ. Chi tiết:
+  `ui-conventions.md` §5.3.
+- **03/12 — trạng thái rỗng khi lọc** (Lớp học, Môn học, Học sinh): đang lọc mà không khớp thì
+  câu là "Không có … khớp bộ lọc." + nút **Xoá bộ lọc**, không còn "Chưa có …" gây hiểu là mất
+  dữ liệu. Chi tiết: `ui-conventions.md` §5.1.
+- **03/12 — chính tả**: thống nhất **"Huỷ"** (trước đó 17 chỗ "Huỷ" / 5 chỗ "Hủy").
+- **03/12 — cổng mật khẩu tạm**: `RootLayout` không render màn phía sau khi
+  `mustChangePassword` bật (trước đó màn tự gọi API, BE trả 403 `PASSWORD_CHANGE_REQUIRED` và
+  người dùng thấy "Kiểm tra kết nối máy chủ rồi thử lại"). Có test hồi quy trong
+  `router.test.tsx`.
+- **03/12 — câu lỗi tải dữ liệu**: helper `features/platform/loadError.ts` →
+  `describeLoadError(error)` dịch theo mã nghiệp vụ rồi HTTP status; thay 8 chỗ hard-code
+  "Kiểm tra kết nối máy chủ rồi thử lại" (Accounts, AllOrganizations, PendingOrganizations,
+  ModuleCatalog, Overview, AccountDetail, OrganizationDetail, AuditLogTable). Chi tiết:
+  `ui-conventions.md` §5.2.
+- **03/12 — trang Lớp**: bỏ nút "Mở lịch nháp" (sai nghiệp vụ + 403 với người chỉ có
+  `CLASS_VIEW`), chỉ giữ "Xoá bộ lọc" khi đang lọc; "Xem lịch học" ở Lớp-của-tôi trỏ
+  `/dao-tao/lich-cua-toi`.
+- `aria-label` của `WeeklyScheduleGrid`/`CompactScheduleGrid` không còn mã trạng thái thô
+  (`DRAFT`/`CONFIRMED`).
+- **03/12 — 404 "Tính năng đang chờ backend" cho nhật ký**: nhánh này nằm ngay trong
+  `components/AuditLogTable` nên cả 3 chỗ dùng bảng (Nhật ký hệ thống, Lịch sử duyệt tổ chức,
+  Nhật ký của tài khoản) xử lý giống nhau; bỏ 2 nhánh trùng lặp ở cấp trang. Có test riêng.
+
+## 4. Kiểm thử hộp đen 03/12 (chạy thật, không mock)
+
+Dựng MySQL portable + 5 service BE + Vite, dữ liệu trên schema `mems_e2e_*`. Tài khoản:
+`e2e_giao_vu`, `e2e_owner`, `e2e_student`, `e2e_admin` (bootstrap, mật khẩu đã đổi).
+
+| Việc kiểm | Kết quả |
+|---|---|
+| `/dao-tao/lop-hoc` | 12 lớp, nhãn tiếng Việt, kỳ `30/11/2026 – 31/01/2027` |
+| Lọc rác trên Lớp/Môn/Học sinh | "Không có … khớp bộ lọc." + "Xoá bộ lọc" hoạt động (sau khi sửa) |
+| `/dao-tao/mon-hoc`, `/dao-tao/hoc-sinh` | 6 môn / 107 học sinh, trạng thái ra chữ, dialog xác nhận đúng |
+| Chi tiết lớp 10A | Không lộ `class_student`, `active`, UUID |
+| `/dao-tao/lich` | 9 khối buổi, `aria-label` không còn mã trạng thái |
+| Owner → `/co-so-vat-chat` | Bảng ra "Phòng máy tính / Đang dùng", 0 enum thô; form có chọn Loại phòng/Trạng thái, picker Ngày + Bắt đầu/Kết thúc; "Tìm phòng" `aria-disabled` khi chưa chọn ngày |
+| Học sinh chưa có lớp (tạm xoá ghi danh) | "Bạn chưa được ghi danh vào lớp nào." + **Xem lịch học** → `/dao-tao/lich-cua-toi` |
+| `/quan-tri/to-chuc/tat-ca`, `/tai-khoan`, `/tai-khoan/:id` | Ngày `DD/MM/YYYY HH:mm`, **0** chuỗi ISO |
+| `/quan-tri/to-chuc/:id`, `/module`, `/nhat-ky` | Nhãn tổ chức/module đọc được; lịch sử duyệt 0 sự kiện (seed trống) |
+| Mật khẩu tạm | Chỉ hiện modal, không còn banner lỗi sai nguyên nhân (sau khi sửa) |
+
+Lỗi tìm được và **đã sửa** trong đợt này: xem mục 3 (empty do lọc, "Huỷ"/"Hủy", cổng mật
+khẩu tạm, câu lỗi tải dữ liệu).
+
+Cách chạy lại: `docs/huong-dan-test-d2-d5.md` §7.4 (bootstrap SUPER_ADMIN) và §7.6 (hai ca
+đặc biệt: cờ mật khẩu tạm, học sinh chưa có lớp).
+
+## 5. Còn thiếu / phụ thuộc BE
+
+Chi tiết + đường dẫn code: [`yeu-cau-be-con-thieu.md`](yeu-cau-be-con-thieu.md).
+
+Tóm tắt: forgot/reset password self-service + email, `gender`/`version` của học sinh, lịch sử
+trạng thái thiết bị, báo cáo/dashboard (ngoài phase 1), script `07_*.sql` lỗi DDL, `db.sql`
+chưa gồm migration 51–59, `PUT /schedules/{id}` bỏ qua `teacherName`.
+
+Nợ FE đã biết (chưa sửa):
+- Chọn phòng trống chỉ tìm trong **một ngày** (trước đây nhập 2 mốc ISO) — cần chốt lại nếu
+  nghiệp vụ cần tìm nhiều ngày.
+
+## 6. Tài liệu cần đọc
+
+| File | Nội dung |
+|---|---|
+| `AGENTS.md` | Rule làm việc (FE-only, stack, UI, verify) |
+| `docs/ui-conventions.md` | Quy ước UI v2 (token, 5 state, BR-04/08, NFR-REL-001, §5.1–5.3) |
+| `docs/huong-dan-test-d2-d5.md` | Chạy e2e DB cách ly, tài khoản, kịch bản test tay (§7.4, §7.6) |
+| `docs/truy-vet-srs-fe-test.md` | Bảng truy vết SRS ↔ route ↔ file test ↔ trạng thái |
+| `docs/kich-ban-demo.md` | Kịch bản demo 12 phút theo vai trò |
+| `docs/scope-can-chot-xep-lich.md` | Quyết định D1/D7–D11/S1–S7 cho xếp lịch |
+| `docs/scope-backlog-2026-11-28.md` | Trạng thái D1–D6 |
+| `docs/yeu-cau-be-con-thieu.md` | Việc BE cần làm để FE hoàn thiện |
+| `docs/adr/0001–0004` | Astryx thay antd, gateway StripPrefix, multi-DB soft reference, dryRun |
+
+## 7. Nhật ký
+
+- **2026-12-03 (404 nhật ký)**: chuyển nhánh 404 "Tính năng đang chờ backend" vào
+  `AuditLogTable` (dùng chung cho 3 chỗ), bỏ bản trùng ở `AuditLogPage`/`OrganizationAuditPage`;
+  thêm `AuditLogTable.test.tsx`. Test: 79 file / 694 test.
+- **2026-12-03 (review câu lỗi tải dữ liệu)**: rà lại `describeLoadError` bằng mắt mới. Bỏ 3 mã
+  bịa không có trong BE (`ACCOUNT_INACTIVE`, `ACCOUNT_LOCKED`, `SESSION_EXPIRED`); sửa lỗi coi
+  mọi `status === null` là "mất kết nối" (kể cả `TypeError` hay `undefined`) — giờ chỉ lỗi axios
+  hoặc lỗi FE khai báo `status: null` mới nói về kết nối; bỏ vế khẳng định nguyên nhân trong
+  câu 404. Test: 78 file / 690 test.
+- **2026-12-03 (kiểm thử hộp đen)**: bật bootstrap SUPER_ADMIN, kiểm 7 màn `/quan-tri`; tạo
+  tình huống học sinh chưa có lớp để kiểm nút "Xem lịch học". Sửa: cổng mật khẩu tạm
+  (`RootLayout` + test), câu lỗi tải dữ liệu dùng chung, empty-do-lọc, chính tả "Huỷ", định dạng
+  `DD/MM/YYYY HH:mm` thống nhất một helper. Ghi `ui-conventions.md` §5.1–5.3, `huong-dan-test`
+  §7.6. Test: 78 file / 690 test.
+- **2026-12-02**: rà soát "người dùng thật" (xem mục 3). Sửa payload thiếu múi giờ khi tạo buổi
+  học, dịch `TEACHER_NOT_ASSIGNED`, gỡ B12 bằng `GET /api/teachers/assignable`. Test: 77 file /
+  675 test.
+- **2026-12-01**: các đợt 2–5 (môn của lớp, cấu hình tiết, nhập lịch, hộp duyệt, quyền hiệu
+  lực, audit #8) — chi tiết ở `trang-thai-hien-tai-2026-12-01.md` mục 6.

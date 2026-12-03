@@ -120,10 +120,10 @@ Không checkout, không merge, không commit, không chạy DB; dùng `git ls-re
 
    > **Cập nhật thực tế 27/11:** user đã nới constraint DB/E2E. Dùng JDK/MySQL portable để build
    > và smoke BE/FE thật; chi tiết kết quả, ảnh chụp và git state tại
-   > `docs/trang-thai-hien-tai-2026-11-26.md` §3/§5. Dòng trên giữ nguyên như snapshot lúc chốt kế hoạch.
+   > `docs/trang-thai-hien-tai-2026-12-03.md` §3/§5. Dòng trên giữ nguyên như snapshot lúc chốt kế hoạch.
 
 ## 6. Trạng thái kế hoạch sau khi có file này
 
 - **P4 - Xếp lịch tự động**: **ĐÃ CHỐT, MVP đã triển khai** (27/11). Các quyết định D1/D8/D9/D10/D11/S1/S2/S3/S5/S6/S7 và hợp đồng BE/solver nằm ở §3.3. Hướng làm: FE Astryx tự viết màn, BE port chọn lọc từ `origin/main` + room-type, dùng `dryRun` cho nháp/xem trước và `dryRun=false` cho xác nhận; greedy + BE kiểm tra lại; LLM chỉ giải thích (không đưa vào P4). Không migration 53, không đụng `07_people_department_access.sql`.
 - **FE shell (26/11)**: vẫn chỉ là nguồn tham khảo logic/copy tại worktree `C:\Users\night\.local\share\opencode\worktree\fab303\auto-schedule-fe-shell` (không sửa, không commit). Nút submit disabled ở shell **không còn đúng** với hướng đã chốt — màn trong `D:\Final_Project\frontend` sẽ gọi API thật.
-- Khi code xong: cập nhật `docs/trang-thai-hien-tai-2026-11-26.md` §2.2/§5/§6 và ledger `.superpowers/sdd/.../progress.md`; báo cáo phần BE chưa build do thiếu JDK.
+- Khi code xong: cập nhật `docs/trang-thai-hien-tai-2026-12-03.md` §2.2/§5/§6 và ledger `.superpowers/sdd/.../progress.md`; báo cáo phần BE chưa build do thiếu JDK.
