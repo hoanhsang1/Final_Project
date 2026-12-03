@@ -155,7 +155,7 @@ describe('DepartmentsPage — xoá phòng ban', () => {
 
     expect(
       await screen.findByText(
-        'Phòng ban còn nhân viên. Hãy xoá hết nhân viên khỏi phòng ban trước.',
+        'Phòng ban còn nhân viên. Hãy gỡ hết nhân viên khỏi phòng ban trước.',
       ),
     ).toBeInTheDocument();
   });

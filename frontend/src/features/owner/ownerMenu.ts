@@ -62,11 +62,16 @@ function ModuleIcon(): ReactNode {
  */
 /** Nhãn nhóm trên menu Owner — nguồn duy nhất cho `group` của OWNER_MENU. */
 export const OWNER_MENU_GROUPS = {
+  mine: 'Việc của tôi',
   org: 'Tổ chức',
   facility: 'Cơ sở vật chất',
 } as const;
 
 export const OWNER_MENU: readonly ConsoleMenuItem[] = [
+  // Chủ tổ chức là người DUYỆT yêu cầu chuyển phòng ban / nghỉ việc — mục này
+  // phải nằm trong menu của chính họ, không chỉ trong khu vực đào tạo.
+  { key: 'duyet-yeu-cau', label: 'Hộp duyệt yêu cầu', path: '/dao-tao/duyet-yeu-cau', exact: true, icon: createElement(DepartmentIcon), group: OWNER_MENU_GROUPS.mine },
+  { key: 'quyen-cua-toi', label: 'Quyền hiệu lực của tôi', path: '/dao-tao/quyen-cua-toi', exact: true, icon: createElement(PositionIcon), group: OWNER_MENU_GROUPS.mine },
   { key: 'phong-ban', label: MSG_OWNER.MENU_DEPARTMENTS, path: '/to-chuc', exact: true, icon: createElement(DepartmentIcon), group: OWNER_MENU_GROUPS.org },
   { key: 'chuc-vu', label: MSG_OWNER.MENU_POSITIONS, path: '/to-chuc/chuc-vu', exact: true, icon: createElement(PositionIcon), group: OWNER_MENU_GROUPS.org },
   { key: 'module', label: 'Module', path: '/to-chuc/module', exact: true, icon: createElement(ModuleIcon), group: OWNER_MENU_GROUPS.org },

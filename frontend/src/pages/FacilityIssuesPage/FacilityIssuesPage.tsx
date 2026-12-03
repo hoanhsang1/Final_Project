@@ -7,6 +7,7 @@ import {
   HStack,
   pixel,
   proportional,
+  Selector,
   Stack,
   Table,
   TextInput,
@@ -16,7 +17,6 @@ import type { TableColumn } from '@astryxdesign/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { AppLink, linkWithDepartmentId } from '../../components/AppLink/AppLink';
 import EmptyState from '../../components/EmptyState/EmptyState';
 import ForbiddenNotice from '../../components/ForbiddenNotice/ForbiddenNotice';
@@ -33,8 +33,15 @@ import {
   reportFacilityIssue,
   resolveFacilityIssue,
 } from '../../features/facility/facilityApi';
-import { MSG_FACILITY_ISSUES } from '../../features/facility/facilityMessages';
+import {
+  ISSUE_STATUS_LABEL,
+  MSG_FACILITY_ISSUES,
+} from '../../features/facility/facilityMessages';
+import { ISSUE_STATUSES } from '../../features/facility/types';
 import type { FacilityIssue } from '../../features/facility/types';
+import { formatDateTime } from '../../features/sprint4/labels';
+import DepartmentChooser from '../../components/DepartmentChooser/DepartmentChooser';
+import { useDepartmentScope } from '../../hooks/useDepartmentScope';
 import { useFormState } from '../../hooks/useFormState';
 import { useNotify } from '../../hooks/useNotify';
 import { useAuthStore } from '../../stores/authStore';
@@ -53,18 +60,12 @@ const EMPTY_REPORT_FORM: ReportFormValues = {
   photoUrl: '',
 };
 
-function formatTimestamp(value?: string | null): string {
-  if (!value) return '—';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
-}
-
 /** Màn sự cố (`/co-so-vat-chat/su-co`) — lọc status, báo cáo, xử lý. */
 export default function FacilityIssuesPage() {
   const notify = useNotify();
   const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const departmentId = searchParams.get('departmentId') ?? '';
+  // Phòng ban lấy từ phiên đăng nhập (hoặc `?departmentId=` khi mở từ liên kết).
+  const { departmentId, setDepartmentId } = useDepartmentScope();
 
   const permissions = useAuthStore((s) => s.permissions);
   const backendRoles = useAuthStore((s) => s.backendRoles);
@@ -144,7 +145,7 @@ export default function FacilityIssuesPage() {
       key: 'equipmentName',
       header: MSG_FACILITY_ISSUES.EQUIPMENT_ID,
       width: proportional(1, { minWidth: 160 }),
-      renderCell: (row) => row.equipmentName || row.equipmentId,
+      renderCell: (row) => row.equipmentName || 'Thiết bị chưa đặt tên',
     },
     {
       key: 'description',
@@ -156,19 +157,21 @@ export default function FacilityIssuesPage() {
       key: 'status',
       header: MSG_FACILITY_ISSUES.STATUS,
       width: pixel(150),
-      renderCell: (row) => <Badge variant="neutral" label={row.status || '—'} />,
+      renderCell: (row) => (
+        <Badge variant="neutral" label={ISSUE_STATUS_LABEL[row.status] ?? row.status ?? '—'} />
+      ),
     },
     {
       key: 'createdAt',
       header: 'Ngày báo',
       width: pixel(190),
-      renderCell: (row) => formatTimestamp(row.createdAt),
+      renderCell: (row) => formatDateTime(row.createdAt),
     },
     {
       key: 'resolvedAt',
       header: 'Ngày xử lý',
       width: pixel(190),
-      renderCell: (row) => formatTimestamp(row.resolvedAt),
+      renderCell: (row) => formatDateTime(row.resolvedAt),
     },
   ];
 
@@ -205,23 +208,16 @@ export default function FacilityIssuesPage() {
       >
         {canView ? (
           <HStack gap={3} wrap="wrap" align="end">
-            <TextInput
-              label={MSG_FACILITY_ISSUES.DEPARTMENT}
-              value={departmentId}
-              onChange={(value) =>
-                setSearchParams(value.trim() ? { departmentId: value.trim() } : {}, {
-                  replace: true,
-                })
-              }
-              placeholder="d1"
-              width={180}
-            />
-            <TextInput
+            <Selector
               label={MSG_FACILITY_ISSUES.STATUS}
-              value={statusInput}
-              onChange={setStatusInput}
-              placeholder="open"
-              width={160}
+              hasClear
+              placeholder="Tất cả trạng thái"
+              options={ISSUE_STATUSES.map((value) => ({
+                value,
+                label: ISSUE_STATUS_LABEL[value] ?? value,
+              }))}
+              value={statusInput || null}
+              onChange={(value) => setStatusInput(value ?? '')}
             />
             <Button
               variant="secondary"
@@ -248,13 +244,17 @@ export default function FacilityIssuesPage() {
       {!canView ? (
         <ForbiddenNotice />
       ) : !departmentId ? (
-        <Banner
-          status="warning"
-          title={MSG_FACILITY_ISSUES.DEPARTMENT_HINT}
-          description={MSG_FACILITY_ISSUES.DEPARTMENT}
-          collapsible={false}
-          role="status"
-        />
+        isOwner ? (
+          <DepartmentChooser departmentId={departmentId} onSelect={setDepartmentId} />
+        ) : (
+          <Banner
+            status="warning"
+            title={MSG_FACILITY_ISSUES.DEPARTMENT_HINT}
+            description={MSG_FACILITY_ISSUES.DEPARTMENT_MISSING}
+            collapsible={false}
+            role="status"
+          />
+        )
       ) : issuesQuery.isError ? (
         <Banner
           status="error"
@@ -280,7 +280,15 @@ export default function FacilityIssuesPage() {
           idKey="id"
           hasHover
           textOverflow="truncate"
-          emptyState={<EmptyState description={MSG_FACILITY_ISSUES.EMPTY} compact />}
+          emptyState={
+            <EmptyState
+              description={MSG_FACILITY_ISSUES.EMPTY}
+              action={
+                canReport ? { label: MSG_FACILITY_ISSUES.ADD, onClick: () => setReportOpen(true) } : undefined
+              }
+              compact
+            />
+          }
         />
       )}
 

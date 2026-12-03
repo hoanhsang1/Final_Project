@@ -37,6 +37,7 @@ function formatTime(value: string) {
 
 export default function NotificationBell() {
   const [open, setOpen] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const queryClient = useQueryClient();
@@ -48,12 +49,20 @@ export default function NotificationBell() {
 
   const markReadMutation = useMutation({
     mutationFn: (id: string) => markNotificationRead(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onSuccess: () => {
+      setActionError(null);
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+    onError: () => setActionError('Không đánh dấu được thông báo. Vui lòng thử lại.'),
   });
 
   const markAllMutation = useMutation({
     mutationFn: () => markAllNotificationsRead(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onSuccess: () => {
+      setActionError(null);
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+    onError: () => setActionError('Không đánh dấu được thông báo. Vui lòng thử lại.'),
   });
 
   const items = notificationsQuery.data ?? [];
@@ -120,13 +129,35 @@ export default function NotificationBell() {
           </div>
 
           <div className="mems-notification-bell__list">
+            {actionError ? (
+              <Text type="supporting" className="mems-notification-bell__empty" role="alert">
+                {actionError}
+              </Text>
+            ) : null}
+
+            {notificationsQuery.isError ? (
+              <div className="mems-notification-bell__empty">
+                <Text type="supporting" color="secondary">
+                  Không tải được thông báo.
+                </Text>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  label="Thử lại"
+                  onClick={() => void notificationsQuery.refetch()}
+                />
+              </div>
+            ) : null}
+
             {notificationsQuery.isLoading ? (
               <Text type="supporting" color="secondary" className="mems-notification-bell__empty">
                 Đang tải thông báo...
               </Text>
             ) : null}
 
-            {!notificationsQuery.isLoading && items.length === 0 ? (
+            {!notificationsQuery.isLoading &&
+            !notificationsQuery.isError &&
+            items.length === 0 ? (
               <Text type="supporting" color="secondary" className="mems-notification-bell__empty">
                 Chưa có thông báo.
               </Text>

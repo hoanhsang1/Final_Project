@@ -51,7 +51,7 @@ export default function PositionsPage() {
   const [editing, setEditing] = useState<Position | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  /** Chức vụ đang chờ xác nhận xoá; `null` = không mở hộp thoại. */
+  /** Chức vụ đang chờ xác nhận vô hiệu hoá; `null` = không mở hộp thoại. */
   const [pendingDelete, setPendingDelete] = useState<Position | null>(null);
   const [page, setPage] = useState(1);
 
@@ -248,7 +248,7 @@ export default function PositionsPage() {
         onSubmit={(payload) => void handleSubmit(payload)}
       />
 
-      {/* Xác nhận xoá: Astryx không có `Popconfirm` nên dùng `AlertDialog` —
+      {/* Xác nhận vô hiệu hoá: Astryx không có `Popconfirm` nên dùng `AlertDialog` —
           hộp thoại giữa màn hình thay vì bong bóng neo nút. */}
       <AlertDialog
         isOpen={pendingDelete !== null}
@@ -258,7 +258,7 @@ export default function PositionsPage() {
         title={MSG_POS.DELETE_CONFIRM_TITLE}
         description={
           pendingDelete
-            ? `Chức vụ "${pendingDelete.name}" sẽ bị xoá. ${MSG_POS.DELETE_CONFIRM}`
+            ? `Chức vụ "${pendingDelete.name}" sẽ bị vô hiệu hoá. ${MSG_POS.DELETE_CONFIRM}`
             : ''
         }
         cancelLabel={MSG_OWNER.CANCEL}

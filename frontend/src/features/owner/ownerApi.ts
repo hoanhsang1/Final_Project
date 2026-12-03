@@ -36,6 +36,12 @@ export class OwnerApiError extends Error {
   }
 }
 
+/**
+ * Một câu, hai nhánh lỗi (400 kèm message thô và 403) — gom về một chỗ để không lệch chữ.
+ * Dùng "gỡ" vì quyền chỉ bị thu hồi, tài khoản không bị xoá (BR-04).
+ */
+const MSG_SELF_REVOKE = 'Bạn không thể tự gỡ quyền truy cập của mình.';
+
 /** Chuyển mọi thứ axios ném ra thành `OwnerApiError` — nơi duy nhất biết hình dạng lỗi. */
 function toOwnerApiError(error: unknown): OwnerApiError {
   if (error instanceof OwnerApiError) {
@@ -72,13 +78,13 @@ async function request<T>(call: () => Promise<{ data: T }>): Promise<T> {
 /** Câu chữ theo mã lỗi nghiệp vụ — ưu tiên mã, không dựa vào message tiếng Anh. */
 function messageForCode(code: string | null, rawMessage?: string): string | null {
   if (rawMessage && /owners cannot remove their own access/i.test(rawMessage)) {
-    return 'Bạn không thể tự xoá quyền truy cập của mình.';
+    return MSG_SELF_REVOKE;
   }
   switch (code) {
     case 'DEPARTMENT_NOT_EMPTY':
-      return 'Phòng ban còn nhân viên. Hãy xoá hết nhân viên khỏi phòng ban trước.';
+      return 'Phòng ban còn nhân viên. Hãy gỡ hết nhân viên khỏi phòng ban trước.';
     case 'POSITION_IN_USE':
-      return 'Chức vụ đang được gán cho nhân viên. Gỡ chức vụ khỏi nhân viên trước khi xoá.';
+      return 'Chức vụ đang được gán cho nhân viên. Gỡ chức vụ khỏi nhân viên trước khi vô hiệu hoá.';
     case 'ACCOUNT_EXISTS':
       return 'Tên đăng nhập hoặc email đã tồn tại.';
     case 'FORBIDDEN':
@@ -117,7 +123,7 @@ export function ownerErrorMessage(error: unknown): string {
   }
   if (apiError.status === 403) {
     if (/owners cannot remove their own access/i.test(apiError.message)) {
-      return 'Bạn không thể tự xoá quyền truy cập của mình.';
+      return MSG_SELF_REVOKE;
     }
     return MSG_OWNER.FORBIDDEN;
   }

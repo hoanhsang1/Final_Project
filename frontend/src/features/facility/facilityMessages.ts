@@ -3,12 +3,16 @@
 export const MSG_FACILITY = {
   TITLE: 'Cơ sở vật chất',
   SUBTITLE: 'Quản lý phòng học, thiết bị và sự cố theo phòng ban.',
-  DEPARTMENT: 'Phòng ban (mã)',
-  DEPARTMENT_HINT: 'Nhập mã phòng ban để xem cơ sở vật chất.',
+  /** Phòng ban lấy từ phiên đăng nhập — người dùng không nhập mã. */
+  DEPARTMENT: 'Phòng ban',
+  DEPARTMENT_HINT: 'Chưa xác định được phòng ban của bạn',
+  DEPARTMENT_MISSING:
+    'Tài khoản của bạn chưa thuộc phòng ban nào nên chưa xem được cơ sở vật chất. Liên hệ quản trị viên tổ chức để được xếp vào phòng ban.',
   SEARCH: 'Tìm',
   RETRY: 'Thử lại',
   CANCEL: 'Huỷ',
-  CONFIRM_DELETE: 'Xoá',
+  /** BR-04: BE xoá mềm phòng/thiết bị (`deleted_at`), nên nút ghi "Vô hiệu hoá". */
+  CONFIRM_DELETE: 'Vô hiệu hoá',
   ACTIONS: 'Thao tác',
 
   ROOM_SECTION: 'Phòng học',
@@ -25,7 +29,7 @@ export const MSG_FACILITY = {
   EDIT_ROOM: 'Sửa phòng',
   CREATE_ROOM: 'Tạo phòng',
   SAVE_ROOM: 'Lưu phòng',
-  DELETE_ROOM: 'Xoá phòng',
+  DELETE_ROOM: 'Vô hiệu hoá phòng',
   ROOM_CODE: 'Mã phòng',
   ROOM_NAME: 'Tên phòng',
   BUILDING: 'Toà nhà',
@@ -35,33 +39,34 @@ export const MSG_FACILITY = {
   ROOM_STATUS: 'Trạng thái phòng',
   ROOM_CREATED: 'Đã tạo phòng.',
   ROOM_UPDATED: 'Đã cập nhật phòng.',
-  ROOM_DELETED: 'Đã xoá phòng.',
-  DELETE_ROOM_CONFIRM_TITLE: 'Xoá phòng?',
-  DELETE_ROOM_CONFIRM: 'Thao tác này không hoàn tác được.',
+  ROOM_DELETED: 'Đã vô hiệu hoá phòng.',
+  DELETE_ROOM_CONFIRM_TITLE: 'Vô hiệu hoá phòng?',
+  DELETE_ROOM_CONFIRM: 'Phòng vẫn còn trong danh sách ở trạng thái đã vô hiệu hoá.',
 
   ADD_EQUIPMENT: 'Thêm thiết bị',
   EDIT_EQUIPMENT: 'Sửa thiết bị',
   CREATE_EQUIPMENT: 'Tạo thiết bị',
   SAVE_EQUIPMENT: 'Lưu thiết bị',
-  DELETE_EQUIPMENT: 'Xoá thiết bị',
+  DELETE_EQUIPMENT: 'Vô hiệu hoá thiết bị',
   ASSET_CODE: 'Mã tài sản',
   EQUIPMENT_NAME: 'Tên thiết bị',
   EQUIPMENT_TYPE: 'Loại thiết bị',
-  ROOM_ID: 'Phòng (mã)',
+  ROOM_ID: 'Phòng',
   EQUIPMENT_STATUS: 'Trạng thái thiết bị',
-  PURCHASE_DATE: 'Ngày mua (YYYY-MM-DD)',
+  PURCHASE_DATE: 'Ngày mua',
   EQUIPMENT_CREATED: 'Đã tạo thiết bị.',
   EQUIPMENT_UPDATED: 'Đã cập nhật thiết bị.',
-  EQUIPMENT_DELETED: 'Đã xoá thiết bị.',
-  DELETE_EQUIPMENT_CONFIRM_TITLE: 'Xoá thiết bị?',
-  DELETE_EQUIPMENT_CONFIRM: 'Thao tác này không hoàn tác được.',
+  EQUIPMENT_DELETED: 'Đã vô hiệu hoá thiết bị.',
+  DELETE_EQUIPMENT_CONFIRM_TITLE: 'Vô hiệu hoá thiết bị?',
+  DELETE_EQUIPMENT_CONFIRM: 'Thiết bị vẫn còn trong danh sách ở trạng thái đã vô hiệu hoá.',
 
   ROOM_SUGGESTIONS: 'Phòng gợi ý',
-  ROOM_SUGGESTIONS_HINT: 'Nhập khung giờ rồi bấm Tìm phòng. FE chỉ hiển thị kết quả từ BE.',
+  ROOM_SUGGESTIONS_HINT: 'Chọn ngày và khung giờ rồi bấm Tìm phòng. FE chỉ hiển thị kết quả từ BE.',
   ROOM_SUGGESTIONS_EMPTY: 'Không có phòng trống trong khung giờ này.',
   ROOM_SUGGESTIONS_ERROR: 'Không tải được danh sách phòng gợi ý.',
-  START_TIME: 'Bắt đầu (ISO)',
-  END_TIME: 'Kết thúc (ISO)',
+  PICKER_DATE: 'Ngày',
+  START_TIME: 'Bắt đầu',
+  END_TIME: 'Kết thúc',
   FIND_ROOMS: 'Tìm phòng',
 
   REQUIRED_CODE: 'Vui lòng nhập mã phòng',
@@ -83,8 +88,10 @@ export const MSG_FACILITY_ISSUES = {
   TITLE: 'Sự cố thiết bị',
   SUBTITLE: 'Báo cáo và xử lý sự cố theo phòng ban.',
   BACK_TO_FACILITY: 'Về cơ sở vật chất',
-  DEPARTMENT: 'Phòng ban (mã)',
-  DEPARTMENT_HINT: 'Nhập mã phòng ban để xem sự cố.',
+  DEPARTMENT: 'Phòng ban',
+  DEPARTMENT_HINT: 'Chưa xác định được phòng ban của bạn',
+  DEPARTMENT_MISSING:
+    'Tài khoản của bạn chưa thuộc phòng ban nào nên chưa xem được sự cố. Liên hệ quản trị viên tổ chức để được xếp vào phòng ban.',
   STATUS: 'Trạng thái',
   SEARCH: 'Tìm',
   RETRY: 'Thử lại',
@@ -110,8 +117,35 @@ export const MSG_FACILITY_ISSUES = {
  * Mã lỗi là CHUỖI — `getApiCode()` bỏ qua mã số (vd 1133) của BE.
  * `ROOM_IN_USE` là mã chuỗi duy nhất mà màn phòng phải dịch riêng.
  */
+/** Nhãn hiển thị cho enum của CSVC — không in mã kỹ thuật ra UI. */
+export const ROOM_TYPE_LABEL: Readonly<Record<string, string>> = Object.freeze({
+  classroom: 'Phòng học',
+  computer_room: 'Phòng máy tính',
+});
+
+export const ROOM_STATUS_LABEL: Readonly<Record<string, string>> = Object.freeze({
+  active: 'Đang dùng',
+  maintenance: 'Bảo trì',
+  closed: 'Đã đóng',
+});
+
+export const EQUIPMENT_STATUS_LABEL: Readonly<Record<string, string>> = Object.freeze({
+  in_use: 'Đang dùng',
+  broken: 'Hỏng',
+  maintenance: 'Bảo trì',
+  in_storage: 'Trong kho',
+  retired: 'Đã thanh lý',
+});
+
+export const ISSUE_STATUS_LABEL: Readonly<Record<string, string>> = Object.freeze({
+  open: 'Chờ xử lý',
+  in_progress: 'Đang xử lý',
+  resolved: 'Đã xử lý',
+  unresolved: 'Chưa xử lý',
+});
+
 export const FACILITY_ERROR_MESSAGES: Readonly<Record<string, string>> = Object.freeze({
-  ROOM_IN_USE: 'Không thể xoá phòng vì vẫn còn thiết bị đang hoạt động trong phòng.',
+  ROOM_IN_USE: 'Không thể vô hiệu hoá phòng vì vẫn còn thiết bị đang hoạt động trong phòng.',
   ROOM_NOT_FOUND: 'Không tìm thấy phòng này.',
   EQUIPMENT_NOT_FOUND: 'Không tìm thấy thiết bị này.',
   ISSUE_NOT_FOUND: 'Không tìm thấy sự cố này.',

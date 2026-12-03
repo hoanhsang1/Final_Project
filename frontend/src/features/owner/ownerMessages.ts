@@ -107,10 +107,10 @@ export const MSG_MEM = {
   COPY_FAILED: 'Không sao chép được. Hãy chọn và sao chép thủ công.',
   CHANGE_POSITIONS: 'Đổi chức vụ',
   POSITIONS_UPDATED: 'Đã cập nhật chức vụ cho nhân viên.',
-  REMOVE: 'Xoá khỏi phòng ban',
-  REMOVE_CONFIRM_TITLE: 'Xoá nhân viên khỏi phòng ban?',
+  REMOVE: 'Gỡ khỏi phòng ban',
+  REMOVE_CONFIRM_TITLE: 'Gỡ nhân viên khỏi phòng ban?',
   REMOVE_CONFIRM: 'Nhân viên sẽ mất quyền truy cập dữ liệu của phòng ban này.',
-  REMOVED: 'Đã xoá nhân viên khỏi phòng ban.',
+  REMOVED: 'Đã gỡ nhân viên khỏi phòng ban.',
   ACTIONS: 'Thao tác',
   /** `aria-label` cho `nav` phân trang của bảng (Astryx mặc định tiếng Anh). */
   PAGINATION_LABEL: 'Phân trang danh sách nhân viên',
@@ -141,9 +141,10 @@ export const MSG_POS = {
   PERMISSIONS_REQUIRED: 'Chọn ít nhất một quyền cho chức vụ',
   CREATED: 'Đã tạo chức vụ.',
   UPDATED: 'Đã cập nhật chức vụ.',
-  DELETE: 'Xoá',
-  DELETE_CONFIRM_TITLE: 'Xoá chức vụ?',
-  DELETE_CONFIRM: 'Thao tác này không hoàn tác được.',
-  DELETED: 'Đã xoá chức vụ.',
+  /** BR-04: BE xoá mềm chức vụ để giữ lịch sử bổ nhiệm (`position.deleted_at`). */
+  DELETE: 'Vô hiệu hoá',
+  DELETE_CONFIRM_TITLE: 'Vô hiệu hoá chức vụ?',
+  DELETE_CONFIRM: 'Chức vụ vẫn còn trong danh sách ở trạng thái đã vô hiệu hoá.',
+  DELETED: 'Đã vô hiệu hoá chức vụ.',
   NO_PERMISSIONS: 'Chưa có quyền nào',
 } as const;

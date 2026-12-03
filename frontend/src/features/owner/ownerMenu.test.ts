@@ -7,17 +7,24 @@ import {
 } from './ownerMenu';
 
 describe('OWNER_MENU', () => {
-  it('có đúng 4 mục: Phòng ban, Chức vụ, Module và Cơ sở vật chất', () => {
+  it('có 6 mục: 2 việc của chính owner, Phòng ban, Chức vụ, Module, Cơ sở vật chất', () => {
     expect(OWNER_MENU.map((item) => item.key)).toEqual([
-      'phong-ban', 'chuc-vu', 'module', 'co-so-vat-chat',
+      'duyet-yeu-cau', 'quyen-cua-toi', 'phong-ban', 'chuc-vu', 'module', 'co-so-vat-chat',
     ]);
     expect(OWNER_MENU.map((item) => item.path)).toEqual([
-      '/to-chuc', '/to-chuc/chuc-vu', '/to-chuc/module', '/co-so-vat-chat',
+      '/dao-tao/duyet-yeu-cau',
+      '/dao-tao/quyen-cua-toi',
+      '/to-chuc',
+      '/to-chuc/chuc-vu',
+      '/to-chuc/module',
+      '/co-so-vat-chat',
     ]);
   });
 
-  it('gán nhóm Tổ chức / Cơ sở vật chất; FACILITY_MENU vẫn phẳng', () => {
+  it('gán nhóm Việc của tôi / Tổ chức / Cơ sở vật chất; FACILITY_MENU vẫn phẳng', () => {
     expect(OWNER_MENU.map((item) => [item.key, item.group])).toEqual([
+      ['duyet-yeu-cau', 'Việc của tôi'],
+      ['quyen-cua-toi', 'Việc của tôi'],
       ['phong-ban', 'Tổ chức'],
       ['chuc-vu', 'Tổ chức'],
       ['module', 'Tổ chức'],

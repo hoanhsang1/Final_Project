@@ -1,5 +1,6 @@
 import { apiClient } from '../../lib/api';
 import { getApiCode } from '../platform/errorCodes';
+import { isVietnameseText } from '../platform/vietnameseText';
 import { FACILITY_ERROR_MESSAGES, MSG_FACILITY } from './facilityMessages';
 import type {
   Equipment,
@@ -45,7 +46,9 @@ function vietnameseMessage(info: ErrorInfo): string {
   if (info.code && FACILITY_ERROR_MESSAGES[info.code]) {
     return FACILITY_ERROR_MESSAGES[info.code];
   }
-  if (info.message) return info.message;
+  // Chỉ nhận message BE khi đã là tiếng Việt; message kỹ thuật tiếng Anh
+  // ("Invalid request", "... must not be null") rơi xuống câu tiếng Việt.
+  if (info.message && isVietnameseText(info.message)) return info.message;
   if (info.status === undefined) return MSG_FACILITY.NETWORK_ERROR;
   if (info.status === 401) return MSG_FACILITY.SESSION_EXPIRED;
   if (info.status === 403) return MSG_FACILITY.FORBIDDEN;

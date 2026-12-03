@@ -3,9 +3,11 @@ import {
   Badge,
   Banner,
   Button,
+  DateInput,
   Dialog,
   DialogHeader,
   HStack,
+  Selector,
   pixel,
   proportional,
   Stack,
@@ -14,11 +16,10 @@ import {
   TextInput,
   VStack,
 } from '@astryxdesign/core';
-import type { TableColumn } from '@astryxdesign/core';
+import type { ISODateString, TableColumn } from '@astryxdesign/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { AppLink, linkWithDepartmentId } from '../../components/AppLink/AppLink';
 import EmptyState from '../../components/EmptyState/EmptyState';
 import ForbiddenNotice from '../../components/ForbiddenNotice/ForbiddenNotice';
@@ -40,7 +41,12 @@ import {
   updateEquipment,
   updateRoom,
 } from '../../features/facility/facilityApi';
-import { MSG_FACILITY } from '../../features/facility/facilityMessages';
+import {
+  EQUIPMENT_STATUS_LABEL,
+  MSG_FACILITY,
+  ROOM_STATUS_LABEL,
+  ROOM_TYPE_LABEL,
+} from '../../features/facility/facilityMessages';
 import {
   EQUIPMENT_STATUSES,
   ROOM_STATUSES,
@@ -53,6 +59,8 @@ import type {
   RoomPayload,
 } from '../../features/facility/types';
 import { fetchRoomSuggestions, scheduleErrorMessage } from '../../features/schedule/scheduleApi';
+import DepartmentChooser from '../../components/DepartmentChooser/DepartmentChooser';
+import { useDepartmentScope } from '../../hooks/useDepartmentScope';
 import { useFormState } from '../../hooks/useFormState';
 import { useNotify } from '../../hooks/useNotify';
 import { useAuthStore } from '../../stores/authStore';
@@ -99,6 +107,35 @@ const EMPTY_EQUIPMENT_FORM: EquipmentFormValues = {
 };
 
 const trimmedOrNull = (value: string) => value.trim() || null;
+
+const ROOM_TYPE_OPTIONS = ROOM_TYPES.map((value) => ({
+  value,
+  label: ROOM_TYPE_LABEL[value] ?? value,
+}));
+const ROOM_STATUS_OPTIONS = ROOM_STATUSES.map((value) => ({
+  value,
+  label: ROOM_STATUS_LABEL[value] ?? value,
+}));
+const EQUIPMENT_STATUS_OPTIONS = EQUIPMENT_STATUSES.map((value) => ({
+  value,
+  label: EQUIPMENT_STATUS_LABEL[value] ?? value,
+}));
+
+/** Giờ theo bước 30 phút, 06:00–21:30 — đủ cho mọi khung giờ học. */
+const TIME_SLOTS = Array.from({ length: 32 }, (_, index) => {
+  const minutes = 6 * 60 + index * 30;
+  const clock = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(
+    minutes % 60,
+  ).padStart(2, '0')}`;
+  return { value: clock, label: clock };
+});
+
+/** `ngày` + `HH:mm` (giờ máy) → instant gửi BE. */
+const instantOf = (date: string, clock: string): string => {
+  if (!date || !clock) return '';
+  const value = new Date(`${date}T${clock}:00`);
+  return Number.isNaN(value.getTime()) ? '' : value.toISOString();
+};
 
 function toRoomForm(room: Room | null): RoomFormValues {
   return {
@@ -157,8 +194,8 @@ function buildEquipmentPayload(values: EquipmentFormValues): EquipmentPayload {
 export default function RoomsPage() {
   const notify = useNotify();
   const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const departmentId = searchParams.get('departmentId') ?? '';
+  // Phòng ban lấy từ phiên đăng nhập (hoặc `?departmentId=` khi mở từ liên kết).
+  const { departmentId, setDepartmentId } = useDepartmentScope();
 
   const permissions = useAuthStore((s) => s.permissions);
   const backendRoles = useAuthStore((s) => s.backendRoles);
@@ -200,8 +237,9 @@ export default function RoomsPage() {
   const [equipmentFormError, setEquipmentFormError] = useState<string | null>(null);
   const [pendingDeleteEquipment, setPendingDeleteEquipment] = useState<Equipment | null>(null);
 
-  const [pickerStart, setPickerStart] = useState('');
-  const [pickerEnd, setPickerEnd] = useState('');
+  const [pickerDate, setPickerDate] = useState('');
+  const [pickerStartClock, setPickerStartClock] = useState('07:30');
+  const [pickerEndClock, setPickerEndClock] = useState('09:00');
   const [pickerApplied, setPickerApplied] = useState({ start: '', end: '' });
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
 
@@ -236,6 +274,23 @@ export default function RoomsPage() {
     queryFn: () => fetchRooms(departmentId),
     enabled: canViewRooms && Boolean(departmentId),
   });
+
+  const equipmentRoomOptions = (() => {
+    const options = (roomsQuery.data ?? []).map((room) => ({
+      value: room.id,
+      label: `${room.code} — ${room.name}`,
+    }));
+    if (
+      editingEquipment?.roomId &&
+      !options.some((option) => option.value === editingEquipment.roomId)
+    ) {
+      options.unshift({
+        value: editingEquipment.roomId,
+        label: editingEquipment.roomName || 'Phòng hiện tại',
+      });
+    }
+    return options;
+  })();
 
   const equipmentQuery = useQuery({
     queryKey: ['facility-equipment', departmentId],
@@ -445,13 +500,15 @@ export default function RoomsPage() {
       key: 'roomType',
       header: MSG_FACILITY.ROOM_TYPE,
       width: pixel(150),
-      renderCell: (row) => row.roomType || '—',
+      renderCell: (row) => ROOM_TYPE_LABEL[row.roomType] ?? row.roomType ?? '—',
     },
     {
       key: 'status',
       header: MSG_FACILITY.ROOM_STATUS,
       width: pixel(140),
-      renderCell: (row) => <Badge variant="neutral" label={row.status || '—'} />,
+      renderCell: (row) => (
+        <Badge variant="neutral" label={ROOM_STATUS_LABEL[row.status] ?? row.status ?? '—'} />
+      ),
     },
   ];
 
@@ -508,13 +565,15 @@ export default function RoomsPage() {
       key: 'room',
       header: MSG_FACILITY.ROOM_ID,
       width: pixel(140),
-      renderCell: (row) => row.roomName || row.roomId || '—',
+      renderCell: (row) => row.roomName || 'Phòng chưa đặt tên',
     },
     {
       key: 'status',
       header: MSG_FACILITY.EQUIPMENT_STATUS,
       width: pixel(150),
-      renderCell: (row) => <Badge variant="neutral" label={row.status || '—'} />,
+      renderCell: (row) => (
+        <Badge variant="neutral" label={EQUIPMENT_STATUS_LABEL[row.status] ?? row.status ?? '—'} />
+      ),
     },
     {
       key: 'purchaseDate',
@@ -570,32 +629,25 @@ export default function RoomsPage() {
         }
       >
         {canView ? (
-          <HStack gap={3} wrap="wrap" align="end">
-            <TextInput
-              label={MSG_FACILITY.DEPARTMENT}
-              value={departmentId}
-              onChange={(value) =>
-                setSearchParams(value.trim() ? { departmentId: value.trim() } : {}, {
-                  replace: true,
-                })
-              }
-              placeholder="d1"
-              width={180}
-            />
-          </HStack>
+          <HStack gap={3} wrap="wrap" align="end" />
         ) : null}
       </PageHeader>
 
       {!canView ? (
         <ForbiddenNotice />
       ) : !departmentId ? (
-        <Banner
-          status="warning"
-          title={MSG_FACILITY.DEPARTMENT_HINT}
-          description={MSG_FACILITY.DEPARTMENT}
-          collapsible={false}
-          role="status"
-        />
+        isOwner ? (
+          // Chủ tổ chức quản lý nhiều phòng ban: chọn theo TÊN, không báo "bạn không thuộc phòng ban".
+          <DepartmentChooser departmentId={departmentId} onSelect={setDepartmentId} />
+        ) : (
+          <Banner
+            status="warning"
+            title={MSG_FACILITY.DEPARTMENT_HINT}
+            description={MSG_FACILITY.DEPARTMENT_MISSING}
+            collapsible={false}
+            role="status"
+          />
+        )
       ) : (
         <>
           {deleteError ? (
@@ -694,25 +746,35 @@ export default function RoomsPage() {
             <Text type="body">{MSG_FACILITY.PICKER_SECTION}</Text>
             <Text type="supporting">{MSG_FACILITY.ROOM_SUGGESTIONS_HINT}</Text>
             <HStack gap={3} wrap="wrap" align="end">
-              <TextInput
-                label={MSG_FACILITY.START_TIME}
-                value={pickerStart}
-                onChange={setPickerStart}
-                placeholder="2026-12-01T07:30:00"
-                width={220}
+              <DateInput
+                presentation="native"
+                label={MSG_FACILITY.PICKER_DATE}
+                value={(pickerDate || undefined) as ISODateString | undefined}
+                onChange={(value) => setPickerDate(value ?? '')}
               />
-              <TextInput
+              <Selector
+                label={MSG_FACILITY.START_TIME}
+                options={TIME_SLOTS}
+                value={pickerStartClock || undefined}
+                onChange={(value) => setPickerStartClock(value ?? '')}
+              />
+              <Selector
                 label={MSG_FACILITY.END_TIME}
-                value={pickerEnd}
-                onChange={setPickerEnd}
-                placeholder="2026-12-01T09:00:00"
-                width={220}
+                options={TIME_SLOTS}
+                value={pickerEndClock || undefined}
+                onChange={(value) => setPickerEndClock(value ?? '')}
               />
               <Button
                 variant="secondary"
                 size="lg"
                 label={MSG_FACILITY.FIND_ROOMS}
-                onClick={() => setPickerApplied({ start: pickerStart, end: pickerEnd })}
+                isDisabled={!pickerDate || !pickerStartClock || !pickerEndClock}
+                onClick={() =>
+                  setPickerApplied({
+                    start: instantOf(pickerDate, pickerStartClock),
+                    end: instantOf(pickerDate, pickerEndClock),
+                  })
+                }
               />
             </HStack>
             {suggestionsQuery.isError ? (
@@ -830,24 +892,24 @@ export default function RoomsPage() {
                 />
               </HStack>
               <HStack gap={3} wrap="wrap">
-                <TextInput
+                <Selector
                   label={MSG_FACILITY.ROOM_TYPE}
-                  value={roomForm.values.roomType}
-                  onChange={(value) => roomForm.setValue('roomType', value)}
+                  options={ROOM_TYPE_OPTIONS}
+                  value={roomForm.values.roomType || undefined}
+                  onChange={(value) => roomForm.setValue('roomType', value ?? '')}
                   isDisabled={saveRoomPending}
-                  width={200}
                   status={
                     roomForm.errorOf('roomType')
                       ? { type: 'error', message: roomForm.errorOf('roomType') }
                       : undefined
                   }
                 />
-                <TextInput
+                <Selector
                   label={MSG_FACILITY.ROOM_STATUS}
-                  value={roomForm.values.status}
-                  onChange={(value) => roomForm.setValue('status', value)}
+                  options={ROOM_STATUS_OPTIONS}
+                  value={roomForm.values.status || undefined}
+                  onChange={(value) => roomForm.setValue('status', value ?? '')}
                   isDisabled={saveRoomPending}
-                  width={200}
                   status={
                     roomForm.errorOf('status')
                       ? { type: 'error', message: roomForm.errorOf('status') }
@@ -934,33 +996,37 @@ export default function RoomsPage() {
                   isDisabled={saveEquipmentPending}
                   width={200}
                 />
-                <TextInput
+                <Selector
                   label={MSG_FACILITY.ROOM_ID}
-                  value={equipmentForm.values.roomId}
-                  onChange={(value) => equipmentForm.setValue('roomId', value)}
+                  hasClear
+                  placeholder="Chọn phòng"
+                  options={equipmentRoomOptions}
+                  value={equipmentForm.values.roomId || null}
+                  onChange={(value) => equipmentForm.setValue('roomId', value ?? '')}
                   isDisabled={saveEquipmentPending}
-                  width={160}
                 />
               </HStack>
               <HStack gap={3} wrap="wrap">
-                <TextInput
+                <Selector
                   label={MSG_FACILITY.EQUIPMENT_STATUS}
-                  value={equipmentForm.values.status}
-                  onChange={(value) => equipmentForm.setValue('status', value)}
+                  options={EQUIPMENT_STATUS_OPTIONS}
+                  value={equipmentForm.values.status || undefined}
+                  onChange={(value) => equipmentForm.setValue('status', value ?? '')}
                   isDisabled={saveEquipmentPending}
-                  width={200}
                   status={
                     equipmentForm.errorOf('status')
                       ? { type: 'error', message: equipmentForm.errorOf('status') }
                       : undefined
                   }
                 />
-                <TextInput
+                <DateInput
+                  presentation="native"
                   label={MSG_FACILITY.PURCHASE_DATE}
-                  value={equipmentForm.values.purchaseDate}
-                  onChange={(value) => equipmentForm.setValue('purchaseDate', value)}
+                  value={
+                    (equipmentForm.values.purchaseDate || undefined) as ISODateString | undefined
+                  }
+                  onChange={(value) => equipmentForm.setValue('purchaseDate', value ?? '')}
                   isDisabled={saveEquipmentPending}
-                  width={220}
                 />
               </HStack>
               <HStack justify="end" gap={2}>

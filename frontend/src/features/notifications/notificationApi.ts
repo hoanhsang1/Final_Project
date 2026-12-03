@@ -1,5 +1,6 @@
 ﻿import { apiClient } from '../../lib/api';
 import { getApiCode } from '../platform/errorCodes';
+import { isVietnameseText } from '../platform/vietnameseText';
 import { MSG_NOTIFICATION } from './notificationMessages';
 import type { MarkAllReadResult, NotificationItem } from './types';
 
@@ -33,7 +34,7 @@ function errorInfo(error: unknown): ErrorInfo {
 }
 
 function vietnameseMessage(info: ErrorInfo): string {
-  if (info.message) return info.message;
+  if (info.message && isVietnameseText(info.message)) return info.message;
   if (info.status === undefined) return MSG_NOTIFICATION.NETWORK_ERROR;
   if (info.status === 401) return MSG_NOTIFICATION.SESSION_EXPIRED;
   if (info.status === 403) return MSG_NOTIFICATION.FORBIDDEN;

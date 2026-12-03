@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -160,8 +160,8 @@ describe('RoomsPage — trạng thái danh sách', () => {
     renderPage();
 
     const roomRow = await screen.findByRole('row', { name: /P101/ });
-    expect(within(roomRow).getByText('classroom')).toBeInTheDocument();
-    expect(within(roomRow).getByText('active')).toBeInTheDocument();
+    expect(within(roomRow).getByText('Phòng học')).toBeInTheDocument();
+    expect(within(roomRow).getByText('Đang dùng')).toBeInTheDocument();
     expect(
       await screen.findByRole('row', { name: /TS-001/ }),
     ).toBeInTheDocument();
@@ -208,9 +208,10 @@ describe('RoomsPage — trạng thái danh sách', () => {
 
     renderPage(['FACILITY_READ'], ['FACILITY_STAFF'], 'd1');
 
-    expect(screen.getByRole('textbox', { name: 'Phòng ban (mã)' })).toBeInTheDocument();
+    // Không còn ô nhập mã phòng ban: phòng ban đến từ phiên/URL.
+    expect(screen.queryByRole('textbox', { name: 'Phòng ban (mã)' })).toBeNull();
     const roomRow = await screen.findByRole('row', { name: /P101/ });
-    expect(within(roomRow).getByText('classroom')).toBeInTheDocument();
+    expect(within(roomRow).getByText('Phòng học')).toBeInTheDocument();
     expect(await screen.findByRole('row', { name: /TS-001/ })).toBeInTheDocument();
     expect(screen.queryByText(MSG_S4.NO_PERMISSION)).toBeNull();
     expect(mockFetchRooms).toHaveBeenCalledWith('d1');
@@ -234,13 +235,9 @@ describe('RoomsPage — CRUD phòng/thiết bị', () => {
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Mã phòng' }), 'LAB1');
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Tên phòng' }), 'Phòng Lab 1');
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Sức chứa' }), '30');
-    // Form có giá trị mặc định classroom/active — phải xoá rồi gõ giá trị mới.
-    const roomTypeInput = within(dialog).getByRole('textbox', { name: 'Loại phòng' });
-    await userEvent.clear(roomTypeInput);
-    await userEvent.type(roomTypeInput, 'computer_room');
-    const statusInput = within(dialog).getByRole('textbox', { name: 'Trạng thái phòng' });
-    await userEvent.clear(statusInput);
-    await userEvent.type(statusInput, 'active');
+    // Chọn loại phòng theo tên; trạng thái mặc định đã là active.
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Loại phòng' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Phòng máy tính' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Tạo phòng' }));
 
     await waitFor(() =>
@@ -286,7 +283,7 @@ describe('RoomsPage — CRUD phòng/thiết bị', () => {
     );
   });
 
-  it('xoá phòng bị BE trả ROOM_IN_USE thì hiện thông báo, không báo thành công', async () => {
+  it('vô hiệu hoá phòng bị BE trả ROOM_IN_USE thì hiện thông báo, không báo thành công', async () => {
     mockFetchRooms.mockResolvedValue([ROOM]);
     mockFetchEquipment.mockResolvedValue([]);
     mockDeleteRoom.mockRejectedValueOnce({
@@ -295,17 +292,21 @@ describe('RoomsPage — CRUD phòng/thiết bị', () => {
 
     renderPage();
     const row = await screen.findByRole('row', { name: /P101/ });
-    await userEvent.click(within(row).getByRole('button', { name: 'Xoá phòng' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Xoá' }));
+    await userEvent.click(within(row).getByRole('button', { name: 'Vô hiệu hoá phòng' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Vô hiệu hoá' }));
 
     expect(
-      await screen.findByText('Không thể xoá phòng vì vẫn còn thiết bị đang hoạt động trong phòng.'),
+      await screen.findByText(
+        'Không thể vô hiệu hoá phòng vì vẫn còn thiết bị đang hoạt động trong phòng.',
+      ),
     ).toBeInTheDocument();
     expect(notifySpies.success).not.toHaveBeenCalled();
   });
 
   it('tạo thiết bị gửi đúng assetCode/roomId/status', async () => {
-    mockFetchRooms.mockResolvedValue([]);
+    mockFetchRooms.mockResolvedValue([
+      { ...ROOM, id: 'r9', code: 'P901', name: 'Phòng 901' },
+    ]);
     mockFetchEquipment.mockResolvedValue([]);
     mockCreateEquipment.mockResolvedValue(EQUIPMENT);
 
@@ -316,7 +317,8 @@ describe('RoomsPage — CRUD phòng/thiết bị', () => {
     const dialog = screen.getByRole('dialog');
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Mã tài sản' }), 'TS-002');
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Tên thiết bị' }), 'Máy tính');
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Phòng (mã)' }), 'r9');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Phòng' }));
+    await userEvent.click(await screen.findByRole('option', { name: /P901 — Phòng 901/ }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Tạo thiết bị' }));
 
     await waitFor(() =>
@@ -355,15 +357,14 @@ describe('RoomsPage — room picker', () => {
 
     renderPage(SUGGEST_PERMISSIONS);
     await screen.findByText('Chưa có phòng nào.');
-    await userEvent.type(screen.getByRole('textbox', { name: 'Bắt đầu (ISO)' }), '2026-12-01T07:30:00');
-    await userEvent.type(screen.getByRole('textbox', { name: 'Kết thúc (ISO)' }), '2026-12-01T09:00:00');
+    fireEvent.change(screen.getByLabelText('Ngày'), { target: { value: '2026-12-01' } });
     await userEvent.click(screen.getByRole('button', { name: 'Tìm phòng' }));
 
     await waitFor(() =>
       expect(mockSuggestions).toHaveBeenCalledWith({
         departmentId: 'd1',
-        startTime: '2026-12-01T07:30:00',
-        endTime: '2026-12-01T09:00:00',
+        startTime: new Date('2026-12-01T07:30:00').toISOString(),
+        endTime: new Date('2026-12-01T09:00:00').toISOString(),
       }),
     );
     expect(mockSuggestions.mock.calls[0][0]).not.toHaveProperty('classId');
@@ -392,8 +393,7 @@ describe('RoomsPage — room picker', () => {
 
     renderPage();
     await screen.findByText('Chưa có phòng nào.');
-    await userEvent.type(screen.getByRole('textbox', { name: 'Bắt đầu (ISO)' }), '2026-12-01T07:30:00');
-    await userEvent.type(screen.getByRole('textbox', { name: 'Kết thúc (ISO)' }), '2026-12-01T09:00:00');
+    fireEvent.change(screen.getByLabelText('Ngày'), { target: { value: '2026-12-01' } });
     await userEvent.click(screen.getByRole('button', { name: 'Tìm phòng' }));
 
     expect(mockFetchRooms).toHaveBeenCalledWith('d1');
@@ -407,8 +407,7 @@ describe('RoomsPage — room picker', () => {
 
     renderPage([...FULL_PERMISSIONS, 'SCHEDULE_CREATE']);
     await screen.findByText('Chưa có phòng nào.');
-    await userEvent.type(screen.getByRole('textbox', { name: 'Bắt đầu (ISO)' }), '2026-12-01T07:30:00');
-    await userEvent.type(screen.getByRole('textbox', { name: 'Kết thúc (ISO)' }), '2026-12-01T09:00:00');
+    fireEvent.change(screen.getByLabelText('Ngày'), { target: { value: '2026-12-01' } });
     await userEvent.click(screen.getByRole('button', { name: 'Tìm phòng' }));
 
     await waitFor(() => expect(mockSuggestions).toHaveBeenCalledTimes(1));
@@ -423,8 +422,7 @@ describe('RoomsPage — room picker', () => {
 
     renderPage(SUGGEST_PERMISSIONS);
     await screen.findByText('Chưa có phòng nào.');
-    await userEvent.type(screen.getByRole('textbox', { name: 'Bắt đầu (ISO)' }), '2026-12-01T07:30:00');
-    await userEvent.type(screen.getByRole('textbox', { name: 'Kết thúc (ISO)' }), '2026-12-01T09:00:00');
+    fireEvent.change(screen.getByLabelText('Ngày'), { target: { value: '2026-12-01' } });
     await userEvent.click(screen.getByRole('button', { name: 'Tìm phòng' }));
 
     expect(

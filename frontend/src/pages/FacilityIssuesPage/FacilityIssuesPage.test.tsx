@@ -105,16 +105,17 @@ describe('FacilityIssuesPage — danh sách và lọc status', () => {
 
     const row = await screen.findByRole('row', { name: /Máy chiếu/ });
     expect(within(row).getByText('Máy chiếu không bật')).toBeInTheDocument();
-    expect(within(row).getByText('open')).toBeInTheDocument();
+    expect(within(row).getByText('Chờ xử lý')).toBeInTheDocument();
     expect(mockFetch).toHaveBeenCalledWith({ departmentId: 'd1', status: undefined });
   });
 
-  it('gõ trạng thái rồi bấm Tìm thì gửi status cho fetchFacilityIssues', async () => {
+  it('chọn trạng thái rồi bấm Tìm thì gửi status cho fetchFacilityIssues', async () => {
     mockFetch.mockResolvedValue([]);
 
     renderPage();
     await screen.findByText('Chưa có sự cố nào.');
-    await userEvent.type(screen.getByRole('textbox', { name: 'Trạng thái' }), 'open');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Trạng thái' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Chờ xử lý' }));
     await userEvent.click(screen.getByRole('button', { name: 'Tìm' }));
 
     await waitFor(() =>

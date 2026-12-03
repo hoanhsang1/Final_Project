@@ -207,13 +207,13 @@ describe('ownerErrorMessage', () => {
 
   it('dịch phòng ban còn nhân viên', () => {
     expect(messageFor(409, 'DEPARTMENT_NOT_EMPTY')).toBe(
-      'Phòng ban còn nhân viên. Hãy xoá hết nhân viên khỏi phòng ban trước.',
+      'Phòng ban còn nhân viên. Hãy gỡ hết nhân viên khỏi phòng ban trước.',
     );
   });
 
   it('dịch chức vụ đang được gán', () => {
     expect(messageFor(409, 'POSITION_IN_USE')).toBe(
-      'Chức vụ đang được gán cho nhân viên. Gỡ chức vụ khỏi nhân viên trước khi xoá.',
+      'Chức vụ đang được gán cho nhân viên. Gỡ chức vụ khỏi nhân viên trước khi vô hiệu hoá.',
     );
   });
 

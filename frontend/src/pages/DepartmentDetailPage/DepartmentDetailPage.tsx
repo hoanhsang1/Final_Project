@@ -57,7 +57,7 @@ function shortId(value: string): string {
  * Màn chi tiết phòng ban (`/to-chuc/phong-ban/:id`) — danh sách nhân viên.
  *
  * Ba thao tác ghi: thêm nhân viên (BE sinh mật khẩu tạm, hiện một lần), đổi chức
- * vụ, và xoá khỏi phòng ban. Mọi lỗi hiện trong `Banner`/modal — KHÔNG báo thành
+ * vụ, và gỡ khỏi phòng ban. Mọi lỗi hiện trong `Banner`/modal — KHÔNG báo thành
  * công khi lỗi (NFR-REL-001).
  */
 export default function DepartmentDetailPage() {
@@ -355,7 +355,7 @@ export default function DepartmentDetailPage() {
         title={MSG_MEM.REMOVE_CONFIRM_TITLE}
         description={
           pendingRemove
-            ? `Nhân viên "${shortId(pendingRemove.userId)}" sẽ bị xoá khỏi phòng ban. ${MSG_MEM.REMOVE_CONFIRM}`
+            ? `Nhân viên "${shortId(pendingRemove.userId)}" sẽ bị gỡ khỏi phòng ban. ${MSG_MEM.REMOVE_CONFIRM}`
             : ''
         }
         cancelLabel={MSG_OWNER.CANCEL}

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { MSG_ADM } from '../../features/admin/adminMessages';
 import { isOwnerRole } from '../../features/auth/permissions';
-import { activeAcademicMenuKey, getAcademicMenu } from '../../features/sprint4/academicMenu';
+import { activeAcademicMenuKey, getAcademicConsoleMenu } from '../../features/sprint4/academicMenu';
 import { MSG_S4 } from '../../features/sprint4/sprint4Messages';
 import { useAuthStore } from '../../stores/authStore';
 import ConsoleShell from '../ConsoleShell/ConsoleShell';
@@ -12,7 +12,7 @@ export default function AcademicConsoleLayout() {
   const backendRoles = useAuthStore((s) => s.backendRoles);
   const permissions = useAuthStore((s) => s.permissions);
   const items = useMemo(
-    () => getAcademicMenu(permissions, isOwnerRole(backendRoles), backendRoles),
+    () => getAcademicConsoleMenu(permissions, isOwnerRole(backendRoles), backendRoles),
     [permissions, backendRoles],
   );
 

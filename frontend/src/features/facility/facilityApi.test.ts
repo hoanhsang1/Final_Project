@@ -204,11 +204,11 @@ describe('facilityApi — mã lỗi dạng CHUỖI', () => {
     });
 
     await expect(deleteRoom('d1', 'r1')).rejects.toThrow(
-      'Không thể xoá phòng vì vẫn còn thiết bị đang hoạt động trong phòng.',
+      'Không thể vô hiệu hoá phòng vì vẫn còn thiết bị đang hoạt động trong phòng.',
     );
     expect(
       facilityErrorMessage({ response: { data: { code: 'ROOM_IN_USE' }, status: 409 } }),
-    ).toBe('Không thể xoá phòng vì vẫn còn thiết bị đang hoạt động trong phòng.');
+    ).toBe('Không thể vô hiệu hoá phòng vì vẫn còn thiết bị đang hoạt động trong phòng.');
   });
 
   it('mã số 1133 không được hiểu là mã lỗi chuỗi', () => {
