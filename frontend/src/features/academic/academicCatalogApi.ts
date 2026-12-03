@@ -1,5 +1,6 @@
 import { apiClient } from '../../lib/api';
 import { getApiCode } from '../platform/errorCodes';
+import { isVietnameseText } from '../platform/vietnameseText';
 import { ACADEMIC_ERROR_MESSAGES, MSG_ACADEMIC } from './academicCatalogMessages';
 import type {
   Curriculum,
@@ -50,7 +51,13 @@ function errorInfo(error: unknown): ErrorInfo {
 
 function vietnameseMessage(info: ErrorInfo): string {
   if (info.code && ACADEMIC_ERROR_MESSAGES[info.code]) return ACADEMIC_ERROR_MESSAGES[info.code];
-  if (info.message && !ACADEMIC_ERROR_MESSAGES[info.message]) return info.message;
+  if (
+    info.message &&
+    !ACADEMIC_ERROR_MESSAGES[info.message] &&
+    isVietnameseText(info.message)
+  ) {
+    return info.message;
+  }
   if (info.status === undefined) return MSG_ACADEMIC.LOAD_ERROR;
   if (info.status === 401) return ACADEMIC_ERROR_MESSAGES.SESSION_EXPIRED;
   if (info.status === 403) return ACADEMIC_ERROR_MESSAGES.FORBIDDEN;
@@ -83,6 +90,7 @@ const SUBJECTS = '/api/subjects';
 
 export const fetchSubjects = ({ q, includeInactive }: SubjectQuery): Promise<Subject[]> =>
   request(() => apiClient.get<Subject[]>(SUBJECTS, { params: { q, includeInactive } }));
+
 
 export const checkSubjectCode = (code: string, excludeId?: string): Promise<SubjectCodeCheck> =>
   request(() => apiClient.get<SubjectCodeCheck>(`${SUBJECTS}/check-code`, {

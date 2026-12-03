@@ -1,4 +1,5 @@
 import {
+  AlertDialog,
   Badge,
   Banner,
   Button,
@@ -67,6 +68,7 @@ export default function CurriculaPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+  const [pendingRemove, setPendingRemove] = useState<CurriculumSubject | null>(null);
 
   const listQuery = useQuery({
     queryKey: ['curricula', { keyword }],
@@ -316,7 +318,7 @@ export default function CurriculaPage() {
           aria-label={`Bỏ môn ${row.subjectCode}`}
           isDisabled={!canManage}
           isLoading={removeMutation.isPending}
-          onClick={() => void handleRemoveSubject(row.subjectId)}
+          onClick={() => setPendingRemove(row)}
         />
       ),
     },
@@ -442,6 +444,27 @@ export default function CurriculaPage() {
           setAddError(null);
         }}
         onSubmit={(payload) => void handleAddSubject(payload)}
+      />
+
+      <AlertDialog
+        isOpen={pendingRemove !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingRemove(null);
+        }}
+        title={MSG_ACADEMIC.CURRICULUM_REMOVE_CONFIRM}
+        description={
+          pendingRemove
+            ? `Môn "${pendingRemove.subjectCode}" sẽ bị bỏ khỏi chương trình đang mở.`
+            : ''
+        }
+        cancelLabel={MSG_ACADEMIC.CANCEL}
+        actionLabel="Bỏ môn"
+        actionVariant="destructive"
+        isActionLoading={removeMutation.isPending}
+        onAction={() => {
+          if (!pendingRemove) return;
+          void handleRemoveSubject(pendingRemove.subjectId).finally(() => setPendingRemove(null));
+        }}
       />
     </Stack>
   );

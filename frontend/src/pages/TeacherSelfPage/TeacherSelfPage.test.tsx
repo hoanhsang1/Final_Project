@@ -143,7 +143,7 @@ describe('TeacherSelfPage — 5 trạng thái', () => {
       'Cơ hữu',
       'Đang dạy',
       '01/08/2025',
-      '01:02 02/08/2025',
+      '02/08/2025 01:02',
     ]) {
       expect(screen.getByText(text)).toBeInTheDocument();
     }

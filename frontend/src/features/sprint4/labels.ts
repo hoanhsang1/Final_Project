@@ -36,6 +36,13 @@ export const CLASS_STATUS_BADGE: Record<string, BadgeVariant> = {
   DA_HUY: 'error',
 };
 
+/** Trạng thái hồ sơ học sinh (BE: active/inactive/suspended). */
+export const STUDENT_STATUS_LABEL: Record<string, string> = {
+  active: 'Đang học',
+  inactive: 'Đã nghỉ',
+  suspended: 'Tạm dừng',
+};
+
 export const CLOSE_STATE_LABEL: Record<string, string> = {
   NONE: '',
   PENDING: 'Chờ duyệt đóng',
@@ -129,12 +136,11 @@ export function formatDate(value?: string | null): string {
   return parsed.isValid() ? parsed.format('DD/MM/YYYY') : value;
 }
 
-/** `HH:mm DD/MM/YYYY` cho log/sự kiện. */
-export function formatDateTime(value?: string | null): string {
-  if (!value) return '—';
-  const parsed = dayjs(value);
-  return parsed.isValid() ? parsed.format('HH:mm DD/MM/YYYY') : value;
-}
+/**
+ * `DD/MM/YYYY HH:mm` — dùng chung toàn app; xem `features/platform/format.ts`.
+ * Re-export để các màn Sprint 4 giữ nguyên import cũ.
+ */
+export { formatDateTime } from '../platform/format';
 
 /** `startDate → endDate`; thiếu một đầu thì hiện đầu còn lại. */
 export function formatPeriod(start?: string | null, end?: string | null): string {

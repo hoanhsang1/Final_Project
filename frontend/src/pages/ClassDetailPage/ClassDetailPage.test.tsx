@@ -165,10 +165,10 @@ describe('ClassDetailPage — học sinh trong lớp (D3)', () => {
     renderPage(['OWNER'], []);
 
     await screen.findByText('HS001');
-    await userEvent.click(screen.getByRole('button', { name: 'Xoá học sinh Nguyễn Văn An' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Gỡ Nguyễn Văn An khỏi lớp' }));
 
     await waitFor(() => expect(removeStudentFromClass).toHaveBeenCalledWith('c1', 's1'));
-    expect(notifySpies.success).toHaveBeenCalledWith('Đã xoá học sinh khỏi lớp.');
+    expect(notifySpies.success).toHaveBeenCalledWith('Đã gỡ học sinh khỏi lớp.');
   });
 
   it('OWNER thêm học sinh thì gọi addStudentToClass với classId của trang', async () => {
@@ -201,7 +201,7 @@ describe('ClassDetailPage — học sinh trong lớp (D3)', () => {
     await screen.findByText('HS001');
     expect(screen.queryByRole('button', { name: 'Thêm học sinh vào lớp' })).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Xoá học sinh Nguyễn Văn An' }),
+      screen.queryByRole('button', { name: 'Gỡ Nguyễn Văn An khỏi lớp' }),
     ).not.toBeInTheDocument();
   });
 });

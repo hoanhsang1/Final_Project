@@ -1,5 +1,6 @@
 import { isAxiosError } from 'axios';
 import { apiClient } from '../../lib/api';
+import { isVietnameseText } from '../platform/vietnameseText';
 import { MSG_CLASS, MSG_S4, MSG_TEACHER } from './sprint4Messages';
 import type {
   AssignableTeacher,
@@ -105,9 +106,11 @@ const CODE_MESSAGES: Record<string, string> = {
 function viMessage(info: { status: number | null; code: string | null; message?: string }): string {
   const { status, code, message } = info;
 
-  // Lỗi validate: BE gửi câu cụ thể cho từng trường → ưu tiên câu đó.
+  // Lỗi validate: BE gửi câu cụ thể cho từng trường → chỉ dùng khi đã là
+  // tiếng Việt; message kỹ thuật ("dateOfBirth: must not be null") bị thay.
   if (code === 'VALIDATION_ERROR') {
-    return message?.trim() || MSG_S4.SAVE_FAILED;
+    const text = message?.trim();
+    return text && isVietnameseText(text) ? text : MSG_S4.SAVE_FAILED;
   }
   if (code && CODE_MESSAGES[code]) {
     return CODE_MESSAGES[code];

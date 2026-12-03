@@ -39,6 +39,7 @@ import {
   CLOSE_ACTION_LABEL,
   CLOSE_STATE_BADGE,
   CLOSE_STATE_LABEL,
+  STUDENT_STATUS_LABEL,
   TEACHING_STATUS_BADGE,
   TEACHING_STATUS_LABEL,
   formatDate,
@@ -373,7 +374,7 @@ export default function ClassDetailPage() {
   const removeStudentMut = useMutation({
     mutationFn: (studentId: string) => removeStudentFromClass(id!, studentId),
     onSuccess: () => {
-      notify.success('Đã xoá học sinh khỏi lớp.');
+      notify.success('Đã gỡ học sinh khỏi lớp.');
       invalidateAfterStudentChange();
     },
     onError: (error) => {
@@ -394,7 +395,7 @@ export default function ClassDetailPage() {
         key: 'actor',
         header: 'Người thực hiện',
         width: pixel(200),
-        renderCell: (row) => row.actorName || row.actorId || '—',
+        renderCell: (row) => row.actorName || '—',
       },
       {
         key: 'fromStatus',
@@ -446,7 +447,7 @@ export default function ClassDetailPage() {
         key: 'actor',
         header: 'Người thực hiện',
         width: pixel(200),
-        renderCell: (row) => row.actorName || row.actorId || '—',
+        renderCell: (row) => row.actorName || '—',
       },
       {
         key: 'action',
@@ -469,7 +470,7 @@ export default function ClassDetailPage() {
       key: 'studentCode',
       header: 'Mã học sinh',
       width: pixel(140),
-      renderCell: (row) => row.studentCode || row.id,
+      renderCell: (row) => row.studentCode || '—',
     },
     {
       key: 'fullName',
@@ -481,7 +482,7 @@ export default function ClassDetailPage() {
       key: 'status',
       header: 'Trạng thái',
       width: pixel(140),
-      renderCell: (row) => row.status,
+      renderCell: (row) => labelOf(STUDENT_STATUS_LABEL, row.status),
     },
     {
       key: 'actions',
@@ -492,8 +493,8 @@ export default function ClassDetailPage() {
           <Button
             variant="ghost"
             size="sm"
-            label="Xoá"
-            aria-label={`Xoá học sinh ${row.fullName}`}
+            label="Gỡ"
+            aria-label={`Gỡ ${row.fullName} khỏi lớp`}
             isLoading={removeStudentMut.isPending}
             onClick={() => {
               setModalError(null);
@@ -705,8 +706,14 @@ export default function ClassDetailPage() {
           </span>
         }
         extra={
-          canChangeTeacher || primaryAction || moreItems.length > 0 ? (
+          id ? (
             <>
+              <Button
+                variant="secondary"
+                size="lg"
+                label="Môn học của lớp"
+                onClick={() => navigate(`/dao-tao/lop-hoc/${id}/mon-hoc`)}
+              />
               {canChangeTeacher ? (
                 <Button
                   variant="secondary"
@@ -810,7 +817,7 @@ export default function ClassDetailPage() {
 
             <DetailSection
               title="Học sinh trong lớp"
-              description="Danh sách lấy từ bảng ghi danh class_student của lớp này."
+              description="Danh sách học sinh đã ghi danh vào lớp này."
               extra={
                 canManageClass && !isFinished && !isClosed ? (
                   <Button

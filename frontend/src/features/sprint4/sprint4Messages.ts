@@ -12,7 +12,7 @@ export const MSG_S4 = {
   NO_PERMISSION_HINT: 'Nếu bạn cho rằng đây là nhầm lẫn, hãy liên hệ quản trị viên tổ chức.',
   RETRY: 'Thử lại',
   BACK: 'Quay lại',
-  CANCEL: 'Hủy',
+  CANCEL: 'Huỷ',
   SAVE: 'Lưu',
   CREATE: 'Tạo mới',
   CONFIRM: 'Xác nhận',
@@ -94,10 +94,13 @@ export const MSG_CLASS = {
   LIST_LOAD_ERROR: 'Không tải được danh sách lớp học.',
   DETAIL_LOAD_ERROR: 'Không tải được thông tin lớp học.',
   EMPTY: 'Chưa có lớp học nào.',
+  EMPTY_FILTERED: 'Không có lớp nào khớp bộ lọc.',
+  /** Trạng thái rỗng khi đang lọc — nút xoá điều kiện lọc. */
+  CLEAR_FILTER: 'Xoá bộ lọc',
 
   ASSIGN: 'Gán giáo viên',
   ASSIGN_TITLE: 'Gán/đổi giáo viên phụ trách',
-  CANCEL: 'Hủy lớp',
+  CANCEL: 'Huỷ lớp',
   REQUEST_CLOSE: 'Yêu cầu đóng lớp',
   APPROVE_CLOSE: 'Duyệt đóng',
   REJECT_CLOSE: 'Từ chối',
@@ -151,6 +154,8 @@ export const MSG_STUDENT = {
   TITLE: 'Học sinh',
   DETAIL_TITLE: 'Hồ sơ học sinh',
   EMPTY: 'Chưa có học sinh nào.',
+  EMPTY_FILTERED: 'Không có học sinh nào khớp bộ lọc.',
+  CLEAR_FILTER: 'Xoá bộ lọc',
 
   SEARCH: 'Tìm theo mã học sinh hoặc họ tên',
   STATUS_ALL: 'Tất cả trạng thái',
@@ -159,8 +164,10 @@ export const MSG_STUDENT = {
 
   CREATE: 'Thêm học sinh',
   EDIT: 'Sửa hồ sơ',
-  DELETE: 'Xoá',
-  DELETE_CONFIRM: 'Bạn có chắc muốn xoá học sinh này?',
+  /** BR-04: BE xoá mềm (`student.deleted_at`), nên chữ là "Vô hiệu hoá", không "Xoá". */
+  DELETE: 'Vô hiệu hoá',
+  DELETE_CONFIRM:
+    'Hồ sơ học sinh vẫn còn trong danh sách nhưng không dùng được nữa; tài khoản đi kèm cũng bị vô hiệu hoá.',
 
   /** Đơn vị của dòng tổng số — dùng qua `studentTotalLabel(total)`. */
   TOTAL: 'học sinh',
@@ -202,9 +209,13 @@ export const MSG_SELF = {
   BACK_TO_CLASSES: 'Về danh sách lớp',
   MY_PROFILE_HINT: 'Xem thông tin hồ sơ của bạn.',
   MY_CLASSES_HINT: 'Xem các lớp bạn đang phụ trách hoặc đang học.',
+  /** Học sinh không "phụ trách" lớp — câu riêng cho từng vai trò. */
+  MY_CLASSES_HINT_STUDENT: 'Xem các lớp bạn đang học.',
+  MY_CLASSES_HINT_TEACHER: 'Xem các lớp bạn đang phụ trách.',
   CLASS_STUDENTS_HINT: 'Danh sách học sinh đang học trong lớp này.',
   OPEN_PROFILE: 'Xem hồ sơ của tôi',
   OPEN_CLASSES: 'Xem lớp của tôi',
+  OPEN_SCHEDULE: 'Xem lịch học',
   VIEW_STUDENTS: 'Xem học sinh',
   RETRY: MSG_S4.RETRY,
 

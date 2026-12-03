@@ -97,7 +97,7 @@ export default function StudentClassDetailPage() {
     <Stack direction="vertical" gap={4}>
       <PageHeader
         title={MSG_SELF.CLASS_DETAIL_TITLE}
-        subtitle={MSG_SELF.MY_CLASSES_HINT}
+        subtitle={MSG_SELF.MY_CLASSES_HINT_STUDENT}
         extra={
           <AppLink to="/dao-tao/hoc-sinh/lop-cua-toi" weight="medium">
             {MSG_SELF.BACK_TO_CLASSES}

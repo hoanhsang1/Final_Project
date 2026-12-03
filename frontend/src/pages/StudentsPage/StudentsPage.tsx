@@ -106,7 +106,7 @@ const HALF_FIELD: CSSProperties = { flex: '1 1 240px', minWidth: 0 };
 
 const CREATED_MESSAGE = 'Đã tạo học sinh.';
 const UPDATED_MESSAGE = 'Đã cập nhật học sinh.';
-const DELETED_MESSAGE = 'Đã xoá học sinh.';
+const DELETED_MESSAGE = 'Đã vô hiệu hoá học sinh.';
 
 function toFormValues(student: StudentListItem | null): StudentFormValues {
   return {
@@ -538,7 +538,29 @@ export default function StudentsPage() {
             // trong mảng một trang.
             rowIndexStart={(currentPage - 1) * pageSize + 1}
             rowCount={total}
-            emptyState={<EmptyState description={MSG_STUDENT.EMPTY} compact />}
+            emptyState={
+              <EmptyState
+                description={
+                  keyword || status ? MSG_STUDENT.EMPTY_FILTERED : MSG_STUDENT.EMPTY
+                }
+                action={
+                  keyword || status
+                    ? {
+                        label: MSG_STUDENT.CLEAR_FILTER,
+                        onClick: () => {
+                          setKeyword('');
+                          setKeywordInput('');
+                          setStatus(undefined);
+                          setPage(1);
+                        },
+                      }
+                    : canEdit
+                      ? { label: MSG_STUDENT.CREATE, onClick: openCreate }
+                      : undefined
+                }
+                compact
+              />
+            }
             plugins={{ pagination }}
           />
         </Stack>
@@ -685,7 +707,7 @@ export default function StudentsPage() {
         title={MSG_STUDENT.DELETE}
         description={
           pendingDelete
-            ? `Học sinh "${pendingDelete.fullName}" sẽ bị xoá. ${MSG_STUDENT.DELETE_CONFIRM}`
+            ? `Học sinh "${pendingDelete.fullName}" sẽ bị vô hiệu hoá. ${MSG_STUDENT.DELETE_CONFIRM}`
             : ''
         }
         cancelLabel={MSG_S4.CANCEL}

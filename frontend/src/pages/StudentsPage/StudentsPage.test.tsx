@@ -221,7 +221,7 @@ describe('StudentsPage — quyền sửa', () => {
     expect(
       table.getByRole('button', { name: 'Sửa hồ sơ Nguyễn Văn An' }),
     ).toBeInTheDocument();
-    expect(table.getByRole('button', { name: 'Xoá Nguyễn Văn An' })).toBeInTheDocument();
+    expect(table.getByRole('button', { name: 'Vô hiệu hoá Nguyễn Văn An' })).toBeInTheDocument();
   });
 
   it('OWNER không có STUDENT_* vẫn xem được danh sách và toàn bộ thao tác', async () => {
@@ -240,7 +240,7 @@ describe('StudentsPage — quyền sửa', () => {
     expect(
       table.getByRole('button', { name: 'Sửa hồ sơ Nguyễn Văn An' }),
     ).toBeInTheDocument();
-    expect(table.getByRole('button', { name: 'Xoá Nguyễn Văn An' })).toBeInTheDocument();
+    expect(table.getByRole('button', { name: 'Vô hiệu hoá Nguyễn Văn An' })).toBeInTheDocument();
   });
 
   it('chỉ STUDENT_VIEW: ẩn cả nút tạo lẫn cột "Thao tác"', async () => {
@@ -353,33 +353,33 @@ describe('StudentsPage — tạo/sửa/xoá', () => {
     expect(payload).not.toHaveProperty('studentCode');
   });
 
-  it('bấm Xoá rồi Huỷ thì không gọi API', async () => {
+  it('bấm Vô hiệu hoá rồi Huỷ thì không gọi API', async () => {
     mockFetch.mockResolvedValue(paged([HS_01]));
 
     renderPage();
     await screen.findByRole('link', { name: 'HS001' });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Xoá Nguyễn Văn An' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Hủy' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Vô hiệu hoá Nguyễn Văn An' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Huỷ' }));
 
     expect(mockDelete).not.toHaveBeenCalled();
   });
 
-  it('bấm Xoá rồi Xác nhận thì gọi API đúng 1 lần, báo toast và vô hiệu cache', async () => {
+  it('bấm Vô hiệu hoá rồi Xác nhận thì gọi API đúng 1 lần, báo toast và vô hiệu cache', async () => {
     mockFetch.mockResolvedValue(paged([HS_01]));
     mockDelete.mockResolvedValue(undefined);
 
     const { invalidateQueriesSpy } = renderPage();
     await screen.findByRole('link', { name: 'HS001' });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Xoá Nguyễn Văn An' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Xoá' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Vô hiệu hoá Nguyễn Văn An' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Vô hiệu hoá' }));
 
     await waitFor(() => expect(mockDelete).toHaveBeenCalledTimes(1));
     // React Query v5 truyền thêm `MutationFunctionContext` làm đối số thứ hai;
     // chỉ đối số đầu là id do page gửi tới API.
     expect(mockDelete.mock.calls[0][0]).toBe('s1');
-    expect(notifySpies.success).toHaveBeenCalledWith('Đã xoá học sinh.');
+    expect(notifySpies.success).toHaveBeenCalledWith('Đã vô hiệu hoá học sinh.');
     expect(invalidateQueriesSpy).toHaveBeenCalledWith({ queryKey: ['students'] });
   });
 });

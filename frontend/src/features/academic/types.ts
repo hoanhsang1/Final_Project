@@ -36,6 +36,7 @@ export interface SubjectQuery {
   includeInactive?: boolean;
 }
 
+
 export interface Curriculum {
   id: string;
   orgId: string;
@@ -49,6 +50,67 @@ export interface Curriculum {
   subjectCount: number;
   createdAt: string;
   updatedAt: string;
+}
+
+/* ── Môn của lớp (class_subject) ─────────────────────────────────────────── */
+
+export type ClassSubjectSource = 'CURRICULUM' | 'MANUAL' | 'LEGACY';
+
+/** `GET /api/classes/{id}/subjects` — một dòng môn của lớp. */
+export interface ClassSubject {
+  classId: string;
+  subjectId: string;
+  subjectCode: string | null;
+  subjectName: string | null;
+  source: ClassSubjectSource | string;
+  curriculumId: string | null;
+  requiredSessions: number | null;
+  plannedSessions: number | null;
+  sessionMinutes: number | null;
+  /** D8 — NULL nghĩa là chưa đặt, BE dùng mặc định 2. */
+  sessionsPerWeek: number | null;
+  /** D9 — NULL nghĩa là chưa đặt, BE dùng mặc định 1. */
+  stageNo: number | null;
+  categoryId: string | null;
+  roomRequirement: RoomRequirement | null;
+  teacherId: string | null;
+  teacherName: string | null;
+  isPrimary: boolean;
+  status: string;
+}
+
+export interface ClassSubjectList {
+  classId: string;
+  curriculumId: string | null;
+  subjects: ClassSubject[];
+}
+
+/** `POST /api/classes/{id}/subjects`. */
+export interface ClassSubjectPayload {
+  subjectId: string;
+  plannedSessions: number;
+  sessionMinutes: number;
+  sessionsPerWeek?: number;
+  stageNo?: number;
+  teacherId?: string | null;
+}
+
+/** `PUT /api/classes/{id}/subjects/{subjectId}` — `version` là version của LỚP. */
+export interface ClassSubjectUpdatePayload {
+  plannedSessions?: number;
+  sessionMinutes?: number;
+  sessionsPerWeek?: number;
+  stageNo?: number;
+  teacherId?: string | null;
+  version: number;
+}
+
+/** `PUT /api/classes/{id}/curriculum` — `version` là version của LỚP. */
+export interface ApplyClassCurriculumPayload {
+  curriculumId: string;
+  version: number;
+  confirmReplace?: boolean;
+  keepManualSubjects?: boolean;
 }
 
 export interface CurriculumPayload {

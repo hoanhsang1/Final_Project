@@ -1,4 +1,15 @@
-import { Badge, Banner, Button, HStack, pixel, proportional, Stack, Table, TextInput } from '@astryxdesign/core';
+import {
+  AlertDialog,
+  Badge,
+  Banner,
+  Button,
+  HStack,
+  pixel,
+  proportional,
+  Stack,
+  Table,
+  TextInput,
+} from '@astryxdesign/core';
 import type { TableColumn } from '@astryxdesign/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -42,6 +53,8 @@ export default function SubjectsPage() {
   const [editing, setEditing] = useState<Subject | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  // Đổi trạng thái đổi quyền dùng môn ở mọi màn hình khác → xác nhận trước.
+  const [pendingStatus, setPendingStatus] = useState<Subject | null>(null);
 
   const listQuery = useQuery({
     queryKey: ['subjects', { keyword }],
@@ -182,7 +195,7 @@ export default function SubjectsPage() {
               label="Đổi trạng thái"
               aria-label={`${row.active ? MSG_ACADEMIC.SUBJECT_DEACTIVATE : MSG_ACADEMIC.SUBJECT_ACTIVATE} môn học ${row.name}`}
               isLoading={statusMutation.isPending}
-              onClick={() => void handleStatus(row)}
+              onClick={() => setPendingStatus(row)}
             />
           ) : null}
         </HStack>
@@ -246,7 +259,27 @@ export default function SubjectsPage() {
           idKey="id"
           hasHover
           textOverflow="truncate"
-          emptyState={<EmptyState description={MSG_ACADEMIC.SUBJECT_EMPTY} compact />}
+          emptyState={
+            <EmptyState
+              description={
+                keyword ? MSG_ACADEMIC.SUBJECT_EMPTY_FILTERED : MSG_ACADEMIC.SUBJECT_EMPTY
+              }
+              action={
+                keyword
+                  ? {
+                      label: MSG_ACADEMIC.CLEAR_FILTER,
+                      onClick: () => {
+                        setKeyword('');
+                        setKeywordInput('');
+                      },
+                    }
+                  : canManage
+                    ? { label: MSG_ACADEMIC.SUBJECT_CREATE, onClick: openCreate }
+                    : undefined
+              }
+              compact
+            />
+          }
         />
       )}
 
@@ -257,6 +290,29 @@ export default function SubjectsPage() {
         error={formError}
         onCancel={closeForm}
         onSubmit={(payload) => void handleSubmit(payload)}
+      />
+
+      <AlertDialog
+        isOpen={pendingStatus !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingStatus(null);
+        }}
+        title={pendingStatus?.active ? 'Vô hiệu hoá môn học?' : 'Kích hoạt lại môn học?'}
+        description={
+          pendingStatus
+            ? pendingStatus.active
+              ? `Môn "${pendingStatus.name}" sẽ bị vô hiệu hoá và không còn dùng được ở các màn hình khác.`
+              : `Môn "${pendingStatus.name}" sẽ được kích hoạt lại.`
+            : ''
+        }
+        cancelLabel={MSG_ACADEMIC.CANCEL}
+        actionLabel={pendingStatus?.active ? MSG_ACADEMIC.SUBJECT_DEACTIVATE : MSG_ACADEMIC.SUBJECT_ACTIVATE}
+        actionVariant={pendingStatus?.active ? 'destructive' : 'primary'}
+        isActionLoading={statusMutation.isPending}
+        onAction={() => {
+          if (!pendingStatus) return;
+          void handleStatus(pendingStatus).finally(() => setPendingStatus(null));
+        }}
       />
     </Stack>
   );

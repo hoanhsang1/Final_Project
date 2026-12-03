@@ -11,6 +11,7 @@ import {
 import type { TableColumn } from '@astryxdesign/core';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AppLink } from '../../components/AppLink/AppLink';
 import DetailSection from '../../components/DetailSection/DetailSection';
 import EmptyState from '../../components/EmptyState/EmptyState';
@@ -46,6 +47,7 @@ type StudentClassRow = StudentClass & Record<string, unknown>;
  * 5 state: forbidden / loading / error(+retry) / empty / success.
  */
 export default function StudentMyClassesPage() {
+  const navigate = useNavigate();
   const backendRoles = useAuthStore((s) => s.backendRoles);
   const permissions = useAuthStore((s) => s.permissions);
   const canView = canViewStudentClasses({ backendRoles, permissions });
@@ -146,7 +148,7 @@ export default function StudentMyClassesPage() {
 
   return (
     <Stack direction="vertical" gap={4}>
-      <PageHeader title={MSG_SELF.MY_CLASSES} subtitle={MSG_SELF.MY_CLASSES_HINT} />
+      <PageHeader title={MSG_SELF.MY_CLASSES} subtitle={MSG_SELF.MY_CLASSES_HINT_STUDENT} />
       <DetailSection title={MSG_SELF.STUDENT_CLASSES_SECTION}>
         <Table<StudentClassRow>
           data={(classesQuery.data ?? []) as StudentClassRow[]}
@@ -154,7 +156,18 @@ export default function StudentMyClassesPage() {
           idKey="id"
           hasHover
           textOverflow="truncate"
-          emptyState={<EmptyState compact description={MSG_SELF.STUDENT_CLASSES_EMPTY} />}
+          emptyState={
+            <EmptyState
+              compact
+              description={MSG_SELF.STUDENT_CLASSES_EMPTY}
+              action={{
+                label: MSG_SELF.OPEN_SCHEDULE,
+                // Học sinh xem lịch cá nhân (`schedule.self_view`), không phải
+                // lịch phòng ban (`/dao-tao/lich` cần `schedule.view`).
+                onClick: () => navigate('/dao-tao/lich-cua-toi'),
+              }}
+            />
+          }
         />
       </DetailSection>
     </Stack>

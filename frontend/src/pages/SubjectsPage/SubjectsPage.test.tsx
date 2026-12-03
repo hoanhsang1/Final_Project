@@ -111,7 +111,7 @@ describe('SubjectsPage — danh sách', () => {
     const row = await screen.findByRole('row', { name: /TOAN/ });
     expect(within(row).getByText('Toán')).toBeInTheDocument();
     expect(within(row).getByText('Đang dùng')).toBeInTheDocument();
-    expect(screen.getByText('Ngừng dùng').closest('tr')).toBeInTheDocument();
+    expect(screen.getAllByText('Vô hiệu hoá')[0].closest('tr')).toBeInTheDocument();
     expect(fetchSubjects).toHaveBeenCalledWith({ q: undefined, includeInactive: true });
   });
 
@@ -196,7 +196,9 @@ describe('SubjectsPage — thao tác', () => {
 
     renderPage();
     await screen.findByRole('row', { name: /TOAN/ });
-    await userEvent.click(screen.getByRole('button', { name: 'Ngừng dùng môn học Toán' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Vô hiệu hoá môn học Toán' }));
+    // Đổi trạng thái phải qua hộp xác nhận.
+    await userEvent.click(await screen.findByRole('button', { name: 'Vô hiệu hoá' }));
 
     await waitFor(() => expect(setSubjectActive).toHaveBeenCalledWith('s1', false));
   });

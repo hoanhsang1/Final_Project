@@ -138,7 +138,7 @@ export default function TeacherMyClassesPage() {
 
   return (
     <Stack direction="vertical" gap={4}>
-      <PageHeader title={MSG_SELF.MY_CLASSES} subtitle={MSG_SELF.MY_CLASSES_HINT} />
+      <PageHeader title={MSG_SELF.MY_CLASSES} subtitle={MSG_SELF.MY_CLASSES_HINT_TEACHER} />
       <DetailSection title={MSG_SELF.MY_CLASSES_SECTION}>
         <Table<TeacherClassRow>
           data={(classesQuery.data ?? []) as TeacherClassRow[]}

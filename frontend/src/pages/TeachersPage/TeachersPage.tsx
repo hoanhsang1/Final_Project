@@ -301,7 +301,7 @@ export default function TeachersPage() {
       width: proportional(1, { minWidth: 180 }),
       renderCell: (row) => (
         <AppLink to={`/dao-tao/giao-vien/${row.userId}`} weight="medium">
-          {row.fullName || row.userId}
+          {row.fullName || 'Chưa cập nhật tên'}
         </AppLink>
       ),
     },

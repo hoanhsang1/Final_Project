@@ -168,7 +168,7 @@ describe('StudentSelfPage — 5 trạng thái', () => {
       '12A1',
       'demo_student',
       '01/08/2025',
-      '01:02 02/09/2025',
+      '02/09/2025 01:02',
     ]) {
       expect(screen.getByText(value)).toBeInTheDocument();
     }

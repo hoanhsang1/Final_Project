@@ -269,7 +269,28 @@ export default function ClassesPage() {
             // thứ tự trong mảng một trang.
             rowIndexStart={(currentPage - 1) * pageSize + 1}
             rowCount={total}
-            emptyState={<EmptyState description={MSG_CLASS.EMPTY} compact />}
+            emptyState={
+              <EmptyState
+                description={keyword || status ? MSG_CLASS.EMPTY_FILTERED : MSG_CLASS.EMPTY}
+                // Không có luồng tạo lớp ở FE (lớp do BE/đơn vị tạo). Khi chưa
+                // lọc gì thì không bày nút dẫn sai chỗ — chỉ gợi ý xoá lọc khi
+                // chính bộ lọc đang che dữ liệu.
+                action={
+                  keyword || status
+                    ? {
+                        label: MSG_CLASS.CLEAR_FILTER,
+                        onClick: () => {
+                          setKeyword('');
+                          setKeywordInput('');
+                          setStatus(undefined);
+                          setPage(1);
+                        },
+                      }
+                    : undefined
+                }
+                compact
+              />
+            }
             plugins={{ pagination }}
           />
         </Stack>

@@ -283,6 +283,61 @@ export function getAcademicMenu(
       group: ACADEMIC_MENU_GROUPS.schedule,
     });
   }
+  // Nhập lịch: nơi giáo vụ xếp buổi vào bảng nháp theo tuần trước khi ghi vào lịch.
+  if (isOwner || hasAnyPermissionWithAliases(permissions, ['schedule.view', 'schedule.create'])) {
+    items.push({
+      key: 'lich-nhap',
+      label: 'Nhập lịch',
+      path: '/dao-tao/lich-nhap',
+      exact: false,
+      icon: createElement(AutoScheduleIcon),
+      group: ACADEMIC_MENU_GROUPS.schedule,
+    });
+  }
+  // Cấu hình tiết học: BE đòi `schedule.config` cho CẢ đường đọc, nên ai không có
+  // quyền này không thấy mục (tránh mở vào rồi nhận thông báo không có quyền).
+  if (isOwner || hasAnyPermissionWithAliases(permissions, ['schedule.config'])) {
+    items.push({
+      key: 'cau-hinh-lich',
+      label: 'Cấu hình tiết học',
+      path: '/dao-tao/cau-hinh-lich',
+      exact: true,
+      icon: createElement(ScheduleIcon),
+      group: ACADEMIC_MENU_GROUPS.schedule,
+    });
+  }
+  // Hộp duyệt: người có quyền duyệt một trong ba loại yêu cầu (BE vẫn là nơi
+  // quyết định cuối — danh sách do `approval-capabilities` trả về).
+  if (
+    isOwner ||
+    hasAnyPermissionWithAliases(permissions, [
+      'class.approve_close',
+      'employee.approve_transfer',
+      'employee.approve_resignation',
+    ])
+  ) {
+    items.push({
+      key: 'duyet-yeu-cau',
+      label: 'Hộp duyệt yêu cầu',
+      path: '/dao-tao/duyet-yeu-cau',
+      exact: false,
+      icon: createElement(ImpactsIcon),
+      group: ACADEMIC_MENU_GROUPS.manage,
+    });
+  }
+  // Quyền hiệu lực: ai trong khu vực đào tạo cũng xem được quyền của CHÍNH MÌNH.
+  // Chỉ thêm khi người dùng thực sự dùng khu vực này — nếu thêm vô điều kiện, nhân
+  // viên cơ sở vật chất sẽ bị đẩy vào `/dao-tao` thay vì khu vực CSVC của họ.
+  if (items.length > 0) {
+    items.push({
+      key: 'quyen-cua-toi',
+      label: 'Quyền hiệu lực của tôi',
+      path: '/dao-tao/quyen-cua-toi',
+      exact: true,
+      icon: createElement(SelfIcon),
+      group: ACADEMIC_MENU_GROUPS.self,
+    });
+  }
   if (isOwner || hasAnyPermissionWithAliases(permissions, ['schedule.self_view'])) {
     items.push({
       key: 'lich-cua-toi',
@@ -294,6 +349,24 @@ export function getAcademicMenu(
     });
   }
   return items;
+}
+
+/**
+ * Menu hiển thị trong console Đào tạo (`AcademicConsoleLayout`).
+ *
+ * OWNER quản lý tổ chức ở `/to-chuc` và bị `canAccessAcademicArea` chặn khỏi
+ * `/dao-tao` — trừ hai màn "việc của tôi". Vì vậy console chỉ bày đúng hai mục
+ * đó cho OWNER; trước đây bày cả Giáo viên/Lớp/Học sinh/Lịch nên bấm vào là 403.
+ */
+const OWNER_OWN_WORK_KEYS = new Set(['duyet-yeu-cau', 'quyen-cua-toi']);
+
+export function getAcademicConsoleMenu(
+  permissions: string[],
+  isOwner: boolean,
+  backendRoles: string[] = [],
+): ConsoleMenuItem[] {
+  const items = getAcademicMenu(permissions, isOwner, backendRoles);
+  return isOwner ? items.filter((item) => OWNER_OWN_WORK_KEYS.has(item.key)) : items;
 }
 
 export function activeAcademicMenuKey(pathname: string): string | null {
@@ -322,6 +395,13 @@ export function activeAcademicMenuKey(pathname: string): string | null {
     return 'lop-cua-toi';
   }
 
+  if (pathname === '/dao-tao/quyen-cua-toi') return 'quyen-cua-toi';
+  if (pathname.startsWith('/dao-tao/duyet-yeu-cau')) return 'duyet-yeu-cau';
+  if (pathname === '/dao-tao/cau-hinh-lich') return 'cau-hinh-lich';
+  // `/dao-tao/lich-nhap` phải nhận diện TRƯỚC prefix `/dao-tao/lich`.
+  if (pathname === '/dao-tao/lich-nhap' || pathname.startsWith('/dao-tao/lich-nhap/')) {
+    return 'lich-nhap';
+  }
   if (pathname.startsWith('/dao-tao/hoc-sinh')) return 'hoc-sinh';
   if (pathname.startsWith('/dao-tao/mon-hoc')) return 'mon-hoc';
   if (pathname.startsWith('/dao-tao/chuong-trinh-dao-tao')) return 'chuong-trinh-dao-tao';
