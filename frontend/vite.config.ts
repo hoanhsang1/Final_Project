@@ -19,11 +19,14 @@ const apiTarget = process.env.VITE_API_TARGET ?? 'http://127.0.0.1:8080';
  * - `/api` — IdentityService/gateway (đăng nhập, tài khoản, tổ chức).
  * - `/departments`, `/positions`, `/permissions` — PeopleService phục vụ các path
  *   này ở GỐC (không nằm dưới `/api`), xem `DepartmentController`/`PositionController`.
+ * - `/users` — `GET /users/me/permissions` (quyền hiệu lực) và
+ *   `GET /users/me/approval-capabilities` (hộp duyệt) cũng ở GỐC.
+ *   Thiếu tiền tố này thì Vite trả `index.html` với 200 → FE đọc ra rỗng thay vì lỗi.
  * - `/members` — không cần: mọi thao tác nhân viên đều đi qua `/departments/{id}/members`.
  *
  * Dùng 127.0.0.1 cho chắc chắn (không phụ thuộc thứ tự resolve IPv4/IPv6 của Node).
  */
-const backendPrefixes = ['/api', '/departments', '/positions', '/permissions'] as const;
+const backendPrefixes = ['/api', '/departments', '/positions', '/permissions', '/users'] as const;
 
 const proxy = Object.fromEntries(
   backendPrefixes.map((prefix) => [prefix, { target: apiTarget, changeOrigin: true }]),
