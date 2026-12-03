@@ -8,6 +8,7 @@ export const MSG_ACADEMIC = {
   SUBJECT_EMPTY_FILTERED: 'Không có môn học nào khớp từ khoá tìm kiếm.',
   CLEAR_FILTER: 'Xoá bộ lọc',
   SUBJECT_CREATE: 'Thêm môn học',
+  SUBJECT_CREATE_FIRST: 'Tạo môn học đầu tiên',
   SUBJECT_EDIT: 'Sửa môn học',
   SUBJECT_CODE: 'Mã môn học',
   SUBJECT_NAME: 'Tên môn học',

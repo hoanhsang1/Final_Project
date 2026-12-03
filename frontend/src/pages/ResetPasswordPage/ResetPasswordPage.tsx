@@ -8,8 +8,8 @@ import { AuthCard } from '../../components/AuthCard/AuthCard';
 import { PasswordResetError, resetPassword } from '../../features/auth/authApi';
 import { useFormState } from '../../hooks/useFormState';
 
-/** Độ dài tối thiểu của mật khẩu mới — khớp ràng buộc `D-31`/`D-33` (≥ 8). */
-const MIN_PASSWORD_LENGTH = 8;
+/** Độ dài tối thiểu của mật khẩu mới — khớp đăng ký (`RegisterPage`) và `D-31`. */
+const MIN_PASSWORD_LENGTH = 12;
 /** BCrypt chỉ dùng 72 byte đầu — chặn ở FE cho khớp BE. */
 const MAX_PASSWORD_LENGTH = 72;
 
@@ -130,7 +130,7 @@ export default function ResetPasswordPage() {
     <AuthCard
       activeTab="login"
       title="Đặt mật khẩu mới"
-      subtitle="Mật khẩu cần ít nhất 8 ký tự. Không dùng lại mật khẩu cũ."
+      subtitle={`Mật khẩu cần ít nhất ${MIN_PASSWORD_LENGTH} ký tự. Không dùng lại mật khẩu cũ.`}
     >
       <VStack gap={4}>
         <form onSubmit={handleSubmit} noValidate>

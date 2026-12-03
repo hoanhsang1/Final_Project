@@ -47,8 +47,6 @@ export default function LoginPage() {
 
   /** Lỗi từ backend / lỗi mạng, hiển thị inline trong form. */
   const [formError, setFormError] = useState<string | null>(null);
-  /** Thông báo khi đăng nhập OK nhưng vai trò chưa có trang tương ứng. */
-  const [notice, setNotice] = useState<string | null>(null);
 
   const form = useFormState<LoginFormValues>(
     { username: '', password: '' },
@@ -77,13 +75,7 @@ export default function LoginPage() {
         permissions: state.permissions,
         role: state.role,
       });
-      if (to) {
-        navigate(to);
-        return;
-      }
-      setNotice(
-        'Đăng nhập thành công, nhưng vai trò của bạn chưa có màn hình ở giai đoạn này. Vui lòng thử lại sau.',
-      );
+      navigate(to);
     },
     onError: (error: Error) => {
       // NFR-REL-001: lỗi thì hiển thị rõ, KHÔNG điều hướng, KHÔNG hiện thành công.
@@ -106,7 +98,6 @@ export default function LoginPage() {
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!form.validate()) return;
-    setNotice(null);
     // Backend không có trường "remember" — chỉ gửi 2 field contract yêu cầu.
     loginMutation.mutate({
       username: form.values.username.trim(),
@@ -217,17 +208,6 @@ export default function LoginPage() {
                 onDismiss={() => setFormError(null)}
               />
             )}
-            {notice && (
-              <Banner
-                status="warning"
-                title={notice}
-                collapsible={false}
-                role="status"
-                isDismissable
-                onDismiss={() => setNotice(null)}
-              />
-            )}
-
             <form onSubmit={handleSubmit} noValidate>
               <VStack gap={4}>
                 {/* Spec Figma ghi nhãn "Email"; BE/contract + tests hiện dùng

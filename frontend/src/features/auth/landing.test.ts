@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { landingPathFor } from './landing';
+import { areaPathFor, landingPathFor } from './landing';
 
 describe('landingPathFor', () => {
   it('SUPER_ADMIN vào console quản trị', () => {
@@ -48,15 +48,22 @@ describe('landingPathFor', () => {
     ).toBe('/co-so-vat-chat');
   });
 
-  it('TEACHER không có permission vẫn vào trang xem thử', () => {
+  it('tài khoản chưa gán quyền vào trang chủ để thấy hướng dẫn', () => {
     expect(
       landingPathFor({ backendRoles: ['TEACHER'], permissions: [], role: 'teacher' }),
-    ).toBe('/xem-thu/teacher');
-  });
-
-  it('vai trò chưa có màn hình thì không có đích', () => {
+    ).toBe('/trang-chu');
     expect(
       landingPathFor({ backendRoles: ['FACILITY_STAFF'], permissions: [], role: null }),
-    ).toBeNull();
+    ).toBe('/trang-chu');
+  });
+});
+
+describe('areaPathFor', () => {
+  it('trả null khi chưa có khu vực nào dùng được', () => {
+    expect(areaPathFor({ backendRoles: ['TEACHER'], permissions: [] })).toBeNull();
+  });
+
+  it('trả khu vực thật khi có quyền', () => {
+    expect(areaPathFor({ backendRoles: ['STAFF'], permissions: ['class.view'] })).toBe('/dao-tao');
   });
 });

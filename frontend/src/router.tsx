@@ -18,6 +18,7 @@ import OwnerConsoleLayout from './components/OwnerConsoleLayout/OwnerConsoleLayo
 import OwnerGuard from './components/OwnerGuard/OwnerGuard';
 import SessionWatcher from './components/SessionWatcher/SessionWatcher';
 import ForgotPasswordPage from './pages/ForgotPasswordPage/ForgotPasswordPage';
+import HomePage from './pages/HomePage/HomePage';
 import LoginPage from './pages/LoginPage/LoginPage';
 import NotFoundPage from './pages/NotFoundPage/NotFoundPage';
 import RegisterPage from './pages/RegisterPage/RegisterPage';
@@ -144,7 +145,7 @@ function AcademicIndexRedirect() {
     const firstMenuPath = getAcademicMenu(permissions, false, backendRoles)[0]?.path;
     return <Navigate to={firstMenuPath ?? '/dang-nhap'} replace />;
   }
-  return <Navigate to={to ?? '/dang-nhap'} replace />;
+  return <Navigate to={to} replace />;
 }
 
 /**
@@ -213,7 +214,10 @@ export const routes: RouteObject[] = [
     path: '/',
     element: <RootLayout />,
     children: [
-      { index: true, element: <Navigate to="/dang-nhap" replace /> },
+      // Đích của tên miền trần: người đã đăng nhập vào đúng khu vực của mình,
+      // người chưa đăng nhập mới thấy form đăng nhập.
+      { index: true, element: <HomePage /> },
+      { path: 'trang-chu', element: <HomePage />, handle: { title: 'Trang chủ' } },
       { path: 'dang-nhap', element: <LoginPage />, handle: { title: 'Đăng nhập' } },
       { path: 'dang-ky', element: <RegisterPage />, handle: { title: 'Đăng ký tổ chức' } },
       {

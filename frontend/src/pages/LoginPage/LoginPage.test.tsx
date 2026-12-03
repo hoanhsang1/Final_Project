@@ -75,7 +75,7 @@ it('có lối sang trang đăng ký tổ chức', () => {
   expect(screen.getByRole('link', { name: 'Đăng ký ngay' })).toHaveAttribute('href', '/dang-ky');
 });
 
-it('nhập đúng rồi bấm Đăng nhập thì gọi API và vào trang theo vai trò', async () => {
+it('nhập đúng rồi bấm Đăng nhập thì gọi API và vào trang chủ', async () => {
   mockLogin.mockResolvedValue({
     accessToken: fakeJwt({ userId: 'u1', username: 'gv', roles: ['TEACHER'] }),
     refreshToken: 'r1',
@@ -88,14 +88,12 @@ it('nhập đúng rồi bấm Đăng nhập thì gọi API và vào trang theo v
   await userEvent.type(screen.getByLabelText('Mật khẩu'), '123456');
   await userEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
-  // Đợi mutation chạy xong và điều hướng sang màn xem thử vai trò.
-  //
-  // Chờ đúng chữ của trang ĐÍCH (không chờ chữ có sẵn trên trang Đăng nhập) để không
-  // đua với React khi trang nguồn bị tháo khỏi DOM.
-  expect(await screen.findByText('Đã đăng nhập')).toBeInTheDocument();
+  // Tài khoản TEACHER trong fixture không mang quyền nào → trang chủ giải thích
+  // và có nút Đăng xuất, thay vì màn "Xin chào" của `/xem-thu`.
+  expect(await screen.findByText('Tài khoản chưa được gán quyền')).toBeInTheDocument();
   // TanStack Query truyền thêm context (QueryClient, meta) làm argument thứ 2 → chỉ so field đầu.
   expect(mockLogin).toHaveBeenCalledWith({ username: 'gv', password: '123456' }, expect.anything());
-  expect(router.state.location.pathname).toBe('/xem-thu/teacher');
+  expect(router.state.location.pathname).toBe('/trang-chu');
   expect(useAuthStore.getState().isAuthenticated).toBe(true);
   expect(useAuthStore.getState().mustChangePassword).toBe(false);
 });
@@ -113,7 +111,7 @@ it('nhập sai mật khẩu thì hiện lỗi, KHÔNG điều hướng (NFR-REL-
   expect(useAuthStore.getState().isAuthenticated).toBe(false);
 });
 
-it('đăng nhập thành công nhưng vai trò chưa có trang thì hiện thông báo, không crash', async () => {  mockLogin.mockResolvedValue({
+it('đăng nhập thành công nhưng chưa có quyền thì thấy lời giải thích ở trang chủ', async () => {  mockLogin.mockResolvedValue({
     accessToken: fakeJwt({ userId: 'u2', username: 'kt', roles: ['FACILITY_STAFF'] }),
     refreshToken: 'r2',
     tokenType: 'Bearer',
@@ -125,9 +123,9 @@ it('đăng nhập thành công nhưng vai trò chưa có trang thì hiện thôn
   await userEvent.type(screen.getByLabelText('Mật khẩu'), '123456');
   await userEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
-  expect(await screen.findByText(/chưa có màn hình|chưa hỗ trợ/i)).toBeInTheDocument();
-  expect(router.state.location.pathname).toBe('/dang-nhap');
-  // Vẫn coi là đã đăng nhập, chỉ là chưa biết vào trang nào.
+  expect(await screen.findByText('Tài khoản chưa được gán quyền')).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe('/trang-chu');
+  // Vẫn coi là đã đăng nhập, chỉ là chưa có khu vực nào dùng được.
   expect(useAuthStore.getState().isAuthenticated).toBe(true);
   expect(useAuthStore.getState().role).toBeNull();
 });

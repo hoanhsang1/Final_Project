@@ -1,50 +1,60 @@
 import { getAcademicMenu } from '../sprint4/academicMenu';
 import { canAccessFacilityArea, isOwnerRole } from './permissions';
-import { rolePreviewPath } from './roles';
 import type { RoleId } from './roles';
 
-export type LandingTarget = string | null;
+export type LandingTarget = string;
 
 /**
- * Đích sau đăng nhập / khi resolve index của `/dao-tao`.
+ * Khu vực làm việc thật của phiên hiện tại — `null` khi tài khoản chưa được
+ * gán quyền nào dùng được.
  *
- * File riêng (không gộp vào `permissions.ts`) vì `getAcademicMenu` đã import
- * `permissions.ts` — gộp lại sẽ tạo vòng import.
- *
- * Thứ tự ưu tiên: console quản trị → console tổ chức → xem thử (khi không có
- * permission nghiệp vụ nào) → khu vực có menu thực tế → CSVC → xem thử.
+ * Không trả `/trang-chu`: nơi gọi cần phân biệt "có khu vực" với "chưa có",
+ * nếu không sẽ thành vòng chuyển hướng `/trang-chu` → `/trang-chu`.
  */
-export function landingPathFor(state: {
+export function areaPathFor(state: {
   backendRoles: string[];
   permissions: string[];
-  role: RoleId | null;
-}): LandingTarget {
+}): string | null {
   if (state.backendRoles.includes('SUPER_ADMIN')) return '/quan-tri';
   if (isOwnerRole(state.backendRoles)) return '/to-chuc';
 
-  const preview = state.role ? rolePreviewPath(state.role) : null;
-  if (state.permissions.length === 0) return preview;
+  if (state.permissions.length === 0) return null;
 
   const hasAcademicMenu =
     getAcademicMenu(state.permissions, false, state.backendRoles).length > 0;
   if (hasAcademicMenu) return '/dao-tao';
   if (canAccessFacilityArea(state)) return '/co-so-vat-chat';
 
-  return preview;
+  return null;
 }
 
 /**
- * Đích của nút "Về trang chủ" cho người ĐÃ đăng nhập.
+ * Đích sau đăng nhập / khi resolve index của `/dao-tao`.
+ *
+ * Tài khoản chưa gán quyền đi `/trang-chu` để thấy lời giải thích có việc cần
+ * làm, thay vì màn "Bạn đang là …" của `/xem-thu` (không có gì để bấm tiếp).
+ *
+ * File riêng (không gộp vào `permissions.ts`) vì `getAcademicMenu` đã import
+ * `permissions.ts` — gộp lại sẽ tạo vòng import.
+ */
+export function landingPathFor(state: {
+  backendRoles: string[];
+  permissions: string[];
+  role: RoleId | null;
+}): LandingTarget {
+  return areaPathFor(state) ?? '/trang-chu';
+}
+
+/**
+ * Đích của mọi nút "Về trang chủ" cho người ĐÃ đăng nhập.
  *
  * Trước đây các guard điều hướng về `/`; route index lại chuyển thẳng
- * `/dang-nhap` nên người đã đăng nhập bấm xong lại thấy form đăng nhập. Dùng
- * chung `landingPathFor` để về đúng khu vực của vai trò (quản trị/tổ chức/đào
- * tạo/CSVC). Chỉ khi không xác định được khu vực nào mới về đăng nhập.
+ * `/dang-nhap` nên người đã đăng nhập bấm xong lại thấy form đăng nhập.
  */
 export function homePathFor(state: {
   backendRoles: string[];
   permissions: string[];
   role: RoleId | null;
 }): string {
-  return landingPathFor(state) ?? '/dang-nhap';
+  return landingPathFor(state);
 }

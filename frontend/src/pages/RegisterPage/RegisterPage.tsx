@@ -144,8 +144,8 @@ export default function RegisterPage() {
             description={
               <>
                 Tổ chức của bạn đang ở trạng thái <Text weight="semibold">Chờ duyệt</Text>. Admin hệ
-                thống sẽ xem xét và phê duyệt trong thời gian sớm nhất. Bạn sẽ nhận thông báo qua
-                email khi được duyệt.
+                thống sẽ xem xét và phê duyệt trong thời gian sớm nhất. Khi được duyệt, bạn đăng
+                nhập bằng tài khoản đã đăng ký để bắt đầu làm việc.
               </>
             }
             collapsible={false}

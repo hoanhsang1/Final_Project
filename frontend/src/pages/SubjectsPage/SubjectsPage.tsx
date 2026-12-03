@@ -274,7 +274,7 @@ export default function SubjectsPage() {
                       },
                     }
                   : canManage
-                    ? { label: MSG_ACADEMIC.SUBJECT_CREATE, onClick: openCreate }
+                    ? { label: MSG_ACADEMIC.SUBJECT_CREATE_FIRST, onClick: openCreate }
                     : undefined
               }
               compact

@@ -1,9 +1,10 @@
 import { Button, Drawer, DrawerHeader, Text } from '@astryxdesign/core';
 import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useState } from 'react';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useNavigate } from 'react-router-dom';
 import type { ConsoleMenuItem } from '../../features/admin/consoleMenu';
 import { logout } from '../../features/auth/authApi';
+import { homePathFor } from '../../features/auth/landing';
 import { useAuthStore } from '../../stores/authStore';
 import ConsoleMenu from '../ConsoleMenu/ConsoleMenu';
 import NotificationBell from '../NotificationBell/NotificationBell';
@@ -100,6 +101,10 @@ export default function ConsoleShell({
   const navigate = useNavigate();
   const username = useAuthStore((s) => s.username);
   const clearSession = useAuthStore((s) => s.clearSession);
+  const backendRoles = useAuthStore((s) => s.backendRoles);
+  const permissions = useAuthStore((s) => s.permissions);
+  const role = useAuthStore((s) => s.role);
+  const homePath = homePathFor({ backendRoles, permissions, role });
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
@@ -140,12 +145,14 @@ export default function ConsoleShell({
               className="mems-console__menu-button"
             />
           )}
-          <span className="mems-console__brand" aria-hidden="true">
-            <BrandMark />
-          </span>
-          <Text type="large" weight="semibold" className="mems-console__product">
-            {productName}
-          </Text>
+          <Link to={homePath} className="mems-console__home">
+            <span className="mems-console__brand" aria-hidden="true">
+              <BrandMark />
+            </span>
+            <Text type="large" weight="semibold" className="mems-console__product">
+              {productName}
+            </Text>
+          </Link>
           <span className="mems-console__header-divider" aria-hidden="true" />
           {/* Tên khu vực/module — không dùng H1 (H1 thuộc trang con). */}
           <Text type="body" color="secondary" className="mems-console__context">

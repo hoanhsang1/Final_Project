@@ -58,6 +58,10 @@ const DOTTED_TO_UPPERCASE: Readonly<Record<string, string>> = {
   'class.assign_teacher': 'CLASS_ASSIGN_TEACHER',
   'class.cancel': 'CLASS_CANCEL',
   'class.close_request': 'CLASS_CLOSE_REQUEST',
+  // BE phát `class.request_close` (`SchoolClassController`); FE cũ dùng
+  // `class.close_request`. Nhận cả hai để người có quyền không bị mất nút
+  // "Gửi yêu cầu đóng lớp".
+  'class.request_close': 'CLASS_CLOSE_REQUEST',
   // BE phát `class.approve_close` (PermissionCatalog); giữ thêm biến thể cũ
   // `class.close_approve` để token cũ vẫn được nhận.
   'class.approve_close': 'CLASS_CLOSE_APPROVE',
