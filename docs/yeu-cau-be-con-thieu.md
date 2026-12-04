@@ -39,6 +39,13 @@
   `app.password-reset.expose-token=true` để response 202 trả `resetToken` cho kiểm thử tự động —
   **không bật ở môi trường thật**. Cần B2 để gửi email thật.
 - **Contract FE khớp:** `{ email }` → 202; `{ token, new_password }` → 204.
+- **04/12 (sau rà soát):** đặt lại về **đúng mật khẩu cũ** trả 400 `PASSWORD_UNCHANGED`
+  (trước là `RESET_TOKEN_INVALID`, khiến người dùng tưởng liên kết hỏng); FE phân loại 400 theo
+  `code` nên chỉ mời "yêu cầu liên kết mới" khi thật sự là lỗi token.
+- **IP cho giới hạn tần suất:** mới đọc `X-Forwarded-For` khi
+  `app.http.trust-forwarded-headers=true` (mặc định `false`). Bật khi chạy sau gateway tin cậy;
+  bật sai chỗ thì client tự khai IP để né giới hạn đăng nhập/quên mật khẩu.
+- **Còn thiếu:** kênh email thật (B2) — hiện link chỉ nằm trong log server.
 
 ## B2. Gửi email
 
