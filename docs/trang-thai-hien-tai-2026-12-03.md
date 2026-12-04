@@ -9,7 +9,7 @@
 | Mục | Giá trị |
 |---|---|
 | Nhánh | `feat/combine-fe-be-all-in-one-20261128` |
-| HEAD | `676654d fix(register): go chu module ky thuat, cap nhat snapshot trang thai` |
+| HEAD code | `4b0289f fix(register): go chu module ky thuat, cap nhat snapshot trang thai` |
 | Remote | `origin/feat/combine-fe-be-all-in-one-20261128` |
 | Working tree | **sạch** — 5 commit rà soát "người dùng thật" đã commit, chưa push |
 
@@ -21,7 +21,7 @@
 | `7b5bca1` | Lịch/nháp lịch thân thiện: ngày VN, tên lớp–môn, khối tĩnh khi chỉ xem |
 | `f2fecb1` | CSVC: chọn thiết bị theo tên, xác nhận thao tác học vụ |
 | `aeaa25b` | Thống nhất ngày giờ theo giờ Việt Nam, empty state có hành động |
-| `676654d` | Màn Đăng ký bỏ chữ "module", cập nhật snapshot trạng thái |
+| `4b0289f` | Màn Đăng ký bỏ chữ "module", cập nhật snapshot trạng thái |
 
 ## 2. Kiểm chứng Frontend (2026-12-04)
 
