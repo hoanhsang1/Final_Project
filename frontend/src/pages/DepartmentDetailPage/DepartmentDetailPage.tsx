@@ -3,7 +3,6 @@ import {
   Badge,
   Banner,
   Button,
-  Code,
   HStack,
   paginateData,
   pixel,
@@ -51,6 +50,11 @@ function formatDate(value: string): string {
 /** BE không trả tên/username của nhân viên → định danh bằng `userId` rút gọn. */
 function shortId(value: string): string {
   return value.length > 8 ? `${value.slice(0, 8)}...` : value;
+}
+
+/** Ưu tiên họ tên, rồi tên đăng nhập, cuối cùng mới tới mã rút gọn. */
+function memberName(member: Member): string {
+  return member.fullName?.trim() || member.username?.trim() || shortId(member.userId);
 }
 
 /**
@@ -205,7 +209,7 @@ export default function DepartmentDetailPage() {
       key: 'userId',
       header: MSG_MEM.USER_ID,
       width: proportional(1, { minWidth: 140 }),
-      renderCell: (member) => <Code>{shortId(member.userId)}</Code>,
+      renderCell: (member) => <Text>{memberName(member)}</Text>,
     },
     {
       key: 'role',
@@ -248,14 +252,14 @@ export default function DepartmentDetailPage() {
             variant="ghost"
             size="sm"
             label={MSG_MEM.CHANGE_POSITIONS}
-            aria-label={`${MSG_MEM.CHANGE_POSITIONS} ${shortId(member.userId)}`}
+            aria-label={`${MSG_MEM.CHANGE_POSITIONS} ${memberName(member)}`}
             onClick={() => openChangePositions(member)}
           />
           <Button
             variant="ghost"
             size="sm"
             label={MSG_MEM.REMOVE}
-            aria-label={`${MSG_MEM.REMOVE} ${shortId(member.userId)}`}
+            aria-label={`${MSG_MEM.REMOVE} ${memberName(member)}`}
             onClick={() => setPendingRemove(member)}
           />
         </HStack>
@@ -338,7 +342,7 @@ export default function DepartmentDetailPage() {
 
       <TempPasswordModal
         open={tempOpen}
-        username={tempData?.member.userId ?? ''}
+        username={tempData?.member.username ?? ''}
         password={tempData?.temporaryPassword ?? ''}
         onClose={() => {
           setTempOpen(false);
@@ -355,7 +359,7 @@ export default function DepartmentDetailPage() {
         title={MSG_MEM.REMOVE_CONFIRM_TITLE}
         description={
           pendingRemove
-            ? `Nhân viên "${shortId(pendingRemove.userId)}" sẽ bị gỡ khỏi phòng ban. ${MSG_MEM.REMOVE_CONFIRM}`
+            ? `Nhân viên "${memberName(pendingRemove)}" sẽ bị gỡ khỏi phòng ban. ${MSG_MEM.REMOVE_CONFIRM}`
             : ''
         }
         cancelLabel={MSG_OWNER.CANCEL}

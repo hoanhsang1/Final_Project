@@ -33,6 +33,10 @@ export interface Permission {
 /** `MemberResponse` — nhân viên trong một phòng ban. */
 export interface Member {
   userId: string;
+  /** Tên đăng nhập; BE có thể trả `null` với dữ liệu cũ. */
+  username: string | null;
+  /** Họ tên đầy đủ từ hồ sơ nhân sự; `null` khi chưa có hồ sơ. */
+  fullName: string | null;
   departmentId: string;
   /** `OWNER` | `MANAGER` | `STAFF` — do BE quyết định, FE không tự suy ra. */
   role: string;

@@ -81,7 +81,7 @@ export const MSG_MEM = {
   NOT_FOUND_HINT: 'Phòng ban có thể đã bị xoá, hoặc bạn không có quyền xem.',
   ADD: 'Thêm nhân viên',
   ADD_TITLE: 'Thêm nhân viên vào phòng ban',
-  USER_ID: 'Mã nhân viên',
+  USER_ID: 'Nhân viên',
   USERNAME: 'Tên đăng nhập',
   EMAIL: 'Email',
   ROLE: 'Vai trò trong phòng ban',

@@ -73,7 +73,7 @@ class ResignationServiceTest {
         when(requests.requireForUpdate(REQUEST_ID, ORG, DEPT)).thenReturn(pending());
         when(requests.require(anyString(), anyString(), anyString())).thenReturn(pending());
         when(members.require(EMPLOYEE, ORG, DEPT, true)).thenReturn(new MemberResponse(
-            EMPLOYEE, "emp.user", DEPT, "STAFF", "ACTIVE", APPROVER, Instant.now(),
+            EMPLOYEE, "emp.user", "Emp User", DEPT, "STAFF", "ACTIVE", APPROVER, Instant.now(),
             Set.of(), Set.of()));
         when(teachers.activeClassCount(EMPLOYEE, ORG)).thenReturn(2L);
     }
@@ -182,7 +182,7 @@ class ResignationServiceTest {
     void createSelfUsesCallerIdentity() {
         when(members.findDepartmentId(APPROVER, ORG)).thenReturn(java.util.Optional.of(DEPT));
         when(members.require(APPROVER, ORG, DEPT, true)).thenReturn(new MemberResponse(
-            APPROVER, "self.user", DEPT, "STAFF", "ACTIVE", null, Instant.now(),
+            APPROVER, "self.user", "Self User", DEPT, "STAFF", "ACTIVE", null, Instant.now(),
             Set.of(), Set.of()));
         when(approval.approverIds(ORG, DEPT, APPROVER, APPROVER)).thenReturn(Set.of("head-1"));
 

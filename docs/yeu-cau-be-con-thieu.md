@@ -2,7 +2,7 @@
 
 > Lập ngày **2026-12-01**, đối chiếu trên nhánh `feat/combine-fe-be-all-in-one-20261128`
 > (HEAD `f01d4d2`). Mỗi mục ghi rõ: FE đang có gì, BE cần bổ sung gì, bằng chứng trong code,
-> và mức ưu tiên. **Không mục nào trong file này đã được sửa ở BE** — chỉ ghi nhận.
+> và mức ưu tiên. Cập nhật 04/12/2026: **B1 đã có endpoint ở BE**, các mục khác vẫn chỉ ghi nhận.
 >
 > Bản gửi BE: `D:\Đồ án tốt nghiệp\YEU-CAU-BE-CON-THIEU-2026-12-01.md` (nội dung tương đương).
 
@@ -10,7 +10,7 @@
 
 | # | Hạng mục | Ưu tiên | Ảnh hưởng FE |
 |---|---|---|---|
-| B1 | `POST /auth/forgot-password` và `POST /auth/reset-password` | Cao | 2 màn `/quen-mat-khau`, `/dat-lai-mat-khau` hiện chỉ là UI |
+| B1 | `POST /auth/forgot-password` và `POST /auth/reset-password` | **Đã có (04/12)** — chưa có SMTP | 2 màn `/quen-mat-khau`, `/dat-lai-mat-khau` đã gọi được BE; cần kênh email thật để gửi link |
 | B2 | Gửi email (mật khẩu tạm, duyệt/từ chối tổ chức, reset) | Cao | FE có `notifyEmail` nhưng BE không gửi mail |
 | B3 | `gender`, `version` (optimistic lock), lịch sử thay đổi, lớp quá khứ của học sinh | Trung bình | Hồ sơ học sinh thiếu trường, không cảnh báo ghi đè |
 | B4 | `GET .../equipment/{id}/status-log` (lịch sử trạng thái thiết bị) | Trung bình | FR-EQP-005 chưa có màn |
@@ -23,19 +23,22 @@
 
 ---
 
-## B1. Forgot / reset password self-service
+## B1. Forgot / reset password self-service — đã có endpoint (04/12/2026)
 
 - **FE đang có:** `frontend/src/pages/ForgotPasswordPage/`, `ResetPasswordPage/`, route
   `/quen-mat-khau`, `/dat-lai-mat-khau`, gọi `POST /api/v1/auth/forgot-password` và
   `/api/v1/auth/reset-password`.
-- **BE hiện có:** chỉ `POST /api/v1/auth/change-password`
-  (`backend/IdentityService/.../controller/PasswordController.java`) và reset do quản trị
-  (`AccountController#reset-password`, `InternalAccountController#reset-password`,
-  `DepartmentMemberController#reset-password`).
-- **Thiếu:** 2 endpoint self-service + token dùng một lần (`password_reset_token` có bảng nhưng
-  chưa có luồng phát hành/tiêu thụ qua API).
-- **FE cần từ BE:** contract request/response, TTL token, mã lỗi (email không tồn tại, token hết
-  hạn, token đã dùng), và có trả 200 "đã gửi" kể cả khi email không tồn tại hay không (chống dò).
+- **BE đã thêm (04/12):** `PasswordController` có `POST /forgot-password` (202, luôn trung tính
+  kể cả khi email không tồn tại) và `POST /reset-password` (204; token sai/hết hạn/đã dùng → 400
+  `RESET_TOKEN_INVALID`; quá nhiều yêu cầu → 429 `PASSWORD_RESET_RATE_LIMITED`).
+- **Luồng token:** sinh token ngẫu nhiên, chỉ lưu SHA-256 vào `password_reset_token`; TTL mặc định
+  30 phút (`app.password-reset.ttl-minutes`); dùng xong vô hiệu mọi token còn sống của tài khoản và
+  thu hồi refresh token; không cho đặt lại về đúng mật khẩu cũ.
+- **Kênh gửi link:** **chưa có SMTP**. Mặc định ghi link vào log server
+  (`app.password-reset.log-link=true`). Môi trường phát triển có thể bật
+  `app.password-reset.expose-token=true` để response 202 trả `resetToken` cho kiểm thử tự động —
+  **không bật ở môi trường thật**. Cần B2 để gửi email thật.
+- **Contract FE khớp:** `{ email }` → 202; `{ token, new_password }` → 204.
 
 ## B2. Gửi email
 

@@ -60,7 +60,7 @@ class MemberServiceOffboardingTest {
         when(actor.orgId()).thenReturn(ORG);
         when(actor.userId()).thenReturn(ACTOR_ID);
         when(members.require(USER, ORG, DEPT, true)).thenReturn(new MemberResponse(
-            USER, "emp.user", DEPT, "STAFF", "ACTIVE", ACTOR_ID, Instant.now(),
+            USER, "emp.user", "Emp User", DEPT, "STAFF", "ACTIVE", ACTOR_ID, Instant.now(),
             Set.of(), Set.of()));
         when(delegations.revokeAllForDelegate(ORG, USER, ACTOR_ID, "Gỡ nhân sự"))
             .thenReturn(List.of("delegation-1"));

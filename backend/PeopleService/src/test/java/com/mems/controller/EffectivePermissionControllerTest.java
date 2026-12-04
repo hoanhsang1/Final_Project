@@ -88,7 +88,7 @@ class EffectivePermissionControllerTest {
     void authorizedViewerReadsMemberPermissions() {
         when(actor.orgId()).thenReturn("org-1");
         when(members.require("user-2", "org-1", "dept-1", false)).thenReturn(new MemberResponse(
-            "user-2", "nhanvien02", "dept-1", "STAFF", "ACTIVE", "owner-1", Instant.now(),
+            "user-2", "nhanvien02", "Nhan vien 02", "dept-1", "STAFF", "ACTIVE", "owner-1", Instant.now(),
             Set.of("pos-staff"), Set.of("employee.view")));
         when(effectivePermissions.resolve("org-1", "user-2", "dept-1"))
             .thenReturn(new EffectivePermissionsService.EffectivePermissions(

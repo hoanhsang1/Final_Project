@@ -36,14 +36,18 @@ public class MemberRepository {
 
     public MemberResponse require(String id, String orgId, String departmentId, boolean lock) {
         var rows = jdbc.query("""
-            SELECT user_id, username, department_id, role, status, appointed_by, appointed_at
-            FROM department_member WHERE user_id=? AND org_id=? AND department_id=?
+            SELECT dm.user_id, dm.username, sp.full_name, dm.department_id, dm.role,
+                   dm.status, dm.appointed_by, dm.appointed_at
+            FROM department_member dm
+            LEFT JOIN staff_profile sp ON sp.user_id=dm.user_id AND sp.org_id=dm.org_id
+            WHERE dm.user_id=? AND dm.org_id=? AND dm.department_id=?
             """ + (lock ? " FOR UPDATE" : ""),
             (rs, n) -> {
                 Set<String> effective = effectivePermissions.resolve(orgId, id, departmentId).permissions();
                 return new MemberResponse(
                     rs.getString("user_id"),
                     rs.getString("username"),
+                    rs.getString("full_name"),
                     rs.getString("department_id"),
                     rs.getString("role"),
                     rs.getString("status"),

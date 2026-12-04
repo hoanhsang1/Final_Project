@@ -70,7 +70,7 @@ class TransferServiceTest {
                 Set.of("employee.approve_transfer"), Map.of()));
         when(transfers.currentDepartment(ORG, "emp-1")).thenReturn(Optional.of("dept-old"));
         when(members.require("emp-1", ORG, "dept-old", true)).thenReturn(
-            new MemberResponse("emp-1", "emp-user", "dept-old", "STAFF", "ACTIVE",
+            new MemberResponse("emp-1", "emp-user", "Emp User", "dept-old", "STAFF", "ACTIVE",
                 "owner-1", Instant.now(), Set.of(), Set.of()));
         when(reassignments.flagAndNotify(ORG, "emp-1", "Giáo viên được chuyển phòng ban"))
             .thenReturn(1);

@@ -34,6 +34,10 @@ public enum ErrorCode {
         "Only unused provisioned accounts may be rolled back"),
     LOGIN_RATE_LIMITED(1133, HttpStatus.TOO_MANY_REQUESTS,
         "Too many login attempts. Please try again later."),
+    PASSWORD_RESET_RATE_LIMITED(1136, HttpStatus.TOO_MANY_REQUESTS,
+        "Bạn đã yêu cầu đặt lại mật khẩu quá nhiều lần. Vui lòng thử lại sau."),
+    RESET_TOKEN_INVALID(1135, HttpStatus.BAD_REQUEST,
+        "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn"),
 
     // Tổ chức
     ORGANIZATION_REQUIRED(1108, HttpStatus.FORBIDDEN, "Organization is required"),
@@ -87,7 +91,8 @@ public enum ErrorCode {
     APPOINTED_BY_REQUIRED(1220, HttpStatus.BAD_REQUEST, "appointedBy is required"),
     ROLE_INVALID_PATTERN(1221, HttpStatus.BAD_REQUEST, "Role must be MANAGER or STAFF"),
     NEW_PASSWORD_REQUIRED(1222, HttpStatus.BAD_REQUEST, "New password is required"),
-    TEMPORARY_PASSWORD_REQUIRED(1223, HttpStatus.BAD_REQUEST, "Temporary password is required");
+    TEMPORARY_PASSWORD_REQUIRED(1223, HttpStatus.BAD_REQUEST, "Temporary password is required"),
+    RESET_TOKEN_REQUIRED(1224, HttpStatus.BAD_REQUEST, "Reset token is required");
 
     private final int code;
     private final HttpStatus status;
