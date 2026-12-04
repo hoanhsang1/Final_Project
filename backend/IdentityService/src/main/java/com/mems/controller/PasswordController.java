@@ -3,6 +3,7 @@ package com.mems.controller;
 import com.mems.dto.ChangePasswordRequest;
 import com.mems.dto.ForgotPasswordRequest;
 import com.mems.dto.ResetPasswordRequest;
+import com.mems.security.ClientIpResolver;
 import com.mems.service.PasswordChangeService;
 import com.mems.service.PasswordResetService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,10 +21,15 @@ import java.util.Map;
 public class PasswordController {
     private final PasswordChangeService changeService;
     private final PasswordResetService resetService;
+    private final ClientIpResolver clientIpResolver;
 
-    public PasswordController(PasswordChangeService changeService, PasswordResetService resetService) {
+    public PasswordController(
+            PasswordChangeService changeService,
+            PasswordResetService resetService,
+            ClientIpResolver clientIpResolver) {
         this.changeService = changeService;
         this.resetService = resetService;
+        this.clientIpResolver = clientIpResolver;
     }
 
     @PostMapping("/change-password") @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -39,7 +45,7 @@ public class PasswordController {
     public ResponseEntity<Map<String, Object>> forgotPassword(
             @Valid @RequestBody ForgotPasswordRequest request,
             HttpServletRequest http) {
-        String resetToken = resetService.request(request.email(), clientIp(http));
+        String resetToken = resetService.request(request.email(), clientIpResolver.resolve(http));
         // Chỉ có token khi bật app.password-reset.expose-token (môi trường phát triển).
         Map<String, Object> body = resetToken == null
             ? Map.of()
@@ -47,16 +53,15 @@ public class PasswordController {
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(body);
     }
 
-    /** Đặt mật khẩu mới bằng token một lần. Token sai/hết hạn/đã dùng → 400. */
+    /**
+     * Đặt mật khẩu mới bằng token một lần.
+     *
+     * <p>400 `RESET_TOKEN_INVALID` khi token sai/hết hạn/đã dùng; 400
+     * `PASSWORD_UNCHANGED`/`PASSWORD_TOO_SHORT`/`PASSWORD_TOO_LONG` khi mật khẩu
+     * không đạt chính sách — FE dựa vào `code` để hiện đúng lời nhắc.</p>
+     */
     @PostMapping("/reset-password") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
         resetService.reset(request.token(), request.new_password());
-    }
-
-    private static String clientIp(HttpServletRequest http) {
-        String forwarded = http.getHeader("X-Forwarded-For");
-        return forwarded != null && !forwarded.isBlank()
-            ? forwarded.split(",")[0].trim()
-            : http.getRemoteAddr();
     }
 }

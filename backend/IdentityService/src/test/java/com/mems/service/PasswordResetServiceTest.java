@@ -163,7 +163,7 @@ class PasswordResetServiceTest {
         assertThatThrownBy(() -> service.reset("raw-token", "OldPassword123"))
             .isInstanceOf(AppException.class)
             .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
-                .isEqualTo(ErrorCode.RESET_TOKEN_INVALID));
+                .isEqualTo(ErrorCode.PASSWORD_UNCHANGED));
 
         verify(jdbc, never()).update(startsWith("UPDATE account SET password_hash"), any(), any());
     }

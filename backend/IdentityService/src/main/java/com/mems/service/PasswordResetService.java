@@ -29,7 +29,9 @@ import java.util.Map;
  *       lưu SHA-256 ({@code token_hash}) nên đọc DB cũng không dùng lại được.</li>
  *   <li>Mỗi token dùng một lần: đổi mật khẩu xong đánh dấu {@code used_at} cho
  *       mọi token còn sống của tài khoản và thu hồi refresh token.</li>
- *   <li>Token sai/hết hạn/đã dùng đều trả cùng một lỗi 400 để không lộ lý do.</li>
+ *   <li>Token sai/hết hạn/đã dùng đều trả cùng một lỗi 400 để không lộ lý do;
+ *       riêng "mật khẩu mới trùng mật khẩu cũ" trả {@code PASSWORD_UNCHANGED}
+ *       để người dùng sửa đúng ô thay vì tưởng liên kết hỏng.</li>
  * </ul>
  */
 @Service
@@ -129,9 +131,10 @@ public class PasswordResetService {
             throw new AppException(ErrorCode.RESET_TOKEN_INVALID);
         }
         if (encoder.matches(newPassword, hashes.get(0))) {
-            // Dùng lại đúng mật khẩu cũ: báo như token không còn hiệu lực để không
-            // vô tình xác nhận mật khẩu hiện tại.
-            throw new AppException(ErrorCode.RESET_TOKEN_INVALID);
+            // Dùng lại đúng mật khẩu cũ: báo đúng lý do để người dùng không tưởng
+            // liên kết hỏng. Người có token đã chứng minh quyền với hộp thư, nên
+            // câu này không mở thêm đường dò mật khẩu.
+            throw new AppException(ErrorCode.PASSWORD_UNCHANGED);
         }
 
         int updated = jdbc.update(

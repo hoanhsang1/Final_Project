@@ -10,6 +10,7 @@ import com.mems.dto.LogoutRequest;
 import com.mems.dto.RefreshTokenRequest;
 import com.mems.service.impl.IAuthService;
 import com.mems.dto.RegisterOrganizationRequest;
+import com.mems.security.ClientIpResolver;
 import com.mems.service.OrganizationRegistrationService;
 import java.util.Map;
 
@@ -35,6 +36,9 @@ public class AuthController {
     @Autowired
     private OrganizationRegistrationService registrationService;
 
+    @Autowired
+    private ClientIpResolver clientIpResolver;
+
     @GetMapping("/test")
     public ResponseEntity<ApiResponse<Void>> getMethodName() {
         return ResponseEntity.ok(ApiResponse.success("Identity Service is running", null));
@@ -46,11 +50,7 @@ public class AuthController {
         @Valid @RequestBody LoginRequest request,
         jakarta.servlet.http.HttpServletRequest http
     ) {
-        String forwarded = http.getHeader("X-Forwarded-For");
-        String clientIp = forwarded != null && !forwarded.isBlank()
-                ? forwarded.split(",")[0].trim()
-                : http.getRemoteAddr();
-        return ResponseEntity.ok(authService.login(request, clientIp));
+        return ResponseEntity.ok(authService.login(request, clientIpResolver.resolve(http)));
     }
     
     
