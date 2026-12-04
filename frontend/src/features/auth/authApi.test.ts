@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { ApiError } from '../platform/errorCodes';
-import { changePassword, getAuthErrorMessage, login } from './authApi';
+import { changePassword, getAuthErrorMessage, login, resetPassword } from './authApi';
 
 /**
  * Mock tầng HTTP (axios client) để test riêng logic của authApi,
@@ -169,5 +169,46 @@ describe('getAuthErrorMessage', () => {
   it('trả về thông báo mặc định khi response không có body lỗi', () => {
     const err = { isAxiosError: true, response: { status: 500, data: null } };
     expect(getAuthErrorMessage(err)).toBe('Đã xảy ra lỗi. Vui lòng thử lại.');
+  });
+});
+
+describe('resetPassword — phân loại lỗi 400', () => {
+  it('PASSWORD_UNCHANGED: báo trùng mật khẩu cũ, không mời xin liên kết mới', async () => {
+    mockPost.mockRejectedValue(
+      axiosLikeError(400, { success: false, code: 'PASSWORD_UNCHANGED', message: 'x', data: null }),
+    );
+
+    await expect(resetPassword('token', 'OldPassword123')).rejects.toMatchObject({
+      kind: 'unchanged',
+      message: 'Mật khẩu mới phải khác mật khẩu hiện tại.',
+    });
+  });
+
+  it('PASSWORD_TOO_SHORT: báo lỗi chính sách mật khẩu, không phải liên kết hỏng', async () => {
+    mockPost.mockRejectedValue(
+      axiosLikeError(400, { success: false, code: 'PASSWORD_TOO_SHORT', message: 'x', data: null }),
+    );
+
+    await expect(resetPassword('token', 'short')).rejects.toMatchObject({
+      kind: 'invalid-password',
+    });
+  });
+
+  it('RESET_TOKEN_INVALID: coi là liên kết hết hạn/không hợp lệ', async () => {
+    mockPost.mockRejectedValue(
+      axiosLikeError(400, { success: false, code: 'RESET_TOKEN_INVALID', message: 'x', data: null }),
+    );
+
+    await expect(resetPassword('token', 'NewPassword123')).rejects.toMatchObject({
+      kind: 'expired',
+    });
+  });
+
+  it('400 không có code: vẫn coi là liên kết hết hạn', async () => {
+    mockPost.mockRejectedValue(axiosLikeError(400, { success: false, message: 'x', data: null }));
+
+    await expect(resetPassword('token', 'NewPassword123')).rejects.toMatchObject({
+      kind: 'expired',
+    });
   });
 });

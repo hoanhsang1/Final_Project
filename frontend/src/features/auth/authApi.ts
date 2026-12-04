@@ -147,14 +147,25 @@ function getRegisterErrorMessage(error: unknown): string {
  * Lỗi của luồng quên / đặt lại mật khẩu — tách `kind` để màn hình biết có nên
  * mời người dùng "yêu cầu liên kết mới" hay không.
  *
- * - `expired`: token sai/hết hạn (HTTP 400) → phải xin liên kết khác.
- * - `unavailable`: endpoint chưa có ở BE (HTTP 404) → nói thật là chưa dùng được,
- *   KHÔNG giả thành công (`NFR-REL-001`).
+ * - `expired`: token sai/hết hạn/đã dùng (HTTP 400, code `RESET_TOKEN_INVALID`)
+ *   → phải xin liên kết khác.
+ * - `unchanged`: mật khẩu mới trùng mật khẩu hiện tại (`PASSWORD_UNCHANGED`) →
+ *   sửa ngay trong form, không phải xin liên kết mới.
+ * - `invalid-password`: BE từ chối vì chính sách mật khẩu → sửa ngay trong form.
+ * - `unavailable`: endpoint chưa có ở môi trường đang chạy (HTTP 404) → nói thật
+ *   là chưa dùng được, KHÔNG giả thành công (`NFR-REL-001`).
  * - `rate-limited`: quá nhiều yêu cầu (HTTP 429).
  * - `network`: không kết nối được máy chủ.
  */
 export class PasswordResetError extends Error {
-  readonly kind: 'expired' | 'unavailable' | 'rate-limited' | 'network' | 'unknown';
+  readonly kind:
+    | 'expired'
+    | 'unchanged'
+    | 'invalid-password'
+    | 'unavailable'
+    | 'rate-limited'
+    | 'network'
+    | 'unknown';
 
   constructor(
     kind: PasswordResetError['kind'],
@@ -193,6 +204,24 @@ function toPasswordResetError(error: unknown): PasswordResetError {
     );
   }
   if (status === 400) {
+    // 400 không chỉ có nghĩa "token hỏng": BE còn dùng 400 cho chính sách mật
+    // khẩu. Phân biệt theo `code` để không mời người dùng xin liên kết mới khi
+    // thứ duy nhất sai là mật khẩu họ vừa gõ.
+    const code = getApiCode(error);
+    if (code === 'PASSWORD_UNCHANGED') {
+      return new PasswordResetError('unchanged', 'Mật khẩu mới phải khác mật khẩu hiện tại.');
+    }
+    if (
+      code === 'PASSWORD_TOO_SHORT' ||
+      code === 'PASSWORD_TOO_LONG' ||
+      code === 'NEW_PASSWORD_INVALID' ||
+      code === 'INVALID_KEY'
+    ) {
+      return new PasswordResetError(
+        'invalid-password',
+        'Mật khẩu mới không hợp lệ. Vui lòng nhập từ 12 ký tự và tối đa 72 byte.',
+      );
+    }
     return new PasswordResetError(
       'expired',
       'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn. Vui lòng yêu cầu liên kết mới.',
@@ -224,7 +253,8 @@ function toPasswordResetError(error: unknown): PasswordResetError {
  * không tồn tại (chống dò tài khoản). FE vì thế luôn hiện cùng một thông báo
  * trung tính, không xác nhận email có trong hệ thống hay không.
  *
- * BE chưa có endpoint → 404 → `PasswordResetError.kind = 'unavailable'`.
+ * BE trả 202 kể cả khi email không tồn tại; 404 (môi trường chưa triển khai)
+ * thành `PasswordResetError.kind = 'unavailable'`.
  */
 export async function requestPasswordReset(email: string): Promise<void> {
   try {

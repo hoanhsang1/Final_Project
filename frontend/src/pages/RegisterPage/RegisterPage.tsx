@@ -17,6 +17,7 @@ import type { FormEvent } from 'react';
 import { AppLink } from '../../components/AppLink/AppLink';
 import { AuthCard } from '../../components/AuthCard/AuthCard';
 import { register } from '../../features/auth/authApi';
+import { MIN_PASSWORD_LENGTH, validatePassword } from '../../features/auth/passwordPolicy';
 import type { OrgType, RegisterRequest } from '../../features/auth/types';
 import { MSG_MOD } from '../../features/admin/adminMessages';
 import {
@@ -34,8 +35,7 @@ const ORG_TYPE_OPTIONS: { value: OrgType; label: string }[] = [
   { value: 'CENTER', label: 'Trung tâm' },
 ];
 
-/** Giới hạn độ dài mật khẩu — khớp ràng buộc đăng ký của BE. */
-const MIN_PASSWORD_LENGTH = 12;
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Form values phía FE — field name có thể khác contract BE, sẽ map lại trong handleSubmit. */
@@ -102,12 +102,7 @@ export default function RegisterPage() {
         if (!value.trim()) return 'Vui lòng nhập email';
         return EMAIL_PATTERN.test(value.trim()) ? undefined : 'Email không hợp lệ';
       },
-      password: (value) => {
-        if (!value) return 'Vui lòng nhập mật khẩu';
-        return value.length >= MIN_PASSWORD_LENGTH
-          ? undefined
-          : `Mật khẩu tối thiểu ${MIN_PASSWORD_LENGTH} ký tự`;
-      },
+      password: (value) => validatePassword(value),
       confirmPassword: (value, values) => {
         if (!value) return 'Vui lòng nhập lại mật khẩu';
         return value === values.password ? undefined : 'Mật khẩu nhập lại không khớp';

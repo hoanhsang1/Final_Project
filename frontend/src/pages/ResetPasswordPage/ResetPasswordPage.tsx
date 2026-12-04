@@ -6,12 +6,8 @@ import { useSearchParams } from 'react-router-dom';
 import { AppLink } from '../../components/AppLink/AppLink';
 import { AuthCard } from '../../components/AuthCard/AuthCard';
 import { PasswordResetError, resetPassword } from '../../features/auth/authApi';
+import { MIN_PASSWORD_LENGTH, validatePassword } from '../../features/auth/passwordPolicy';
 import { useFormState } from '../../hooks/useFormState';
-
-/** Độ dài tối thiểu của mật khẩu mới — khớp đăng ký (`RegisterPage`) và `D-31`. */
-const MIN_PASSWORD_LENGTH = 12;
-/** BCrypt chỉ dùng 72 byte đầu — chặn ở FE cho khớp BE. */
-const MAX_PASSWORD_LENGTH = 72;
 
 type ResetPasswordValues = {
   newPassword: string;
@@ -29,8 +25,9 @@ type ResetPasswordValues = {
  * khi token hết hạn) · **success** (`Banner` xanh) · nhánh thiếu token.
  * No-permission không áp dụng — màn công khai.
  *
- * ⚠️ BE chưa có endpoint `D-33` → 404 → hiện "chức năng chưa sẵn sàng",
- * KHÔNG giả thành công (`NFR-REL-001`).
+ * BE đã có `POST /api/v1/auth/reset-password` (`D-33`): 204 khi thành công,
+ * 400 khi token sai/hết hạn/đã dùng. Nhánh 404 vẫn hiện "chức năng chưa sẵn
+ * sàng", KHÔNG giả thành công (`NFR-REL-001`).
  */
 export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -44,13 +41,8 @@ export default function ResetPasswordPage() {
     {
       newPassword: (value) => {
         if (!value) return 'Vui lòng nhập mật khẩu mới';
-        if (value.length < MIN_PASSWORD_LENGTH) {
-          return `Mật khẩu cần ít nhất ${MIN_PASSWORD_LENGTH} ký tự`;
-        }
-        if (value.length > MAX_PASSWORD_LENGTH) {
-          return `Mật khẩu không được vượt quá ${MAX_PASSWORD_LENGTH} ký tự`;
-        }
-        return undefined;
+        // Cùng chính sách với đăng ký: 12 ký tự, tối đa 72 **byte** UTF-8.
+        return validatePassword(value);
       },
       confirmPassword: (value, values) => {
         if (!value) return 'Vui lòng nhập lại mật khẩu';
@@ -176,7 +168,9 @@ export default function ResetPasswordPage() {
               />
             )}
 
-            {formError?.kind === 'expired' && (
+            {/* Chỉ lỗi liên kết/token mới cần xin liên kết mới; mật khẩu trùng cũ
+                hay sai chính sách thì sửa ngay trong form. */}
+            {(formError?.kind === 'expired' || formError?.kind === 'unavailable') && (
               <HStack justify="center">
                 <AppLink to="/quen-mat-khau" type="body" weight="medium">
                   Yêu cầu liên kết mới

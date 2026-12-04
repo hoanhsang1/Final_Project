@@ -24,8 +24,9 @@ type ForgotPasswordValues = {
  * **success** (`Banner` xanh "Kiểm tra email"). Không có empty/no-permission —
  * màn công khai, không cần dữ liệu để hiển thị.
  *
- * ⚠️ BE chưa có endpoint `D-32` → bấm gửi sẽ ra banner "chức năng chưa sẵn
- * sàng", KHÔNG giả thành công (`NFR-REL-001`).
+ * BE đã có `POST /api/v1/auth/forgot-password` (`D-32`, luôn 202). Nhánh 404
+ * (endpoint chưa triển khai ở môi trường nào đó) vẫn hiện banner "chức năng chưa
+ * sẵn sàng" chứ KHÔNG giả thành công (`NFR-REL-001`).
  */
 export default function ForgotPasswordPage() {
   const [sentTo, setSentTo] = useState<string | null>(null);
