@@ -41,7 +41,7 @@ describe('RegisterPage — danh mục module (N-01, N-02)', () => {
 
     renderPage();
 
-    expect(await screen.findByText('Chưa có module nào để chọn')).toBeInTheDocument();
+    expect(await screen.findByText('Chưa có chức năng nào để chọn')).toBeInTheDocument();
     // `Button` của Astryx đánh dấu khoá bằng `aria-disabled`, KHÔNG dùng attribute
     // `disabled` native (xem `docs/ui-conventions.md` §6.11) → không dùng `toBeDisabled()`.
     expect(screen.getByRole('button', { name: 'Gửi đăng ký' })).toHaveAttribute(

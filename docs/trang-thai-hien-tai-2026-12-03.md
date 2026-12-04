@@ -9,15 +9,21 @@
 | Mục | Giá trị |
 |---|---|
 | Nhánh | `feat/combine-fe-be-all-in-one-20261128` |
-| HEAD | `f01d4d2 test(router): cap nhat ki vong owner bi chan /dao-tao` (chưa commit gì thêm) |
+| HEAD | `676654d fix(register): go chu module ky thuat, cap nhat snapshot trang thai` |
 | Remote | `origin/feat/combine-fe-be-all-in-one-20261128` |
-| Working tree | **bẩn** — 152 đường dẫn thay đổi (FE + `docs/`), chưa commit/push |
+| Working tree | **sạch** — 5 commit rà soát "người dùng thật" đã commit, chưa push |
 
-Thay đổi chưa commit nằm trong 3 nhóm: (a) đợt rà soát "người dùng thật" 02/12,
-(b) đợt rà soát UI 03/12 (định dạng ngày giờ, empty state khi lọc, chính tả "Huỷ"),
-(c) kiểm thử hộp đen 03/12 (cổng mật khẩu tạm, câu lỗi tải dữ liệu).
+5 commit của đợt này:
 
-## 2. Kiểm chứng Frontend (2026-12-03)
+| Commit | Nội dung |
+|---|---|
+| `e1017a9` | Trang chủ theo phiên, logo bấm được, người đã đăng nhập không bị đưa về form đăng nhập |
+| `7b5bca1` | Lịch/nháp lịch thân thiện: ngày VN, tên lớp–môn, khối tĩnh khi chỉ xem |
+| `f2fecb1` | CSVC: chọn thiết bị theo tên, xác nhận thao tác học vụ |
+| `aeaa25b` | Thống nhất ngày giờ theo giờ Việt Nam, empty state có hành động |
+| `676654d` | Màn Đăng ký bỏ chữ "module", cập nhật snapshot trạng thái |
+
+## 2. Kiểm chứng Frontend (2026-12-04)
 
 Node portable `C:/Users/night/AppData/Local/Temp/node-v22.20.0-win-x64/node.exe` (v22.20.0),
 chạy trong `frontend/`:
@@ -26,7 +32,7 @@ chạy trong `frontend/`:
 |---|---|
 | `node_modules/typescript/bin/tsc -b --pretty false` | EXIT 0 |
 | `node_modules/eslint/bin/eslint.js .` | EXIT 0 |
-| `node_modules/vitest/vitest.mjs run --maxWorkers=2` | **78 file / 690 test pass** |
+| `node_modules/vitest/vitest.mjs run --maxWorkers=2` | **81 file / 705 test pass** |
 
 Đây là unit/component với mock — **không phải** integration.
 
@@ -38,6 +44,22 @@ không mock): kiểm bằng trình duyệt theo từng vai trò, gồm cả 7 m�
 
 Giữ nguyên các mục của snapshot 12-01 (Sprint 1–4, P4 xếp lịch, D2–D5, RBAC), cộng thêm:
 
+- **04/12 — trang chủ & điều hướng**: thêm `/trang-chu` (route `/` cũng theo phiên); mọi vai trò
+  đăng nhập đều có đường về trang chủ, logo trên thanh trên bấm được; tài khoản không có khu vực
+  nào thấy màn giải thích + **Đăng xuất** thay vì trang trắng (`landing.ts` tách
+  `areaPathFor`/`landingPathFor`); thêm trang 404 tiếng Việt.
+- **04/12 — nháp lịch & lịch**: khoảng ngày/trạng thái có nhãn, tra tên lớp–môn thay mã; lỗi khi
+  sửa nháp hiện ngay trong hộp thoại; lưới lịch chỉ đọc là khối tĩnh (`role="group"`), có nhãn
+  "Đã hủy"; bỏ fallback hiện UUID; "Thêm buổi học" tắt khi thiếu phòng ban; cảnh báo khi tắt
+  "Tự động xếp".
+- **04/12 — học vụ**: xác nhận trước khi đổi trạng thái chương trình và trước khi gỡ học sinh
+  khỏi lớp; chương trình hiện tên môn thay mã; CSVC chọn thiết bị theo tên (không bắt gõ ID),
+  bỏ ô URL ảnh; khối "Tìm phòng" chỉ hiện khi có quyền `schedule.create`.
+- **04/12 — ngày giờ & empty state**: `format.ts` ghim `Asia/Ho_Chi_Minh` cho mốc có kèm múi giờ
+  (chuỗi không kèm múi giờ giữ giờ địa phương của trường); chuông thông báo dùng `formatDateTime`;
+  empty state Chương trình/Giáo viên/Phòng–Thiết bị có nút hành động, khi đang lọc thì hiện
+  "Không có … khớp bộ lọc." + **Xoá bộ lọc**; màn Đăng ký đổi chữ "module" thành "chức năng"
+  cho người không kỹ thuật.
 - **02/12 — rà soát "người dùng thật"**: form "Thêm/Sửa buổi học" chọn ngày bằng lịch và giờ
   bằng danh sách (không nhập chuỗi ISO/mã); form nháp lịch dùng `Selector` thay vì gõ mã;
   4 guard (`AdminGuard`, `OwnerGuard`, `AcademicGuard`, `FacilityGuard`) điều hướng về đúng
@@ -124,6 +146,10 @@ Nợ FE đã biết (chưa sửa):
 
 ## 7. Nhật ký
 
+- **2026-12-04 (rà soát "người dùng thật", 4 lô)**: (1) trang chủ theo phiên + 404 + logo bấm
+  được; (2) nháp lịch/lịch hiện ngày VN, tên lớp–môn, khối tĩnh khi chỉ xem; (3) xác nhận thao
+  tác học vụ + chọn thiết bị theo tên ở màn Sự cố; (4) `format.ts` ghim `Asia/Ho_Chi_Minh` +
+  empty state có hành động. Thêm `features/platform/format.test.ts`. Test: 81 file / 705 test.
 - **2026-12-03 (404 nhật ký)**: chuyển nhánh 404 "Tính năng đang chờ backend" vào
   `AuditLogTable` (dùng chung cho 3 chỗ), bỏ bản trùng ở `AuditLogPage`/`OrganizationAuditPage`;
   thêm `AuditLogTable.test.tsx`. Test: 79 file / 694 test.

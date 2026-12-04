@@ -112,7 +112,7 @@ export default function RegisterPage() {
         if (!value) return 'Vui lòng nhập lại mật khẩu';
         return value === values.password ? undefined : 'Mật khẩu nhập lại không khớp';
       },
-      modules: (value) => (value.length > 0 ? undefined : 'Vui lòng chọn ít nhất 1 module'),
+      modules: (value) => (value.length > 0 ? undefined : 'Vui lòng chọn ít nhất 1 chức năng'),
     },
   );
 
@@ -217,7 +217,7 @@ export default function RegisterPage() {
                 {/* Nhãn này CỐ Ý khác nhãn của CheckboxList bên dưới: nếu trùng
                     chữ, người dùng nghe/đọc sẽ thấy hai dòng "Module cần sử
                     dụng" liền nhau mà không biết dòng nào là trạng thái. */}
-                <Text type="label">Đang tải danh mục module…</Text>
+                <Text type="label">Đang tải danh sách chức năng…</Text>
                 <Skeleton height={36} radius={2} />
                 <Skeleton height={36} radius={2} />
                 <Skeleton height={36} radius={2} />
@@ -227,8 +227,8 @@ export default function RegisterPage() {
             {modulesQuery.isError && (
               <Banner
                 status="error"
-                title={MSG_MOD.LOAD_FAILED}
-                description="Danh mục module không tải được. Vui lòng thử lại."
+                title="Không tải được danh sách chức năng"
+                description="Danh sách chức năng không tải được. Vui lòng thử lại."
                 collapsible={false}
                 role="alert"
                 endContent={
@@ -245,8 +245,8 @@ export default function RegisterPage() {
             {modulesQuery.isSuccess && moduleOptions.length === 0 && (
               <Banner
                 status="warning"
-                title="Chưa có module nào để chọn"
-                description="Quản trị hệ thống cần bật module trước khi tổ chức đăng ký."
+                title="Chưa có chức năng nào để chọn"
+                description="Quản trị hệ thống cần bật chức năng trước khi tổ chức đăng ký."
                 collapsible={false}
               />
             )}
@@ -255,7 +255,7 @@ export default function RegisterPage() {
                 cả khi danh mục chưa tải xong để lỗi "chọn ít nhất 1 module" có
                 chỗ hiển thị. */}
             <CheckboxList
-              label="Module cần sử dụng"
+              label="Chức năng cần sử dụng"
               value={form.values.modules}
               onChange={(values) => form.setValue('modules', values)}
               isDisabled={isSubmitting}

@@ -24,7 +24,7 @@ it('có đủ trường thông tin tổ chức', () => {
   // Selector của Astryx render cả listbox ẩn có cùng `aria-label`; truy vấn theo
   // role combobox để chỉ bắt đúng ô chọn.
   expect(screen.getByRole('combobox', { name: 'Loại tổ chức' })).toBeInTheDocument();
-  expect(screen.getByText('Module cần sử dụng')).toBeInTheDocument();
+  expect(screen.getByText('Chức năng cần sử dụng')).toBeInTheDocument();
 });
 
 it('bỏ trống rồi gửi thì hiện lỗi tại từng trường', async () => {
@@ -34,7 +34,7 @@ it('bỏ trống rồi gửi thì hiện lỗi tại từng trường', async ()
 
   expect(await screen.findByText('Vui lòng nhập tên tổ chức')).toBeInTheDocument();
   expect(await screen.findByText('Vui lòng chọn loại tổ chức')).toBeInTheDocument();
-  expect(await screen.findByText('Vui lòng chọn ít nhất 1 module')).toBeInTheDocument();
+  expect(await screen.findByText('Vui lòng chọn ít nhất 1 chức năng')).toBeInTheDocument();
   expect(await screen.findByText('Vui lòng nhập tên đăng nhập')).toBeInTheDocument();
   expect(await screen.findByText('Vui lòng nhập email')).toBeInTheDocument();
   expect(await screen.findByText('Vui lòng nhập mật khẩu')).toBeInTheDocument();
