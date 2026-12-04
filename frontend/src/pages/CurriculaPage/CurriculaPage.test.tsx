@@ -165,6 +165,22 @@ describe('CurriculaPage — danh sách', () => {
     renderPage();
 
     expect(await screen.findByText('Chưa có chương trình đào tạo nào.')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Thêm chương trình' }).length).toBeGreaterThan(0);
+  });
+
+  it('lọc không khớp: hiện thông điệp riêng và nút Xoá bộ lọc', async () => {
+    vi.mocked(fetchCurricula).mockResolvedValue(paged([]));
+
+    renderPage();
+    await screen.findByText('Chưa có chương trình đào tạo nào.');
+    await userEvent.type(screen.getByRole('searchbox'), 'không tồn tại');
+    await userEvent.click(screen.getByRole('button', { name: 'Tìm' }));
+
+    expect(
+      await screen.findByText('Không có chương trình nào khớp từ khoá tìm kiếm.'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }));
+    expect(await screen.findByText('Chưa có chương trình đào tạo nào.')).toBeInTheDocument();
   });
 
   it('error: hiện cảnh báo và nút thử lại', async () => {
@@ -297,7 +313,7 @@ describe('CurriculaPage — thao tác', () => {
 
     renderPage();
     await screen.findByText('Chưa có chương trình đào tạo nào.');
-    await userEvent.click(screen.getByRole('button', { name: 'Thêm chương trình' }));
+    await userEvent.click(screen.getAllByRole('button', { name: 'Thêm chương trình' })[0]);
     await userEvent.type(screen.getByLabelText('Mã chương trình'), 'CT-2026');
     await userEvent.type(screen.getByLabelText('Tên chương trình'), 'Chương trình 2026');
     await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));

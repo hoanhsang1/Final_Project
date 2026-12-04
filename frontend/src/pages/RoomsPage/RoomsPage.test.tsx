@@ -241,7 +241,7 @@ describe('RoomsPage — CRUD phòng/thiết bị', () => {
     const { invalidateQueriesSpy } = renderPage();
     await screen.findByText('Chưa có phòng nào.');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Thêm phòng' }));
+    await userEvent.click(screen.getAllByRole('button', { name: 'Thêm phòng' })[0]);
     const dialog = screen.getByRole('dialog');
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Mã phòng' }), 'LAB1');
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Tên phòng' }), 'Phòng Lab 1');
@@ -323,7 +323,7 @@ describe('RoomsPage — CRUD phòng/thiết bị', () => {
 
     renderPage();
     await screen.findByText('Chưa có thiết bị nào.');
-    await userEvent.click(screen.getByRole('button', { name: 'Thêm thiết bị' }));
+    await userEvent.click(screen.getAllByRole('button', { name: 'Thêm thiết bị' })[0]);
 
     const dialog = screen.getByRole('dialog');
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Mã tài sản' }), 'TS-002');

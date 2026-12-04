@@ -258,6 +258,24 @@ describe('TeachersPage — lọc', () => {
       }),
     );
   });
+  it('lọc không khớp: hiện thông điệp riêng và nút Xoá bộ lọc', async () => {
+    mockList.mockResolvedValueOnce(paged([GV_01])).mockResolvedValue(paged([]));
+
+    renderPage();
+    await screen.findByRole('link', { name: 'Nguyễn Văn An' });
+
+    const search = screen.getByRole('searchbox', { name: 'Tìm theo mã nhân sự hoặc họ tên' });
+    await userEvent.type(search, 'không tồn tại');
+    await userEvent.click(screen.getByRole('button', { name: 'Tìm' }));
+
+    expect(
+      await screen.findByText('Không có giáo viên nào khớp bộ lọc.'),
+    ).toBeInTheDocument();
+
+    mockList.mockResolvedValue(paged([GV_01]));
+    await userEvent.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }));
+    expect(await screen.findByRole('link', { name: 'Nguyễn Văn An' })).toBeInTheDocument();
+  });
 });
 
 describe('TeachersPage — tạo giáo viên', () => {
@@ -269,7 +287,8 @@ describe('TeachersPage — tạo giáo viên', () => {
     mockList.mockResolvedValue(paged([]));
 
     renderPage();
-    await userEvent.click(await screen.findByRole('button', { name: 'Thêm giáo viên' }));
+    const [createButton] = await screen.findAllByRole('button', { name: 'Thêm giáo viên' });
+    await userEvent.click(createButton);
     await userEvent.click(screen.getByRole('button', { name: 'Tạo mới' }));
 
     expect(await screen.findByText('Vui lòng nhập họ tên')).toBeInTheDocument();
@@ -289,7 +308,8 @@ describe('TeachersPage — tạo giáo viên', () => {
     });
 
     renderPage();
-    await userEvent.click(await screen.findByRole('button', { name: 'Thêm giáo viên' }));
+    const [createButton] = await screen.findAllByRole('button', { name: 'Thêm giáo viên' });
+    await userEvent.click(createButton);
 
     await userEvent.type(screen.getByRole('textbox', { name: 'Mã nhân sự' }), 'GV009');
     await userEvent.type(screen.getByRole('textbox', { name: 'Họ tên' }), 'Lê Văn Cường');

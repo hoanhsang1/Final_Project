@@ -557,7 +557,32 @@ export default function TeachersPage() {
             // trong mảng một trang.
             rowIndexStart={(currentPage - 1) * pageSize + 1}
             rowCount={total}
-            emptyState={<EmptyState description={MSG_TEACHER.EMPTY} compact />}
+            emptyState={
+              <EmptyState
+                description={
+                  keyword || specialtyId || teachingStatus
+                    ? MSG_TEACHER.EMPTY_FILTERED
+                    : MSG_TEACHER.EMPTY
+                }
+                action={
+                  keyword || specialtyId || teachingStatus
+                    ? {
+                        label: MSG_TEACHER.CLEAR_FILTER,
+                        onClick: () => {
+                          setKeyword('');
+                          setKeywordInput('');
+                          setSpecialtyId(undefined);
+                          setTeachingStatus(undefined);
+                          setPage(1);
+                        },
+                      }
+                    : canEdit
+                      ? { label: MSG_TEACHER.CREATE, onClick: openCreate }
+                      : undefined
+                }
+                compact
+              />
+            }
             plugins={{ pagination }}
           />
         </Stack>

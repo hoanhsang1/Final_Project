@@ -6,6 +6,31 @@
  * không phải import chéo sang module đào tạo.
  */
 import dayjs from 'dayjs';
+import timezone from 'dayjs/plugin/timezone';
+import utc from 'dayjs/plugin/utc';
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
+/** Mọi mốc thời gian hiển thị theo giờ Việt Nam, không phụ thuộc múi giờ máy. */
+const VN_TIMEZONE = 'Asia/Ho_Chi_Minh';
+
+/**
+ * Chuỗi có kèm múi giờ (`Z` hoặc `+07:00`) mới cần đổi sang giờ Việt Nam.
+ * Chuỗi không kèm múi giờ (`2026-12-01T07:30:00`, `2026-12-01`) được hiểu là
+ * giờ địa phương của trường — đổi múi giờ sẽ làm lệch ngày/giờ.
+ */
+function hasTimezone(value: string): boolean {
+  return /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value.trim());
+}
+
+function toVietnamTime(value: string | number) {
+  const parsed = dayjs(value);
+  if (!parsed.isValid()) return null;
+  return typeof value === 'number' || hasTimezone(value)
+    ? parsed.tz(VN_TIMEZONE)
+    : parsed;
+}
 
 /**
  * `DD/MM/YYYY HH:mm` — định dạng chốt trong
@@ -18,8 +43,8 @@ import dayjs from 'dayjs';
  */
 export function formatDateTime(value?: string | number | null): string {
   if (value === undefined || value === null || value === '') return '—';
-  const parsed = dayjs(value);
-  return parsed.isValid() ? parsed.format('DD/MM/YYYY HH:mm') : '—';
+  const parsed = toVietnamTime(value);
+  return parsed ? parsed.format('DD/MM/YYYY HH:mm') : '—';
 }
 
 /**
@@ -28,6 +53,6 @@ export function formatDateTime(value?: string | number | null): string {
  */
 export function formatDate(value?: string | null): string {
   if (!value) return '—';
-  const parsed = dayjs(value);
-  return parsed.isValid() ? parsed.format('DD/MM/YYYY') : '—';
+  const parsed = toVietnamTime(value);
+  return parsed ? parsed.format('DD/MM/YYYY') : '—';
 }

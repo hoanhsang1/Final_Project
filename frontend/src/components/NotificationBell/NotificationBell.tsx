@@ -7,6 +7,7 @@ import {
   markNotificationRead,
 } from '../../features/notifications/notificationApi';
 import type { NotificationItem } from '../../features/notifications/types';
+import { formatDateTime } from '../../features/platform/format';
 import './NotificationBell.css';
 
 function BellIcon() {
@@ -27,12 +28,6 @@ function BellIcon() {
       <path d="M6.5 11.5a1.7 1.7 0 0 0 3 0" />
     </svg>
   );
-}
-
-function formatTime(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleString('vi-VN');
 }
 
 export default function NotificationBell() {
@@ -182,7 +177,7 @@ export default function NotificationBell() {
                     </Text>
                   ) : null}
                   <Text type="supporting" color="secondary">
-                    {formatTime(item.createdAt)}
+                    {formatDateTime(item.createdAt)}
                   </Text>
                 </div>
                 {!item.readAt ? (

@@ -30,6 +30,7 @@ export const MSG_ACADEMIC = {
   CURRICULUM_DESCRIPTION: 'Chương trình, khối lớp và danh sách môn học bắt buộc.',
   CURRICULUM_SEARCH: 'Tìm theo mã hoặc tên chương trình',
   CURRICULUM_EMPTY: 'Chưa có chương trình đào tạo nào.',
+  CURRICULUM_EMPTY_FILTERED: 'Không có chương trình nào khớp từ khoá tìm kiếm.',
   CURRICULUM_CREATE: 'Thêm chương trình',
   CURRICULUM_EDIT: 'Sửa chương trình',
   CURRICULUM_CODE: 'Mã chương trình',

@@ -42,6 +42,8 @@ export const MSG_TEACHER = {
   LIST_LOAD_ERROR: 'Không tải được danh sách giáo viên.',
   DETAIL_LOAD_ERROR: 'Không tải được thông tin giáo viên.',
   EMPTY: 'Chưa có giáo viên nào.',
+  EMPTY_FILTERED: 'Không có giáo viên nào khớp bộ lọc.',
+  CLEAR_FILTER: 'Xoá bộ lọc',
 
   CREATE: 'Thêm giáo viên',
   CREATE_HINT: 'Hệ thống tạo tài khoản đăng nhập và trả về mật khẩu tạm sau khi tạo.',

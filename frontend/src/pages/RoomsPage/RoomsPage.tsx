@@ -693,7 +693,17 @@ export default function RoomsPage() {
                   idKey="id"
                   hasHover
                   textOverflow="truncate"
-                  emptyState={<EmptyState description={MSG_FACILITY.EMPTY_ROOM} compact />}
+                  emptyState={
+                    <EmptyState
+                      description={MSG_FACILITY.EMPTY_ROOM}
+                      action={
+                        canCreateRoom
+                          ? { label: MSG_FACILITY.ADD_ROOM, onClick: openCreateRoom }
+                          : undefined
+                      }
+                      compact
+                    />
+                  }
                 />
               )}
             </Stack>
@@ -737,7 +747,17 @@ export default function RoomsPage() {
                   idKey="id"
                   hasHover
                   textOverflow="truncate"
-                  emptyState={<EmptyState description={MSG_FACILITY.EMPTY_EQUIPMENT} compact />}
+                  emptyState={
+                    <EmptyState
+                      description={MSG_FACILITY.EMPTY_EQUIPMENT}
+                      action={
+                        canCreateEquipment
+                          ? { label: MSG_FACILITY.ADD_EQUIPMENT, onClick: openCreateEquipment }
+                          : undefined
+                      }
+                      compact
+                    />
+                  }
                 />
               )}
             </Stack>

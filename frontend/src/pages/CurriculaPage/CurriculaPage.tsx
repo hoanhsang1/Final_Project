@@ -385,7 +385,27 @@ export default function CurriculaPage() {
             idKey="id"
             hasHover
             textOverflow="truncate"
-            emptyState={<EmptyState description={MSG_ACADEMIC.CURRICULUM_EMPTY} compact />}
+            emptyState={
+              <EmptyState
+                description={
+                  keyword ? MSG_ACADEMIC.CURRICULUM_EMPTY_FILTERED : MSG_ACADEMIC.CURRICULUM_EMPTY
+                }
+                action={
+                  keyword
+                    ? {
+                        label: MSG_ACADEMIC.CLEAR_FILTER,
+                        onClick: () => {
+                          setKeyword('');
+                          setKeywordInput('');
+                        },
+                      }
+                    : canManage
+                      ? { label: MSG_ACADEMIC.CURRICULUM_CREATE, onClick: openCreate }
+                      : undefined
+                }
+                compact
+              />
+            }
           />
 
           {expandedId ? (
