@@ -2,16 +2,17 @@
 
 > Đây là **điểm tham chiếu trạng thái hiện tại**. `trang-thai-hien-tai-2026-12-01.md` và
 > `trang-thai-hien-tai-2026-11-26.md` là snapshot lịch sử; khi mâu thuẫn, **file này thắng**.
-> Phạm vi làm việc: **chỉ Frontend** (xem `AGENTS.md`).
+> Phạm vi làm việc ban đầu: **chỉ Frontend** (xem `AGENTS.md`). Người dùng đã cho phép sửa
+> backend trong đợt 04/12 để gỡ 2 điểm chặn (xem mục 2).
 
 ## 1. Git & working copy
 
 | Mục | Giá trị |
 |---|---|
 | Nhánh | `feat/combine-fe-be-all-in-one-20261128` |
-| HEAD code | `4b0289f fix(register): go chu module ky thuat, cap nhat snapshot trang thai` |
+| HEAD code | `6534074 feat(be): self-service forgot/reset password va tra ten nhan vien` |
 | Remote | `origin/feat/combine-fe-be-all-in-one-20261128` |
-| Working tree | **sạch** — 5 commit rà soát "người dùng thật" đã commit, chưa push |
+| Working tree | **sạch** — 6 commit rà soát "người dùng thật" + sửa BE đã commit, chưa push |
 
 5 commit của đợt này:
 
@@ -22,6 +23,7 @@
 | `f2fecb1` | CSVC: chọn thiết bị theo tên, xác nhận thao tác học vụ |
 | `aeaa25b` | Thống nhất ngày giờ theo giờ Việt Nam, empty state có hành động |
 | `4b0289f` | Màn Đăng ký bỏ chữ "module", cập nhật snapshot trạng thái |
+| `6534074` | BE: forgot/reset password + `fullName`; FE dùng tên nhân viên |
 
 ## 2. Kiểm chứng Frontend (2026-12-04)
 
@@ -35,6 +37,24 @@ chạy trong `frontend/`:
 | `node_modules/vitest/vitest.mjs run --maxWorkers=2` | **81 file / 705 test pass** |
 
 Đây là unit/component với mock — **không phải** integration.
+
+### Kiểm chứng Backend đợt 04/12 (được phép sửa BE)
+
+| Module | Lệnh | Kết quả |
+|---|---|---|
+| IdentityService (toàn bộ) | `mvnw -o -B test` | **93/93 test pass** |
+| PeopleService (liên quan) | `mvnw -o -B -Dtest=EffectivePermissionControllerTest,MemberServiceOffboardingTest,ResignationServiceTest,TransferServiceTest test` | **32/32 test pass** |
+| PeopleService (toàn bộ) | `mvnw -o -B test` | **396/399 pass; 3 lỗi có sẵn** (xem dưới) |
+
+3 lỗi trong full suite PeopleService — `OutboxEventRepositoryTest.appendStoresPendingEvent`,
+`DelegationExpiryTest.marksOnlyOverdueActiveDelegations`,
+`DefaultPositionSeederTest.seedsDefaultsForNewOrganization` — đã chạy lại trên baseline sạch
+(`git stash`) và **vẫn fail y hệt**, nên không phải hồi quy của đợt này. Không sửa 3 test/file
+liên quan trong đợt này.
+
+JDK portable `C:/Users/night/AppData/Local/Temp/opencode/be-runtime/jdk-21.0.13.1+2`.
+Đây là unit test với `JdbcTemplate` mock — **chưa chạy DB/E2E thật** cho luồng forgot/reset.
+Chưa gọi API ghi dữ liệu thật; `auto-generate` không nằm trong đợt này.
 
 **E2E thật đã chạy 03/12** (MySQL 3306 + 5 service BE + Vite 5173, schema `mems_e2e_*`,
 không mock): kiểm bằng trình duyệt theo từng vai trò, gồm cả 7 màn `/quan-tri` sau khi bật
@@ -60,6 +80,14 @@ Giữ nguyên các mục của snapshot 12-01 (Sprint 1–4, P4 xếp lịch, D2
   empty state Chương trình/Giáo viên/Phòng–Thiết bị có nút hành động, khi đang lọc thì hiện
   "Không có … khớp bộ lọc." + **Xoá bộ lọc**; màn Đăng ký đổi chữ "module" thành "chức năng"
   cho người không kỹ thuật.
+- **04/12 — nhận tên nhân viên từ BE**: `MemberResponse` trả thêm `fullName` (join `staff_profile`
+  trong `MemberRepository.require`); FE ưu tiên họ tên → tên đăng nhập → mã rút gọn, dùng cho cả
+  `aria-label` và hộp xác nhận gỡ nhân viên; hộp mật khẩu tạm hiện đúng tên đăng nhập.
+- **04/12 — forgot/reset password tự phục vụ**: IdentityService có `POST /auth/forgot-password`
+  (202 trung tính, chống dò email, giới hạn 5 yêu cầu/15 phút theo email+IP) và
+  `POST /auth/reset-password` (204; lưu SHA-256 token, TTL 30 phút, dùng một lần, thu hồi phiên
+  cũ). Chưa có SMTP → mặc định ghi link vào log; cờ `PASSWORD_RESET_EXPOSE_TOKEN=true` chỉ cho
+  môi trường dev. Xem `yeu-cau-be-con-thieu.md` B1.
 - **02/12 — rà soát "người dùng thật"**: form "Thêm/Sửa buổi học" chọn ngày bằng lịch và giờ
   bằng danh sách (không nhập chuỗi ISO/mã); form nháp lịch dùng `Selector` thay vì gõ mã;
   4 guard (`AdminGuard`, `OwnerGuard`, `AcademicGuard`, `FacilityGuard`) điều hướng về đúng
@@ -122,9 +150,10 @@ Cách chạy lại: `docs/huong-dan-test-d2-d5.md` §7.4 (bootstrap SUPER_ADMIN)
 
 Chi tiết + đường dẫn code: [`yeu-cau-be-con-thieu.md`](yeu-cau-be-con-thieu.md).
 
-Tóm tắt: forgot/reset password self-service + email, `gender`/`version` của học sinh, lịch sử
-trạng thái thiết bị, báo cáo/dashboard (ngoài phase 1), script `07_*.sql` lỗi DDL, `db.sql`
-chưa gồm migration 51–59, `PUT /schedules/{id}` bỏ qua `teacherName`.
+Tóm tắt: **email thật** cho mật khẩu tạm/duyệt tổ chức/link reset (B1 đã có endpoint, B2 vẫn thiếu
+kênh gửi), `gender`/`version` của học sinh, lịch sử trạng thái thiết bị, báo cáo/dashboard (ngoài
+phase 1), script `07_*.sql` lỗi DDL, `db.sql` chưa gồm migration 51–59, `PUT /schedules/{id}` bỏ
+qua `teacherName`.
 
 Nợ FE đã biết (chưa sửa):
 - Chọn phòng trống chỉ tìm trong **một ngày** (trước đây nhập 2 mốc ISO) — cần chốt lại nếu
@@ -146,6 +175,11 @@ Nợ FE đã biết (chưa sửa):
 
 ## 7. Nhật ký
 
+- **2026-12-04 (sửa BE được phép)**: `MemberResponse.fullName` + FE dùng tên nhân viên;
+  `PasswordResetService`/`PasswordController` + 2 endpoint công khai + rate limit + log link;
+  thêm `PasswordResetServiceTest` (9 test). Verify: Identity 93/93, People liên quan 32/32
+  (full suite 396/399 — 3 lỗi có sẵn đã xác nhận trên baseline), FE `tsc`/`eslint` EXIT 0,
+  81 file / 705 test. Chưa push.
 - **2026-12-04 (rà soát "người dùng thật", 4 lô)**: (1) trang chủ theo phiên + 404 + logo bấm
   được; (2) nháp lịch/lịch hiện ngày VN, tên lớp–môn, khối tĩnh khi chỉ xem; (3) xác nhận thao
   tác học vụ + chọn thiết bị theo tên ở màn Sự cố; (4) `format.ts` ghim `Asia/Ho_Chi_Minh` +
