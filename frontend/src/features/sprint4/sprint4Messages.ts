@@ -148,6 +148,9 @@ export const MSG_CLASS = {
 
   APPROVE_CONFIRM: 'Duyệt yêu cầu đóng lớp này?',
   REOPEN_CONFIRM: 'Mở lại lớp này?',
+  REMOVE_STUDENT_CONFIRM_TITLE: 'Gỡ học sinh khỏi lớp?',
+  REMOVE_STUDENT_CONFIRM:
+    'Học sinh sẽ không còn trong lớp này. Hồ sơ học sinh vẫn được giữ nguyên.',
 } as const;
 
 export const MSG_STUDENT = {

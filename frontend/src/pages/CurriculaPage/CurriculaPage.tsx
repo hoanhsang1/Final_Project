@@ -69,6 +69,7 @@ export default function CurriculaPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   const [pendingRemove, setPendingRemove] = useState<CurriculumSubject | null>(null);
+  const [pendingStatus, setPendingStatus] = useState<Curriculum | null>(null);
 
   const listQuery = useQuery({
     queryKey: ['curricula', { keyword }],
@@ -256,7 +257,7 @@ export default function CurriculaPage() {
               label="Đổi trạng thái"
               aria-label={`${row.isActive ? MSG_ACADEMIC.CURRICULUM_INACTIVE : MSG_ACADEMIC.CURRICULUM_ACTIVE} chương trình ${row.name}`}
               isLoading={statusMutation.isPending}
-              onClick={() => void handleStatus(row)}
+              onClick={() => setPendingStatus(row)}
             />
           ) : null}
         </HStack>
@@ -315,7 +316,7 @@ export default function CurriculaPage() {
           variant="ghost"
           size="sm"
           label="Bỏ môn"
-          aria-label={`Bỏ môn ${row.subjectCode}`}
+          aria-label={`Bỏ môn ${row.subjectName}`}
           isDisabled={!canManage}
           isLoading={removeMutation.isPending}
           onClick={() => setPendingRemove(row)}
@@ -447,6 +448,39 @@ export default function CurriculaPage() {
       />
 
       <AlertDialog
+        isOpen={pendingStatus !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingStatus(null);
+        }}
+        title={
+          pendingStatus?.isActive
+            ? MSG_ACADEMIC.CURRICULUM_DEACTIVATE_TITLE
+            : MSG_ACADEMIC.CURRICULUM_ACTIVATE_TITLE
+        }
+        description={
+          pendingStatus
+            ? `${pendingStatus.name}: ${
+                pendingStatus.isActive
+                  ? MSG_ACADEMIC.CURRICULUM_DEACTIVATE_CONFIRM
+                  : MSG_ACADEMIC.CURRICULUM_ACTIVATE_CONFIRM
+              }`
+            : ''
+        }
+        cancelLabel={MSG_ACADEMIC.CANCEL}
+        actionLabel={
+          pendingStatus?.isActive
+            ? MSG_ACADEMIC.CURRICULUM_INACTIVE
+            : MSG_ACADEMIC.CURRICULUM_ACTIVATE
+        }
+        actionVariant="primary"
+        isActionLoading={statusMutation.isPending}
+        onAction={() => {
+          if (!pendingStatus) return;
+          void handleStatus(pendingStatus).finally(() => setPendingStatus(null));
+        }}
+      />
+
+      <AlertDialog
         isOpen={pendingRemove !== null}
         onOpenChange={(open) => {
           if (!open) setPendingRemove(null);
@@ -454,7 +488,7 @@ export default function CurriculaPage() {
         title={MSG_ACADEMIC.CURRICULUM_REMOVE_CONFIRM}
         description={
           pendingRemove
-            ? `Môn "${pendingRemove.subjectCode}" sẽ bị bỏ khỏi chương trình đang mở.`
+            ? `Môn "${pendingRemove.subjectName}" sẽ bị bỏ khỏi chương trình đang mở.`
             : ''
         }
         cancelLabel={MSG_ACADEMIC.CANCEL}

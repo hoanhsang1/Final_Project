@@ -159,13 +159,15 @@ describe('ClassDetailPage — học sinh trong lớp (D3)', () => {
     expect(fetchClassStudents).toHaveBeenCalledWith('c1');
   });
 
-  it('OWNER bấm Xoá thì gọi removeStudentFromClass và làm mới cache', async () => {
+  it('OWNER bấm Gỡ thì xác nhận rồi gọi removeStudentFromClass và làm mới cache', async () => {
     vi.mocked(fetchClassStudents).mockResolvedValue([HS_01]);
 
     renderPage(['OWNER'], []);
 
     await screen.findByText('HS001');
     await userEvent.click(screen.getByRole('button', { name: 'Gỡ Nguyễn Văn An khỏi lớp' }));
+    // Gỡ học sinh phải qua hộp xác nhận.
+    await userEvent.click(await screen.findByRole('button', { name: 'Gỡ khỏi lớp' }));
 
     await waitFor(() => expect(removeStudentFromClass).toHaveBeenCalledWith('c1', 's1'));
     expect(notifySpies.success).toHaveBeenCalledWith('Đã gỡ học sinh khỏi lớp.');

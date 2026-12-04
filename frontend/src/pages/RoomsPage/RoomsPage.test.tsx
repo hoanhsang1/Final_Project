@@ -169,6 +169,17 @@ describe('RoomsPage — trạng thái danh sách', () => {
     expect(mockFetchEquipment).toHaveBeenCalledWith('d1');
   });
 
+  it('hiện ngày mua theo định dạng dd/MM/yyyy', async () => {
+    mockFetchRooms.mockResolvedValue([ROOM]);
+    mockFetchEquipment.mockResolvedValue([{ ...EQUIPMENT, purchaseDate: '2026-01-02' }]);
+
+    renderPage();
+
+    const row = await screen.findByRole('row', { name: /TS-001/ });
+    expect(within(row).getByText('02/01/2026')).toBeInTheDocument();
+    expect(within(row).queryByText('2026-01-02')).not.toBeInTheDocument();
+  });
+
   it('empty: danh sách rỗng thì nêu việc cần làm', async () => {
     mockFetchRooms.mockResolvedValue([]);
     mockFetchEquipment.mockResolvedValue([]);
@@ -387,16 +398,15 @@ describe('RoomsPage — room picker', () => {
     expect(mockSuggestions).not.toHaveBeenCalled();
   });
 
-  it('chỉ có quyền facility.* thì KHÔNG gọi room-suggestions (thiếu schedule.create)', async () => {
+  it('chỉ có quyền facility.* thì ẩn khối tìm phòng và KHÔNG gọi room-suggestions', async () => {
     mockFetchRooms.mockResolvedValue([]);
     mockFetchEquipment.mockResolvedValue([]);
 
     renderPage();
     await screen.findByText('Chưa có phòng nào.');
-    fireEvent.change(screen.getByLabelText('Ngày'), { target: { value: '2026-12-01' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Tìm phòng' }));
 
-    expect(mockFetchRooms).toHaveBeenCalledWith('d1');
+    expect(screen.queryByText('Phòng trống theo khung giờ')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tìm phòng' })).not.toBeInTheDocument();
     expect(mockSuggestions).not.toHaveBeenCalled();
   });
 

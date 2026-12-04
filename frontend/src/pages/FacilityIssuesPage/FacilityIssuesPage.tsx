@@ -10,6 +10,7 @@ import {
   Selector,
   Stack,
   Table,
+  Text,
   TextInput,
   VStack,
 } from '@astryxdesign/core';
@@ -29,6 +30,7 @@ import {
 } from '../../features/auth/permissions';
 import {
   facilityErrorMessage,
+  fetchEquipment,
   fetchFacilityIssues,
   reportFacilityIssue,
   resolveFacilityIssue,
@@ -51,13 +53,11 @@ type IssueRow = FacilityIssue & Record<string, unknown>;
 type ReportFormValues = {
   equipmentId: string;
   description: string;
-  photoUrl: string;
 };
 
 const EMPTY_REPORT_FORM: ReportFormValues = {
   equipmentId: '',
   description: '',
-  photoUrl: '',
 };
 
 /** Màn sự cố (`/co-so-vat-chat/su-co`) — lọc status, báo cáo, xử lý. */
@@ -85,9 +85,25 @@ export default function FacilityIssuesPage() {
 
   const reportForm = useFormState<ReportFormValues>(EMPTY_REPORT_FORM, {
     equipmentId: (value) =>
-      value.trim() ? undefined : MSG_FACILITY_ISSUES.REQUIRED_EQUIPMENT_ID,
+      value.trim() ? undefined : MSG_FACILITY_ISSUES.REQUIRED_EQUIPMENT,
     description: (value) => (value.trim() ? undefined : MSG_FACILITY_ISSUES.REQUIRED_DESCRIPTION),
   });
+
+  /**
+   * Chỉ tải danh sách thiết bị khi mở hộp báo sự cố: người chỉ có quyền
+   * `facility.issue.report` có thể bị 403 ở `/equipment` — hiện thông báo rõ
+   * thay vì bắt họ gõ mã thiết bị.
+   */
+  const equipmentQuery = useQuery({
+    queryKey: ['facility-equipment', departmentId],
+    queryFn: () => fetchEquipment(departmentId),
+    enabled: canReport && Boolean(departmentId) && reportOpen,
+  });
+
+  const equipmentOptions = (equipmentQuery.data ?? []).map((item) => ({
+    value: item.id,
+    label: [item.assetCode, item.name].filter(Boolean).join(' — '),
+  }));
 
   const issuesQuery = useQuery({
     queryKey: ['facility-issues', departmentId, status],
@@ -136,14 +152,14 @@ export default function FacilityIssuesPage() {
     reportMut.mutate({
       equipmentId: reportForm.values.equipmentId.trim(),
       description: reportForm.values.description.trim(),
-      photoUrl: reportForm.values.photoUrl.trim() || null,
+      photoUrl: null,
     });
   };
 
   const columns: TableColumn<IssueRow>[] = [
     {
       key: 'equipmentName',
-      header: MSG_FACILITY_ISSUES.EQUIPMENT_ID,
+      header: MSG_FACILITY_ISSUES.EQUIPMENT,
       width: proportional(1, { minWidth: 160 }),
       renderCell: (row) => row.equipmentName || 'Thiết bị chưa đặt tên',
     },
@@ -312,20 +328,51 @@ export default function FacilityIssuesPage() {
               {reportError ? (
                 <Banner status="error" title={reportError} collapsible={false} role="alert" />
               ) : null}
-              <TextInput
-                label={MSG_FACILITY_ISSUES.EQUIPMENT_ID}
-                value={reportForm.values.equipmentId}
-                onChange={(value) => reportForm.setValue('equipmentId', value)}
-                isDisabled={reportMut.isPending}
-                width={240}
-                status={
-                  reportForm.errorOf('equipmentId')
-                    ? { type: 'error', message: reportForm.errorOf('equipmentId') }
-                    : undefined
-                }
-              />
+              {equipmentQuery.isError ? (
+                <Banner
+                  status="error"
+                  title={MSG_FACILITY_ISSUES.LOAD_EQUIPMENT_ERROR}
+                  description={facilityErrorMessage(equipmentQuery.error)}
+                  collapsible={false}
+                  role="alert"
+                  endContent={
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      label={MSG_FACILITY_ISSUES.RETRY}
+                      onClick={() => equipmentQuery.refetch()}
+                    />
+                  }
+                />
+              ) : equipmentQuery.isLoading ? (
+                <Text type="supporting">{MSG_FACILITY_ISSUES.LOADING_EQUIPMENT}</Text>
+              ) : equipmentOptions.length === 0 ? (
+                <Banner
+                  status="warning"
+                  title={MSG_FACILITY_ISSUES.NO_EQUIPMENT}
+                  collapsible={false}
+                  role="status"
+                />
+              ) : (
+                <Selector
+                  label={MSG_FACILITY_ISSUES.EQUIPMENT}
+                  options={equipmentOptions}
+                  placeholder="Chọn thiết bị đang gặp sự cố"
+                  hasClear
+                  value={reportForm.values.equipmentId || null}
+                  onChange={(value) => reportForm.setValue('equipmentId', value ?? '')}
+                  isDisabled={reportMut.isPending}
+                  status={
+                    reportForm.errorOf('equipmentId')
+                      ? { type: 'error', message: reportForm.errorOf('equipmentId') }
+                      : undefined
+                  }
+                />
+              )}
               <TextInput
                 label={MSG_FACILITY_ISSUES.DESCRIPTION}
+                description={MSG_FACILITY_ISSUES.DESCRIPTION_HINT}
                 value={reportForm.values.description}
                 onChange={(value) => reportForm.setValue('description', value)}
                 isDisabled={reportMut.isPending}
@@ -334,12 +381,6 @@ export default function FacilityIssuesPage() {
                     ? { type: 'error', message: reportForm.errorOf('description') }
                     : undefined
                 }
-              />
-              <TextInput
-                label={MSG_FACILITY_ISSUES.PHOTO_URL}
-                value={reportForm.values.photoUrl}
-                onChange={(value) => reportForm.setValue('photoUrl', value)}
-                isDisabled={reportMut.isPending}
               />
               <HStack justify="end" gap={2}>
                 <Button

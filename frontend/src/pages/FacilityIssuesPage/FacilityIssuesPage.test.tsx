@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FacilityIssue } from '../../features/facility/types';
+import type { Equipment, FacilityIssue } from '../../features/facility/types';
 import { MSG_S4 } from '../../features/sprint4/sprint4Messages';
 import { useAuthStore } from '../../stores/authStore';
 import FacilityIssuesPage from './FacilityIssuesPage';
@@ -18,15 +18,16 @@ vi.mock('../../features/facility/facilityApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../features/facility/facilityApi')>();
   return {
     ...actual,
+    fetchEquipment: vi.fn(),
     fetchFacilityIssues: vi.fn(),
     reportFacilityIssue: vi.fn(),
     resolveFacilityIssue: vi.fn(),
   };
 });
 
-const { fetchFacilityIssues, reportFacilityIssue, resolveFacilityIssue } = await import(
-  '../../features/facility/facilityApi'
-);
+const { fetchEquipment, fetchFacilityIssues, reportFacilityIssue, resolveFacilityIssue } =
+  await import('../../features/facility/facilityApi');
+const mockEquipment = vi.mocked(fetchEquipment);
 const mockFetch = vi.mocked(fetchFacilityIssues);
 const mockReport = vi.mocked(reportFacilityIssue);
 const mockResolve = vi.mocked(resolveFacilityIssue);
@@ -41,6 +42,17 @@ const ISSUE: FacilityIssue = {
   status: 'open',
   resolvedAt: null,
   createdAt: '2026-11-26T08:00:00Z',
+};
+
+const EQUIPMENT: Equipment = {
+  id: 'e1',
+  assetCode: 'TS-001',
+  name: 'Máy chiếu',
+  equipmentType: 'projector',
+  roomId: 'r1',
+  roomName: 'Phòng 101',
+  status: 'broken',
+  purchaseDate: null,
 };
 
 const PERMISSIONS = ['facility.issue.report', 'facility.issue.resolve'];
@@ -78,6 +90,7 @@ function renderPage(
 }
 
 beforeEach(() => {
+  mockEquipment.mockReset();
   mockFetch.mockReset();
   mockReport.mockReset();
   mockResolve.mockReset();
@@ -172,8 +185,9 @@ describe('FacilityIssuesPage — báo cáo và xử lý', () => {
     expect(invalidateQueriesSpy).toHaveBeenCalledWith({ queryKey: ['facility-issues'] });
   });
 
-  it('báo sự cố gửi equipmentId/description/photoUrl đúng contract', async () => {
+  it('báo sự cố: chọn thiết bị theo tên, gửi equipmentId/description/photoUrl đúng contract', async () => {
     mockFetch.mockResolvedValue([]);
+    mockEquipment.mockResolvedValue([EQUIPMENT]);
     mockReport.mockResolvedValue(ISSUE);
 
     renderPage();
@@ -181,7 +195,10 @@ describe('FacilityIssuesPage — báo cáo và xử lý', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Báo sự cố' }));
 
     const dialog = screen.getByRole('dialog');
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Mã thiết bị' }), 'e1');
+    await userEvent.click(await within(dialog).findByRole('combobox', { name: 'Thiết bị' }));
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'TS-001 — Máy chiếu' }),
+    );
     await userEvent.type(
       within(dialog).getByRole('textbox', { name: 'Mô tả sự cố' }),
       'Máy chiếu không bật',

@@ -1,4 +1,5 @@
 import {
+  AlertDialog,
   Badge,
   Banner,
   Button,
@@ -160,6 +161,7 @@ export default function ClassDetailPage() {
   const [modal, setModal] = useState<ModalKind>(null);
   const [modalError, setModalError] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
+  const [pendingRemoveStudent, setPendingRemoveStudent] = useState<ClassStudentRow | null>(null);
 
   const [selectedTeacherId, setSelectedTeacherId] = useState<string | null>(null);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
@@ -498,7 +500,7 @@ export default function ClassDetailPage() {
             isLoading={removeStudentMut.isPending}
             onClick={() => {
               setModalError(null);
-              removeStudentMut.mutate(row.id);
+              setPendingRemoveStudent(row);
             }}
           />
         ) : null,
@@ -1321,6 +1323,31 @@ export default function ClassDetailPage() {
           </HStack>
         </VStack>
       </Dialog>
+
+      <AlertDialog
+        isOpen={pendingRemoveStudent !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingRemoveStudent(null);
+        }}
+        title={MSG_CLASS.REMOVE_STUDENT_CONFIRM_TITLE}
+        description={
+          pendingRemoveStudent
+            ? `${[pendingRemoveStudent.studentCode, pendingRemoveStudent.fullName]
+                .filter(Boolean)
+                .join(' — ')}: ${MSG_CLASS.REMOVE_STUDENT_CONFIRM}`
+            : ''
+        }
+        cancelLabel={MSG_S4.CANCEL}
+        actionLabel="Gỡ khỏi lớp"
+        actionVariant="destructive"
+        isActionLoading={removeStudentMut.isPending}
+        onAction={() => {
+          if (!pendingRemoveStudent) return;
+          removeStudentMut.mutate(pendingRemoveStudent.id, {
+            onSettled: () => setPendingRemoveStudent(null),
+          });
+        }}
+      />
     </Stack>
   );
 }

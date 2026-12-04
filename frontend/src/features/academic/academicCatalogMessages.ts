@@ -56,6 +56,13 @@ export const MSG_ACADEMIC = {
   CURRICULUM_SAVED: 'Đã lưu chương trình.',
   CURRICULUM_STATUS_SAVED: 'Đã cập nhật trạng thái chương trình.',
   CURRICULUM_SUBJECT_SAVED: 'Đã cập nhật danh sách môn.',
+  CURRICULUM_ACTIVATE: 'Kích hoạt lại',
+  CURRICULUM_ACTIVATE_TITLE: 'Kích hoạt lại chương trình?',
+  CURRICULUM_ACTIVATE_CONFIRM:
+    'Chương trình sẽ được dùng trở lại để xếp lớp và phân công môn học.',
+  CURRICULUM_DEACTIVATE_TITLE: 'Vô hiệu hoá chương trình?',
+  CURRICULUM_DEACTIVATE_CONFIRM:
+    'Chương trình vẫn còn trong danh sách nhưng không dùng để xếp lớp mới nữa.',
 
   LOAD_ERROR: 'Không tải được dữ liệu. Vui lòng thử lại.',
   SAVE_ERROR: 'Không lưu được dữ liệu. Vui lòng thử lại.',

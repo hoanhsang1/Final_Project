@@ -59,6 +59,7 @@ import type {
   RoomPayload,
 } from '../../features/facility/types';
 import { fetchRoomSuggestions, scheduleErrorMessage } from '../../features/schedule/scheduleApi';
+import { formatDate } from '../../features/platform/format';
 import DepartmentChooser from '../../components/DepartmentChooser/DepartmentChooser';
 import { useDepartmentScope } from '../../hooks/useDepartmentScope';
 import { useFormState } from '../../hooks/useFormState';
@@ -579,7 +580,7 @@ export default function RoomsPage() {
       key: 'purchaseDate',
       header: MSG_FACILITY.PURCHASE_DATE,
       width: pixel(180),
-      renderCell: (row) => row.purchaseDate || '—',
+      renderCell: (row) => formatDate(row.purchaseDate),
     },
   ];
 
@@ -742,78 +743,80 @@ export default function RoomsPage() {
             </Stack>
           ) : null}
 
-          <Stack direction="vertical" gap={2}>
-            <Text type="body">{MSG_FACILITY.PICKER_SECTION}</Text>
-            <Text type="supporting">{MSG_FACILITY.ROOM_SUGGESTIONS_HINT}</Text>
-            <HStack gap={3} wrap="wrap" align="end">
-              <DateInput
-                presentation="native"
-                label={MSG_FACILITY.PICKER_DATE}
-                value={(pickerDate || undefined) as ISODateString | undefined}
-                onChange={(value) => setPickerDate(value ?? '')}
-              />
-              <Selector
-                label={MSG_FACILITY.START_TIME}
-                options={TIME_SLOTS}
-                value={pickerStartClock || undefined}
-                onChange={(value) => setPickerStartClock(value ?? '')}
-              />
-              <Selector
-                label={MSG_FACILITY.END_TIME}
-                options={TIME_SLOTS}
-                value={pickerEndClock || undefined}
-                onChange={(value) => setPickerEndClock(value ?? '')}
-              />
-              <Button
-                variant="secondary"
-                size="lg"
-                label={MSG_FACILITY.FIND_ROOMS}
-                isDisabled={!pickerDate || !pickerStartClock || !pickerEndClock}
-                onClick={() =>
-                  setPickerApplied({
-                    start: instantOf(pickerDate, pickerStartClock),
-                    end: instantOf(pickerDate, pickerEndClock),
-                  })
-                }
-              />
-            </HStack>
-            {suggestionsQuery.isError ? (
-              <Banner
-                status="error"
-                title={MSG_FACILITY.ROOM_SUGGESTIONS_ERROR}
-                description={scheduleErrorMessage(suggestionsQuery.error)}
-                collapsible={false}
-                role="alert"
-                endContent={
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    label={MSG_FACILITY.RETRY}
-                    onClick={() => suggestionsQuery.refetch()}
-                  />
-                }
-              />
-            ) : null}
-            <div role="group" aria-label={MSG_FACILITY.ROOM_SUGGESTIONS}>
-              <HStack gap={2} wrap="wrap">
-                {(suggestionsQuery.data ?? []).map((room) => (
-                  <Button
-                    key={room.id}
-                    type="button"
-                    size="sm"
-                    variant={selectedRoomId === room.id ? 'primary' : 'secondary'}
-                    label={`${room.code} — ${room.name} (${room.capacity})`}
-                    aria-pressed={selectedRoomId === room.id}
-                    onClick={() => setSelectedRoomId(room.id)}
-                  />
-                ))}
+          {canSuggestRooms ? (
+            <Stack direction="vertical" gap={2}>
+              <Text type="body">{MSG_FACILITY.PICKER_SECTION}</Text>
+              <Text type="supporting">{MSG_FACILITY.ROOM_SUGGESTIONS_HINT}</Text>
+              <HStack gap={3} wrap="wrap" align="end">
+                <DateInput
+                  presentation="native"
+                  label={MSG_FACILITY.PICKER_DATE}
+                  value={(pickerDate || undefined) as ISODateString | undefined}
+                  onChange={(value) => setPickerDate(value ?? '')}
+                />
+                <Selector
+                  label={MSG_FACILITY.START_TIME}
+                  options={TIME_SLOTS}
+                  value={pickerStartClock || undefined}
+                  onChange={(value) => setPickerStartClock(value ?? '')}
+                />
+                <Selector
+                  label={MSG_FACILITY.END_TIME}
+                  options={TIME_SLOTS}
+                  value={pickerEndClock || undefined}
+                  onChange={(value) => setPickerEndClock(value ?? '')}
+                />
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  label={MSG_FACILITY.FIND_ROOMS}
+                  isDisabled={!pickerDate || !pickerStartClock || !pickerEndClock}
+                  onClick={() =>
+                    setPickerApplied({
+                      start: instantOf(pickerDate, pickerStartClock),
+                      end: instantOf(pickerDate, pickerEndClock),
+                    })
+                  }
+                />
               </HStack>
-            </div>
-            {suggestionsQuery.isSuccess && (suggestionsQuery.data?.length ?? 0) === 0 ? (
-              <Text type="supporting">{MSG_FACILITY.ROOM_SUGGESTIONS_EMPTY}</Text>
-            ) : null}
-          </Stack>
+              {suggestionsQuery.isError ? (
+                <Banner
+                  status="error"
+                  title={MSG_FACILITY.ROOM_SUGGESTIONS_ERROR}
+                  description={scheduleErrorMessage(suggestionsQuery.error)}
+                  collapsible={false}
+                  role="alert"
+                  endContent={
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      label={MSG_FACILITY.RETRY}
+                      onClick={() => suggestionsQuery.refetch()}
+                    />
+                  }
+                />
+              ) : null}
+              <div role="group" aria-label={MSG_FACILITY.ROOM_SUGGESTIONS}>
+                <HStack gap={2} wrap="wrap">
+                  {(suggestionsQuery.data ?? []).map((room) => (
+                    <Button
+                      key={room.id}
+                      type="button"
+                      size="sm"
+                      variant={selectedRoomId === room.id ? 'primary' : 'secondary'}
+                      label={`${room.code} — ${room.name} (${room.capacity})`}
+                      aria-pressed={selectedRoomId === room.id}
+                      onClick={() => setSelectedRoomId(room.id)}
+                    />
+                  ))}
+                </HStack>
+              </div>
+              {suggestionsQuery.isSuccess && (suggestionsQuery.data?.length ?? 0) === 0 ? (
+                <Text type="supporting">{MSG_FACILITY.ROOM_SUGGESTIONS_EMPTY}</Text>
+              ) : null}
+            </Stack>
+          ) : null}
         </>
       )}
 

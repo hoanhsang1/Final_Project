@@ -220,6 +220,8 @@ describe('CurriculaPage — thao tác', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Vô hiệu hoá chương trình Chương trình 2026' }),
     );
+    // Đổi trạng thái phải qua hộp xác nhận.
+    await userEvent.click(await screen.findByRole('button', { name: 'Vô hiệu hoá' }));
 
     await waitFor(() => expect(setCurriculumActive).toHaveBeenCalledWith('c1', false));
   });
@@ -282,7 +284,7 @@ describe('CurriculaPage — thao tác', () => {
     renderPage();
     await screen.findByRole('row', { name: /CT-2026/ });
     await userEvent.click(screen.getByRole('button', { name: 'Quản lý môn học của Chương trình 2026' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Bỏ môn TOAN' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Bỏ môn Toán' }));
     // Bỏ môn phải qua hộp xác nhận.
     await userEvent.click(await screen.findByRole('button', { name: 'Bỏ môn' }));
 
