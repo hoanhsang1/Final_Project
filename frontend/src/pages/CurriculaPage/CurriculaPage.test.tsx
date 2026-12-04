@@ -172,15 +172,21 @@ describe('CurriculaPage — danh sách', () => {
     vi.mocked(fetchCurricula).mockResolvedValue(paged([]));
 
     renderPage();
-    await screen.findByText('Chưa có chương trình đào tạo nào.');
+    // Hỏi theo heading: `EmptyState` của Astryx còn đọc câu rỗng qua live region
+    // (text trùng) nên `findByText` sẽ khớp 2 node.
+    await screen.findByRole('heading', { name: 'Chưa có chương trình đào tạo nào.' });
     await userEvent.type(screen.getByRole('searchbox'), 'không tồn tại');
     await userEvent.click(screen.getByRole('button', { name: 'Tìm' }));
 
     expect(
-      await screen.findByText('Không có chương trình nào khớp từ khoá tìm kiếm.'),
+      await screen.findByRole('heading', {
+        name: 'Không có chương trình nào khớp từ khoá tìm kiếm.',
+      }),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }));
-    expect(await screen.findByText('Chưa có chương trình đào tạo nào.')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Chưa có chương trình đào tạo nào.' }),
+    ).toBeInTheDocument();
   });
 
   it('error: hiện cảnh báo và nút thử lại', async () => {
