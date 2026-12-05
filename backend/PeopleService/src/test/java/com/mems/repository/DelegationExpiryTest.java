@@ -15,7 +15,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** DEL-04: chỉ ủy quyền quá hạn còn ACTIVE mới bị chuyển EXPIRED. */
 @JdbcTest
 class DelegationExpiryTest {
-    private static final Instant NOW = Instant.parse("2026-11-19T00:00:00Z");
+    /** Mốc thời gian thật: markExpired() so bằng Instant.now(), nên mốc cố định sẽ làm
+     *  ủy quyền "tương lai" của test thành quá hạn ngay khi ngày chạy test trôi qua. */
+    private final Instant now = Instant.now();
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -25,10 +27,10 @@ class DelegationExpiryTest {
     @BeforeEach
     void setUp() {
         repository = new DelegationRepository(jdbc);
-        insert("del-expired", "ACTIVE", NOW.minusSeconds(86_400));
+        insert("del-expired", "ACTIVE", now.minusSeconds(86_400));
         insert("del-open", "ACTIVE", null);
-        insert("del-future", "ACTIVE", NOW.plusSeconds(86_400));
-        insert("del-revoked", "REVOKED", NOW.minusSeconds(86_400));
+        insert("del-future", "ACTIVE", now.plusSeconds(86_400));
+        insert("del-revoked", "REVOKED", now.minusSeconds(86_400));
     }
 
     private void insert(String id, String status, Instant effectiveTo) {
@@ -36,8 +38,8 @@ class DelegationExpiryTest {
             INSERT INTO delegation(id,org_id,delegator_id,delegate_id,scope,effective_from,
                 effective_to,status,created_by,created_at)
             VALUES (?, 'org-1','owner-1','gm-1','ORGANIZATION',?,?,?,'owner-1',?)
-            """, id, Timestamp.from(NOW.minusSeconds(172_800)),
-            effectiveTo == null ? null : Timestamp.from(effectiveTo), status, Timestamp.from(NOW));
+            """, id, Timestamp.from(now.minusSeconds(172_800)),
+            effectiveTo == null ? null : Timestamp.from(effectiveTo), status, Timestamp.from(now));
     }
 
     @Test

@@ -38,7 +38,11 @@ class DefaultPositionSeederTest {
             .contains("employee.view", "department.view", "class.view", "schedule.view");
         assertThat(permissions("org-new", "Giáo vụ"))
             .contains("subject.view", "subject.manage");
-        assertThat(permissions("org-new", "Quản trị viên tổ chức")).hasSize(50);
+        // Bằng đúng bộ quyền ORG_ADMIN_PERMISSIONS của seeder; các mã bị loại theo quyết định
+        // DEC-02/DEC-05 phải vắng mặt chứ không chỉ đếm cho đủ số lượng.
+        assertThat(permissions("org-new", "Quản trị viên tổ chức"))
+            .hasSize(52)
+            .doesNotContain("class.approve_close", "org.audit.view", "org.module.toggle");
     }
 
     @Test

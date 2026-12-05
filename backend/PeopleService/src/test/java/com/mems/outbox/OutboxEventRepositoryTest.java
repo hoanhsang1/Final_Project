@@ -16,7 +16,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @JdbcTest
 class OutboxEventRepositoryTest {
-    private static final Instant NOW = Instant.parse("2026-11-20T00:00:00Z");
+    /** Mốc thời gian thật: repository ghi next_attempt_at bằng Instant.now(), nên một mốc
+     *  cố định trong quá khứ sẽ khiến event không còn "đến hạn" khi ngày chạy test trôi qua. */
+    private final Instant now = Instant.now();
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -35,7 +37,7 @@ class OutboxEventRepositoryTest {
         String eventId = repository.append("org-1", "CLASS", "class-1", 3L,
             "ClassTeacherChanged", 1, "corr-1", Map.of("classId", "class-1"));
 
-        List<OutboxEventRow> due = repository.findDue(NOW.plusSeconds(1), 10);
+        List<OutboxEventRow> due = repository.findDue(now.plusSeconds(1), 10);
 
         assertThat(due).hasSize(1);
         OutboxEventRow row = due.get(0);
@@ -53,9 +55,9 @@ class OutboxEventRepositoryTest {
         String eventId = repository.append("org-1", "CLASS", "class-1", 1L,
             "ClassTeacherChanged", 1, null, Map.of());
 
-        assertThat(repository.claim(eventId, NOW.plusSeconds(60))).isTrue();
-        assertThat(repository.claim(eventId, NOW.plusSeconds(60))).isFalse();
-        assertThat(repository.findDue(NOW.plusSeconds(1), 10)).isEmpty();
+        assertThat(repository.claim(eventId, now.plusSeconds(60))).isTrue();
+        assertThat(repository.claim(eventId, now.plusSeconds(60))).isFalse();
+        assertThat(repository.findDue(now.plusSeconds(1), 10)).isEmpty();
     }
 
     @Test
@@ -63,7 +65,7 @@ class OutboxEventRepositoryTest {
     void replayOnlyFailedEventOfSameOrganization() {
         String eventId = repository.append("org-1", "CLASS", "class-1", 1L,
             "ClassTeacherChanged", 1, null, Map.of());
-        repository.reschedule(eventId, "FAILED", 12, NOW, "rejected");
+        repository.reschedule(eventId, "FAILED", 12, now, "rejected");
 
         assertThat(repository.replay(eventId, "org-2", "owner-2")).isZero();
         assertThat(repository.replay(eventId, "org-1", "owner-1")).isEqualTo(1);
@@ -90,9 +92,9 @@ class OutboxEventRepositoryTest {
     void reclaimsStalePublishingRow() {
         String eventId = repository.append("org-1", "CLASS", "class-1", 1L,
             "ClassTeacherChanged", 1, null, Map.of());
-        repository.claim(eventId, NOW.plusSeconds(30));
+        repository.claim(eventId, now.plusSeconds(30));
 
-        assertThat(repository.reclaimStale(NOW.plusSeconds(31))).isEqualTo(1);
+        assertThat(repository.reclaimStale(now.plusSeconds(31))).isEqualTo(1);
         OutboxEventRow row = repository.find(eventId);
         assertThat(row.status()).isEqualTo("PENDING");
         assertThat(row.attempts()).isEqualTo(1);
@@ -107,7 +109,7 @@ class OutboxEventRepositoryTest {
             "ClassTeacherChanged", 1, null, Map.of());
         repository.append("org-2", "CLASS", "class-3", 1L,
             "ClassTeacherChanged", 1, null, Map.of());
-        repository.reschedule(second, "FAILED", 12, NOW, "rejected");
+        repository.reschedule(second, "FAILED", 12, now, "rejected");
 
         assertThat(repository.list("org-1", null, 10, 0)).hasSize(2);
         assertThat(repository.list("org-1", "FAILED", 10, 0)).hasSize(1);
