@@ -218,3 +218,60 @@ Lưu ý: đây là DB local mà tunnel có thể đang trỏ tới. Script khôn
 | People chết với `Unknown column 'system_code'` | Đang trỏ nhầm schema live chưa nâng cấp → dùng cách A |
 | 401 sau vài phút | Access token chỉ 5 phút, đăng nhập lại |
 | Chữ Việt thành `?` | Nạp SQL bằng `--default-character-set=utf8mb4` (script đã đặt sẵn) |
+
+---
+
+## 8. Đã seed: liên kết curriculum cho lớp 10A (2026-12-05)
+
+**Hiện tượng:** `POST /api/departments/{d}/schedules/drafts` cho lớp 10A trả **400** kèm câu
+"Không lớp nào có môn học trong chương trình để xếp lịch", dù 10A đã có 3 dòng `class_subject`.
+
+**Nguyên nhân:** `curriculum`, `curriculum_subject`, `class_subject` nằm ở
+**`mems_e2e_people_db`** (migration 51/52; `ClassSubjectRepository` của PeopleService đọc ở đó),
+**không** nằm ở `mems_e2e_schedule_db` (schedule DB chỉ có `class`, `session`, `teacher_assignment`).
+3 dòng `class_subject` của 10A có `curriculum_id = NULL`, `required_sessions = NULL`,
+`source = 'MANUAL'`, và môn Văn chưa có `teacher_id` — nên `SchedulingRequirementBuilder`
+không dựng được yêu cầu xếp lịch nào.
+
+**Đã sửa (chỉ 4 schema `mems_e2e_*`):**
+
+| Việc | Giá trị |
+|---|---|
+| `school_class.curriculum_id` của 10A | `eeeeeeee-c111-4c11-8c11-000000000001` (E2E-CURR-TOAN) |
+| 3 dòng `class_subject` của 10A | gán `curriculum_id`, `required_sessions`/`session_minutes` lấy từ `curriculum_subject` (Toán 30 buổi, Văn 20, Lý 20), `planned_sessions = 4`, `sessions_per_week = 1`, `source = 'CURRICULUM'` |
+| Giáo viên các môn | Toán `eeeeeeee-aaaa-4aaa-8aaa-aaaaaaaaaa11` (e2e_teacher1), Văn `…aa12` (e2e_teacher2), Lý `…aa13` (e2e_teacher3) |
+
+SQL đã chạy (idempotent, chạy lại an toàn):
+
+```sql
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
+SET @cu1 := 'eeeeeeee-c111-4c11-8c11-000000000001';
+SET @c10a := 'eeeeeeee-bbbb-4bbb-8bbb-000000000001';
+
+UPDATE mems_e2e_people_db.school_class SET curriculum_id=@cu1 WHERE id=@c10a;
+
+UPDATE mems_e2e_people_db.class_subject cs
+JOIN mems_e2e_people_db.curriculum_subject cus
+  ON cus.curriculum_id=@cu1 AND cus.subject_id=cs.subject_id
+SET cs.curriculum_id=@cu1,
+    cs.required_sessions=cus.required_sessions,
+    cs.planned_sessions=LEAST(cus.required_sessions, 4),
+    cs.session_minutes=cus.session_minutes,
+    cs.sessions_per_week=COALESCE(cs.sessions_per_week,1),
+    cs.source='CURRICULUM',
+    cs.updated_at=NOW(3)
+WHERE cs.class_id=@c10a;
+
+UPDATE mems_e2e_people_db.class_subject
+SET teacher_id='eeeeeeee-aaaa-4aaa-8aaa-aaaaaaaaaa12'
+WHERE class_id=@c10a
+  AND subject_id='eeeeeeee-5555-4555-8555-000000000002'   -- Văn
+  AND teacher_id IS NULL;
+```
+
+**Kiểm chứng:** tạo nháp 10A, `dateFrom=2026-11-30`, `dateTo=2026-12-13`, `sessionDays=[1,2]`
+→ **201**, `status=DRAFT`, `totalItems=2`, `unscheduled=2` (2 buổi Lý không còn ô vì trần
+2 buổi/240 phút mỗi ngày của lớp).
+
+**Lưu ý khi reset:** `setup-e2e-db.sh --reset` tạo lại schema từ `seed-e2e.sql` + `seed-d2-d5.sql`,
+tức là mất liên kết curriculum này → phải chạy lại đoạn SQL trên trước khi test màn "Nhập lịch".
