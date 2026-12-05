@@ -107,19 +107,23 @@ public class PasswordResetService {
         PasswordPolicy.validate(newPassword);
 
         String hash = sha256(token.trim());
+        // So hạn ngay trong câu SELECT để cột DATETIME không phải đọc về Java (driver có thể
+        // trả LocalDateTime hoặc Timestamp), nhưng mốc so sánh lấy từ app: NOW() là giờ phiên
+        // MySQL, còn expires_at được driver ghi theo múi giờ JDBC — hai bên lệch 7 giờ khi DB
+        // chạy UTC mà app chạy +07.
+        Instant now = Instant.now();
         List<Map<String, Object>> rows = jdbc.queryForList("""
-            SELECT account_id, expires_at, used_at
+            SELECT account_id,
+                   (used_at IS NOT NULL) AS used,
+                   (expires_at <= ?) AS expired
             FROM password_reset_token WHERE token_hash=? FOR UPDATE
-            """, hash);
+            """, Timestamp.from(now), hash);
         if (rows.isEmpty()) {
             throw new AppException(ErrorCode.RESET_TOKEN_INVALID);
         }
 
         Map<String, Object> row = rows.get(0);
-        Instant expiresAt = ((Timestamp) row.get("expires_at")).toInstant();
-        Object usedAt = row.get("used_at");
-        Instant now = Instant.now();
-        if (usedAt != null || !expiresAt.isAfter(now)) {
+        if (flag(row.get("used")) || flag(row.get("expired"))) {
             throw new AppException(ErrorCode.RESET_TOKEN_INVALID);
         }
 
@@ -157,6 +161,17 @@ public class PasswordResetService {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    /** MySQL trả biểu thức boolean dưới dạng 0/1 (Long) hoặc Boolean tuỳ driver. */
+    private static boolean flag(Object value) {
+        if (value instanceof Boolean b) {
+            return b;
+        }
+        if (value instanceof Number n) {
+            return n.longValue() != 0;
+        }
+        return false;
     }
 
     static String sha256(String value) {

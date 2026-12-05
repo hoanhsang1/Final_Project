@@ -13,7 +13,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.sql.Timestamp;
-import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -101,7 +100,7 @@ class PasswordResetServiceTest {
     @Test
     @DisplayName("D-33: token không tồn tại → 400")
     void unknownTokenRejected() {
-        when(jdbc.queryForList(contains("FROM password_reset_token"), anyString()))
+        when(jdbc.queryForList(contains("FROM password_reset_token"), any(Timestamp.class), anyString()))
             .thenReturn(List.of());
 
         assertThatThrownBy(() -> service.reset("khong-co", "NewPassword123"))
@@ -113,16 +112,16 @@ class PasswordResetServiceTest {
     @Test
     @DisplayName("D-33: token hết hạn hoặc đã dùng → 400")
     void expiredOrUsedTokenRejected() {
-        when(jdbc.queryForList(contains("FROM password_reset_token"), anyString()))
-            .thenReturn(List.of(row(Instant.now().minusSeconds(60), null)));
+        when(jdbc.queryForList(contains("FROM password_reset_token"), any(Timestamp.class), anyString()))
+            .thenReturn(List.of(row(false, true)));
 
         assertThatThrownBy(() -> service.reset("het-han", "NewPassword123"))
             .isInstanceOf(AppException.class)
             .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.RESET_TOKEN_INVALID));
 
-        when(jdbc.queryForList(contains("FROM password_reset_token"), anyString()))
-            .thenReturn(List.of(row(Instant.now().plusSeconds(60), Timestamp.from(Instant.now()))));
+        when(jdbc.queryForList(contains("FROM password_reset_token"), any(Timestamp.class), anyString()))
+            .thenReturn(List.of(row(true, false)));
 
         assertThatThrownBy(() -> service.reset("da-dung", "NewPassword123"))
             .isInstanceOf(AppException.class)
@@ -133,8 +132,8 @@ class PasswordResetServiceTest {
     @Test
     @DisplayName("D-33: token hợp lệ → đổi mật khẩu, vô hiệu token và thu hồi phiên")
     void validTokenResetsPassword() {
-        when(jdbc.queryForList(contains("FROM password_reset_token"), anyString()))
-            .thenReturn(List.of(row(Instant.now().plusSeconds(60), null)));
+        when(jdbc.queryForList(contains("FROM password_reset_token"), any(Timestamp.class), anyString()))
+            .thenReturn(List.of(row(false, false)));
         when(jdbc.queryForList(contains("FROM account WHERE id"), eq(String.class), eq("acc-1")))
             .thenReturn(List.of("old-hash"));
         when(encoder.matches("NewPassword123", "old-hash")).thenReturn(false);
@@ -154,8 +153,8 @@ class PasswordResetServiceTest {
     @Test
     @DisplayName("D-33: không đặt lại về đúng mật khẩu cũ")
     void samePasswordRejected() {
-        when(jdbc.queryForList(contains("FROM password_reset_token"), anyString()))
-            .thenReturn(List.of(row(Instant.now().plusSeconds(60), null)));
+        when(jdbc.queryForList(contains("FROM password_reset_token"), any(Timestamp.class), anyString()))
+            .thenReturn(List.of(row(false, false)));
         when(jdbc.queryForList(contains("FROM account WHERE id"), eq(String.class), eq("acc-1")))
             .thenReturn(List.of("old-hash"));
         when(encoder.matches("OldPassword123", "old-hash")).thenReturn(true);
@@ -191,11 +190,11 @@ class PasswordResetServiceTest {
         verify(notifier, times(2)).deliver(eq("shared@example.com"), anyString(), any());
     }
 
-    private static Map<String, Object> row(Instant expiresAt, Timestamp usedAt) {
+    private static Map<String, Object> row(boolean used, boolean expired) {
         Map<String, Object> row = new HashMap<>();
         row.put("account_id", "acc-1");
-        row.put("expires_at", Timestamp.from(expiresAt));
-        row.put("used_at", usedAt);
+        row.put("used", used);
+        row.put("expired", expired);
         return row;
     }
 }
