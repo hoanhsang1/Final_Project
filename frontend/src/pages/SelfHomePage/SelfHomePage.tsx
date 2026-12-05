@@ -49,7 +49,9 @@ export default function SelfHomePage() {
               {MSG_SELF.OPEN_CLASSES}
             </AppLink>
             <Text type="body" color="secondary">
-              {MSG_SELF.MY_CLASSES_HINT}
+              {isTeacher
+                ? MSG_SELF.MY_CLASSES_HINT_TEACHER
+                : MSG_SELF.MY_CLASSES_HINT_STUDENT}
             </Text>
           </VStack>
           <VStack gap={0.5}>

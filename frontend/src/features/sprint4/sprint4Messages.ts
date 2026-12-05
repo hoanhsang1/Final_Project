@@ -213,7 +213,6 @@ export const MSG_SELF = {
 
   BACK_TO_CLASSES: 'Về danh sách lớp',
   MY_PROFILE_HINT: 'Xem thông tin hồ sơ của bạn.',
-  MY_CLASSES_HINT: 'Xem các lớp bạn đang phụ trách hoặc đang học.',
   /** Học sinh không "phụ trách" lớp — câu riêng cho từng vai trò. */
   MY_CLASSES_HINT_STUDENT: 'Xem các lớp bạn đang học.',
   MY_CLASSES_HINT_TEACHER: 'Xem các lớp bạn đang phụ trách.',

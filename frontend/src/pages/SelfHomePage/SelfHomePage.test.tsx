@@ -79,6 +79,7 @@ describe('SelfHomePage', () => {
       'href',
       '/dao-tao/lich-cua-toi',
     );
+    expect(screen.getByText(MSG_SELF.MY_CLASSES_HINT_TEACHER)).toBeInTheDocument();
     expect(screen.getAllByRole('link')).toHaveLength(3);
   });
 
@@ -97,6 +98,8 @@ describe('SelfHomePage', () => {
       'href',
       '/dao-tao/lich-cua-toi',
     );
+    expect(screen.getByText(MSG_SELF.MY_CLASSES_HINT_STUDENT)).toBeInTheDocument();
+    expect(screen.queryByText(MSG_SELF.MY_CLASSES_HINT_TEACHER)).not.toBeInTheDocument();
     expect(screen.getAllByRole('link')).toHaveLength(3);
   });
 
