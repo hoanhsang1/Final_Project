@@ -6,6 +6,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -34,10 +37,15 @@ public class LoginAttemptService {
     private static final int MAX_ENTRIES = 10_000;
 
     private final JdbcTemplate jdbc;
+    private final TransactionTemplate auditTransaction;
     private final Map<String, Counter> counters = new ConcurrentHashMap<>();
 
-    public LoginAttemptService(JdbcTemplate jdbc) {
+    public LoginAttemptService(JdbcTemplate jdbc, PlatformTransactionManager transactionManager) {
         this.jdbc = jdbc;
+        // Đăng nhập sai sẽ ném lỗi và rollback transaction đăng nhập, nên bản ghi
+        // audit phải commit ở transaction riêng, nếu không sẽ mất khỏi nhật ký.
+        this.auditTransaction = new TransactionTemplate(transactionManager);
+        this.auditTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     public void assertAllowed(String username, String clientIp) {
@@ -75,10 +83,10 @@ public class LoginAttemptService {
     private void auditFailure(String username, String clientIp, String accountId) {
         try {
             String details = "{\"username\":\"" + jsonEscape(username) + "\",\"ip\":\"" + jsonEscape(clientIp) + "\"}";
-            jdbc.update("""
+            auditTransaction.executeWithoutResult(status -> jdbc.update("""
                 INSERT INTO audit_log(actor_account_id, action, entity_type, entity_id, new_value)
                 VALUES (?, 'LOGIN_FAILED', 'ACCOUNT', ?, CAST(? AS JSON))
-                """, accountId, accountId, details);
+                """, accountId, accountId, details));
         } catch (Exception ex) {
             log.warn("Could not write LOGIN_FAILED audit entry: {}", ex.getMessage());
         }
