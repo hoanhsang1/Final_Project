@@ -37,6 +37,15 @@
 > Đã chạy thật IdentityService trên MySQL UTC: token hết hạn 5 giây → **400**, token còn hạn → **204**,
 > dùng lại token → **400**, dòng `LOGIN_FAILED` **vẫn còn** sau khi đăng nhập trả 401 (audit ghi ở
 > `PROPAGATION_REQUIRES_NEW`).
+>
+> **Đồng bộ phía code (2026-12-05):** `account.last_login_at` và
+> `refresh_token.issued_at/expires_at/revoked_at` trước đây ghi
+> `LocalDateTime.now(ZoneOffset.UTC)` nên vẫn lệch 7 giờ so với `DEFAULT CURRENT_TIMESTAMP` dù cấu
+> hình đã đúng. Nay cả hai dùng `com.mems.util.AppTime` (+07 **cố định**, không phụ thuộc
+> `-Duser.timezone` của máy). Đo trên stack đang chạy (MySQL UTC, phiên +07): `last_login_at`,
+> `issued_at` và `updated_at` lệch **0 giây**; `expires_at` đúng 7 ngày; `POST /auth/refresh` →
+> **200**. Token phát hành **trước** bản sửa vẫn mang mốc UTC nên hết hạn sớm tối đa 7 giờ — chấp
+> nhận được vì TTL 7 ngày và chỉ ảnh hưởng phiên cũ, không cần migrate dữ liệu.
 
 Script: `run-services.sh`, `stop-services.sh`, `run_scenarios.py` (đều trong `docs/phase-1/e2e/`).
 Bằng chứng thô: `docs/phase-1/e2e/results/t-scenarios/*.json`, tổng hợp `results/scenario-summary.json`.

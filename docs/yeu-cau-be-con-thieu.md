@@ -178,6 +178,13 @@ thật, schema tạm, không đụng dữ liệu thật):
   Lưu ý cho BE: `serverTimezone=Asia/Ho_Chi_Minh` một mình **không đủ** (session vẫn UTC), còn
   `forceConnectionTimeZoneToSession` + **tên vùng** thì lỗi `Unknown or incorrect time zone` nếu
   server chưa nạp `mysql.time_zone_name` → dùng **offset số** `%2B07:00`.
+- **Đã sửa 05/12/2026 (code IdentityService):** `AuthService` (ghi `last_login_at`) và
+  `RefreshTokenService` (`issued_at`/`expires_at`/`revoked_at`) chuyển sang `com.mems.util.AppTime`
+  (+07 cố định) thay `LocalDateTime.now(ZoneOffset.UTC)`. Đo lại trên stack: `last_login_at`,
+  `issued_at`, `updated_at` lệch **0 giây**, `POST /auth/refresh` → 200. `grep` toàn `backend/`
+  không còn chỗ nào khác ghi UTC tường minh. Quy ước cho các service khác: cột `DATETIME` do app
+  ghi phải cùng khung +07 với `DEFAULT CURRENT_TIMESTAMP`. Token phát hành trước bản sửa hết hạn
+  sớm tối đa 7 giờ (TTL 7 ngày) — không cần migrate dữ liệu.
 - **`01_identity_db.sql` ở root không dựng nổi IdentityService:** file chỉ có 13 bảng, thiếu cột
   `allowed_scopes` (và các cột/bảng của migration sau), nên `IdentityDataInitializer` chết ngay khi
   khởi động với `Unknown column 'allowed_scopes' in 'field list'`. Cài mới hiện phải dùng `db.sql`

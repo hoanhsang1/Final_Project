@@ -186,8 +186,12 @@ Nợ FE đã biết (chưa sửa):
   `LOGIN_FAILED` vẫn còn sau khi login trả 401. Chốt luôn ràng buộc múi giờ: mọi `DB_URL` mang
   `connectionTimeZone=%2B07:00&forceConnectionTimeZoneToSession=true` (compose + `run-services.sh` +
   `start-all-in-one.ps1` + README, compose thêm `TZ: Asia/Ho_Chi_Minh`) — đo lại trên MySQL UTC:
-  trước lệch 25 199 giây, sau **0 giây**. Chưa push. Còn chuyển BE: `01_identity_db.sql` lỗi thời —
-  xem `yeu-cau-be-con-thieu.md` B13.
+  trước lệch 25 199 giây, sau **0 giây**. Đồng bộ nốt mốc thời gian phía code: thêm
+  `com.mems.util.AppTime` (+07 cố định) thay `LocalDateTime.now(ZoneOffset.UTC)` ở `AuthService`
+  (`last_login_at`) và `RefreshTokenService` (`issued_at`/`expires_at`/`revoked_at`); đo trên stack
+  đang chạy: hai cột app ghi và `updated_at` lệch **0 giây**, `expires_at` đúng 7 ngày, `POST
+  /auth/refresh` → 200, Identity **98/98**. Chưa push. Còn chuyển BE: `01_identity_db.sql` lỗi
+  thời — xem `yeu-cau-be-con-thieu.md` B13.
 - **2026-12-04 (sửa BE được phép)**: `MemberResponse.fullName` + FE dùng tên nhân viên;
   `PasswordResetService`/`PasswordController` + 2 endpoint công khai + rate limit + log link;
   thêm `PasswordResetServiceTest` (9 test). Verify: Identity 93/93, People liên quan 32/32
