@@ -6,6 +6,7 @@ import com.mems.exception.AppException;
 import com.mems.exception.ErrorCode;
 import com.mems.repository.IRefreshTokenRepository;
 import com.mems.service.impl.IRefreshTokenService;
+import com.mems.util.AppTime;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -14,7 +15,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.UUID;
@@ -29,8 +29,13 @@ public class RefreshTokenService implements IRefreshTokenService {
         this.repository = repository;
     }
 
-    private LocalDateTime nowUtc() {
-        return LocalDateTime.now(ZoneOffset.UTC);
+    /**
+     * Mốc thời gian ghi vào issued_at/expires_at/revoked_at. Dùng {@link AppTime} (+07 cố định) để
+     * cùng khung với cột DEFAULT CURRENT_TIMESTAMP và với phiên MySQL; so hạn token vì vậy vẫn
+     * đúng vì cả hai vế cùng một nguồn.
+     */
+    private LocalDateTime now() {
+        return AppTime.now();
     }
 
     @Override
@@ -43,7 +48,7 @@ public class RefreshTokenService implements IRefreshTokenService {
                 .encodeToString(randomBytes);
 
         String tokenHash = hashToken(rawToken);
-        LocalDateTime now = nowUtc();
+        LocalDateTime now = now();
 
         RefreshToken entity = new RefreshToken(
                 UUID.randomUUID().toString(),
@@ -71,11 +76,11 @@ public class RefreshTokenService implements IRefreshTokenService {
 
         if (token.getRevokedAt() != null) {
             // Token đã xoay/thu hồi bị dùng lại → coi là lộ token, thu hồi toàn bộ phiên.
-            repository.revokeAllActive(token.getAccountId(), nowUtc());
+            repository.revokeAllActive(token.getAccountId(), now());
             throw invalidToken();
         }
 
-        if (!token.getExpiresAt().isAfter(nowUtc())) {
+        if (!token.getExpiresAt().isAfter(now())) {
             throw invalidToken();
         }
 
@@ -98,7 +103,7 @@ public class RefreshTokenService implements IRefreshTokenService {
                 ));
 
         // Thu hoi token cu
-        oldToken.setRevokedAt(nowUtc());
+        oldToken.setRevokedAt(now());
         oldToken.setReplacedBy(newToken.getId());
 
         repository.save(oldToken);
@@ -108,7 +113,7 @@ public class RefreshTokenService implements IRefreshTokenService {
 
     @Override
     public void revoke(RefreshToken token) {
-        token.setRevokedAt(nowUtc());
+        token.setRevokedAt(now());
         repository.save(token);
     }
 

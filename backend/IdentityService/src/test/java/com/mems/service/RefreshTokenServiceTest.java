@@ -3,6 +3,7 @@ package com.mems.service;
 import com.mems.entity.RefreshToken;
 import com.mems.exception.AppException;
 import com.mems.repository.IRefreshTokenRepository;
+import com.mems.util.AppTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -11,7 +12,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,7 +52,7 @@ class RefreshTokenServiceTest {
     @DisplayName("Token đã thu hồi bị dùng lại → thu hồi toàn bộ phiên và từ chối")
     void reusedRevokedTokenRevokesWholeFamily() {
         RefreshToken token = token();
-        token.setRevokedAt(LocalDateTime.now(ZoneOffset.UTC));
+        token.setRevokedAt(AppTime.now());
         when(repository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
 
         assertThatThrownBy(() -> service.validateAndLock("raw-token"))
@@ -67,7 +67,7 @@ class RefreshTokenServiceTest {
     @DisplayName("Token hết hạn bị từ chối nhưng không kích hoạt thu hồi phiên")
     void expiredTokenIsRejected() {
         RefreshToken token = token();
-        token.setExpiresAt(LocalDateTime.now(ZoneOffset.UTC).minusMinutes(1));
+        token.setExpiresAt(AppTime.now().minusMinutes(1));
         when(repository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
 
         assertThatThrownBy(() -> service.validateAndLock("raw-token"))
@@ -77,7 +77,7 @@ class RefreshTokenServiceTest {
     }
 
     private RefreshToken token() {
-        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        LocalDateTime now = AppTime.now();
         return new RefreshToken("token-1", "acct-1", "hash", now, now.plusDays(7));
     }
 }

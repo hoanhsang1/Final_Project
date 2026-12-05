@@ -14,6 +14,7 @@ import com.mems.repository.IOrganizationRepository;
 
 import com.mems.security.JwtService;
 import com.mems.service.impl.IAuthService;
+import com.mems.util.AppTime;
 import com.mems.exception.AppException;
 import com.mems.exception.ErrorCode;
 
@@ -22,8 +23,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 
 @Service
@@ -156,10 +155,8 @@ public class AuthService implements IAuthService {
         String refreshToken = refreshTokenService
                 .createRefreshToken(acc.getId());
 
-        // 6. Cap nhat lan dang nhap cuoi
-        acc.setLastLoginAt(
-                LocalDateTime.now(ZoneOffset.UTC)
-        );
+        // 6. Cap nhat lan dang nhap cuoi — cung khung giờ với DEFAULT CURRENT_TIMESTAMP (xem AppTime)
+        acc.setLastLoginAt(AppTime.now());
 
         accountRepository.save(acc);
 
