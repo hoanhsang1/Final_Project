@@ -18,6 +18,17 @@
 | Secret | Đọc từ `.env` lúc chạy, không in ra log |
 | Múi giờ | JVM `-Duser.timezone=Asia/Ho_Chi_Minh` + JDBC `serverTimezone=Asia/Ho_Chi_Minh` |
 
+> **Hai bên phải cùng khung giờ (kiểm 2026-12-05).** `serverTimezone` của JDBC và múi giờ phiên
+> MySQL phải trùng nhau. Nếu DB chạy UTC (`--default-time-zone='+00:00'`, mặc định của RDS/container)
+> mà app chạy +07 và `DB_URL` không có `serverTimezone`, driver ghi `DATETIME` theo +07 còn
+> `CURRENT_TIMESTAMP`/`NOW()` trả UTC → hai cột của **cùng một sự kiện** lệch 7 giờ
+> (`audit_log.created_at` 14:47 vs `password_reset_token.used_at` 21:47). Vì vậy mã so sánh thời gian
+> phải lấy mốc từ app (`Instant`/`Timestamp`), không dùng `NOW()` của DB.
+>
+> Đã chạy thật IdentityService trên MySQL UTC để đối chứng: token hết hạn 5 giây → **400**, token còn
+> hạn → **204**, dùng lại token → **400**, dòng `LOGIN_FAILED` **vẫn còn** sau khi đăng nhập trả 401
+> (audit ghi ở `PROPAGATION_REQUIRES_NEW`).
+
 Script: `run-services.sh`, `stop-services.sh`, `run_scenarios.py` (đều trong `docs/phase-1/e2e/`).
 Bằng chứng thô: `docs/phase-1/e2e/results/t-scenarios/*.json`, tổng hợp `results/scenario-summary.json`.
 

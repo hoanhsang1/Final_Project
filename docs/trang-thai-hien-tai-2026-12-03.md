@@ -50,7 +50,8 @@ chạy trong `frontend/`:
 `DelegationExpiryTest.marksOnlyOverdueActiveDelegations`,
 `DefaultPositionSeederTest.seedsDefaultsForNewOrganization` — đã chạy lại trên baseline sạch
 (`git stash`) và **vẫn fail y hệt**, nên không phải hồi quy của đợt này. Không sửa 3 test/file
-liên quan trong đợt này.
+liên quan trong đợt này. **Cập nhật 2026-12-05: cả 3 lỗi đã sửa** (mốc ngày cố định trong test +
+số quyền cũ 50→52) → full suite **399/399**; xem nhật ký §7.
 
 JDK portable `C:/Users/night/AppData/Local/Temp/opencode/be-runtime/jdk-21.0.13.1+2`.
 Đây là unit test với `JdbcTemplate` mock — **chưa chạy DB/E2E thật** cho luồng forgot/reset.
@@ -175,6 +176,15 @@ Nợ FE đã biết (chưa sửa):
 
 ## 7. Nhật ký
 
+- **2026-12-05 (sửa BE được phép)**: sửa 3 test hỏng theo thời gian của PeopleService (ghim ngày
+  2026-11 và đếm 50 quyền trong khi seeder có 52) → **399/399**; `PasswordResetService` so hạn token
+  bằng mốc thời gian của app thay vì `NOW()` (DB chạy UTC thì lệch 7 giờ); audit `LOGIN_FAILED` ghi ở
+  `PROPAGATION_REQUIRES_NEW` để không bị rollback cùng transaction đăng nhập → Identity **98/98**;
+  câu gợi ý lớp học ở trang cá nhân tách theo vai trò (`tsc`/`eslint` EXIT 0, SelfHome 4/4).
+  Kiểm thật trên MySQL UTC (`--default-time-zone='+00:00'`, JVM +07, schema tạm, không đụng schema
+  e2e/thật): token hết hạn 5 giây → 400, token còn hạn → 204, dùng lại token → 400, dòng
+  `LOGIN_FAILED` vẫn còn sau khi login trả 401. Chia 6 commit theo nhóm, **chưa push**. Hai việc
+  chuyển BE: khung giờ DB ↔ app và `01_identity_db.sql` lỗi thời — xem `yeu-cau-be-con-thieu.md` B13.
 - **2026-12-04 (sửa BE được phép)**: `MemberResponse.fullName` + FE dùng tên nhân viên;
   `PasswordResetService`/`PasswordController` + 2 endpoint công khai + rate limit + log link;
   thêm `PasswordResetServiceTest` (9 test). Verify: Identity 93/93, People liên quan 32/32
