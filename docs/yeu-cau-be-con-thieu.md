@@ -20,7 +20,7 @@
 | B8 | Xác nhận `auto-generate` với **nhiều lớp** trong một request | Trung bình | FE vừa mở multi-select (2026-12-01) |
 | B9 | Báo cáo / dashboard (SRS EP-14) | Thấp (ngoài phase 1) | Chưa có màn, đúng chủ trương defer D1 |
 | B11 | `GET /schedule-config/time-slots` đòi `schedule.config` (quyền ghi) | Trung bình | Giáo vụ có `schedule.view` vẫn nhận 403 khi mở màn Cấu hình tiết học |
-| B13 | Khung giờ DB ↔ app phải khớp; `01_identity_db.sql` lỗi thời | Trung bình (chặn cài mới + lệch giờ) | Báo cáo/nhật ký lọc theo thời gian sai 7 giờ; cài mới từ file SQL root thì IdentityService không khởi động |
+| B13 | Khung giờ DB ↔ app phải khớp (**đã chốt 05/12 ở cấu hình**); `01_identity_db.sql` lỗi thời | Trung bình (chặn cài mới + lệch giờ) | Báo cáo/nhật ký lọc theo thời gian sai 7 giờ; cài mới từ file SQL root thì IdentityService không khởi động |
 
 ---
 
@@ -166,14 +166,18 @@
 Hai việc thuộc BE, ghi lại từ đợt kiểm luồng reset mật khẩu trên MySQL UTC (IdentityService chạy
 thật, schema tạm, không đụng dữ liệu thật):
 
-- **Múi giờ phiên DB phải khớp `serverTimezone` của JDBC.** Khi MySQL chạy UTC
+- **Múi giờ phiên DB phải khớp múi giờ của driver.** Khi MySQL chạy UTC
   (`--default-time-zone='+00:00'`, mặc định của RDS/container) mà app chạy
   `-Duser.timezone=Asia/Ho_Chi_Minh` và `DB_URL` không đặt `serverTimezone`, driver ghi `DATETIME`
   theo +07 còn `CURRENT_TIMESTAMP`/`NOW()` trả UTC: cùng một sự kiện nằm ở hai khung giờ
-  (`audit_log.created_at` 14:47 vs `password_reset_token.used_at` 21:47). Chọn một hướng rồi áp cho
-  mọi service: đặt `serverTimezone`/`connectionTimeZone` trong `DB_URL`, hoặc
-  `--default-time-zone='+07:00'` cho MySQL, hoặc ghi mọi `created_at` từ app. Bằng chứng ở
-  `docs/phase-1/e2e-report.md` (khối "Hai bên phải cùng khung giờ").
+  (`audit_log.created_at` 14:47 vs `password_reset_token.used_at` 21:47).
+  **Đã chốt 05/12/2026 (FE sửa, không đổi code Java):** mọi `DB_URL` mang
+  `connectionTimeZone=%2B07:00&forceConnectionTimeZoneToSession=true` — `docker-compose.yml`,
+  `docs/phase-1/e2e/run-services.sh`, `scripts/start-all-in-one.ps1`, ví dụ trong `README.md`; compose
+  thêm `TZ: Asia/Ho_Chi_Minh`. Đo trên MySQL UTC: trước **25 199 giây** lệch, sau **0 giây**.
+  Lưu ý cho BE: `serverTimezone=Asia/Ho_Chi_Minh` một mình **không đủ** (session vẫn UTC), còn
+  `forceConnectionTimeZoneToSession` + **tên vùng** thì lỗi `Unknown or incorrect time zone` nếu
+  server chưa nạp `mysql.time_zone_name` → dùng **offset số** `%2B07:00`.
 - **`01_identity_db.sql` ở root không dựng nổi IdentityService:** file chỉ có 13 bảng, thiếu cột
   `allowed_scopes` (và các cột/bảng của migration sau), nên `IdentityDataInitializer` chết ngay khi
   khởi động với `Unknown column 'allowed_scopes' in 'field list'`. Cài mới hiện phải dùng `db.sql`

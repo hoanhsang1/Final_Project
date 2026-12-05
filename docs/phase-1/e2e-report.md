@@ -16,18 +16,27 @@
 | Service | Chạy native (không Docker): gateway 9080, identity 9081, people 9082, schedule 9083, facility 9084 |
 | Eureka | Tắt 2 chiều (`--eureka.client.register-with-eureka=false --eureka.client.fetch-registry=false`) để **không đụng registry thật** |
 | Secret | Đọc từ `.env` lúc chạy, không in ra log |
-| Múi giờ | JVM `-Duser.timezone=Asia/Ho_Chi_Minh` + JDBC `serverTimezone=Asia/Ho_Chi_Minh` |
+| Múi giờ | JVM `-Duser.timezone=Asia/Ho_Chi_Minh` + JDBC `connectionTimeZone=%2B07:00&forceConnectionTimeZoneToSession=true` |
 
-> **Hai bên phải cùng khung giờ (kiểm 2026-12-05).** `serverTimezone` của JDBC và múi giờ phiên
-> MySQL phải trùng nhau. Nếu DB chạy UTC (`--default-time-zone='+00:00'`, mặc định của RDS/container)
-> mà app chạy +07 và `DB_URL` không có `serverTimezone`, driver ghi `DATETIME` theo +07 còn
-> `CURRENT_TIMESTAMP`/`NOW()` trả UTC → hai cột của **cùng một sự kiện** lệch 7 giờ
-> (`audit_log.created_at` 14:47 vs `password_reset_token.used_at` 21:47). Vì vậy mã so sánh thời gian
-> phải lấy mốc từ app (`Instant`/`Timestamp`), không dùng `NOW()` của DB.
+> **Đã chốt 2026-12-05: mọi `DB_URL` mang
+> `connectionTimeZone=%2B07:00&forceConnectionTimeZoneToSession=true`.** Đo thật với MySQL
+> `--default-time-zone='+00:00'` + JVM +07 (IdentityService, mysql-connector-j 8.0.33), ghi
+> `Timestamp.from(Instant.now())` rồi so với cột `DEFAULT CURRENT_TIMESTAMP(3)`:
 >
-> Đã chạy thật IdentityService trên MySQL UTC để đối chứng: token hết hạn 5 giây → **400**, token còn
-> hạn → **204**, dùng lại token → **400**, dòng `LOGIN_FAILED` **vẫn còn** sau khi đăng nhập trả 401
-> (audit ghi ở `PROPAGATION_REQUIRES_NEW`).
+> | `DB_URL` | `@@session.time_zone` | Lệch giữa hai cột |
+> |---|---|---|
+> | không tham số (compose cũ) | `+00:00` | **25 199 giây** (7 giờ) |
+> | `serverTimezone=Asia/Ho_Chi_Minh` | `+00:00` | **vẫn 7 giờ** — `serverTimezone` một mình **không đủ** |
+> | `serverTimezone=…&forceConnectionTimeZoneToSession=true` | — | **lỗi** `Unknown or incorrect time zone: 'Asia/Ho_Chi_Minh'` (server chưa nạp `mysql.time_zone_name`) |
+> | `connectionTimeZone=%2B07:00&forceConnectionTimeZoneToSession=true` | `+07:00` | **0 giây** |
+>
+> Vì vậy dùng **offset số** (`%2B07:00`), không dùng tên vùng. `NOW()`/`CURRENT_TIMESTAMP` khi đó
+> cũng chạy ở +07 nên cột app ghi và cột `DEFAULT CURRENT_TIMESTAMP` cùng khung giờ, kể cả khi MySQL
+> chạy UTC. Mã so sánh thời gian vẫn phải lấy mốc từ app (`Instant`/`Timestamp`), không dùng `NOW()`.
+>
+> Đã chạy thật IdentityService trên MySQL UTC: token hết hạn 5 giây → **400**, token còn hạn → **204**,
+> dùng lại token → **400**, dòng `LOGIN_FAILED` **vẫn còn** sau khi đăng nhập trả 401 (audit ghi ở
+> `PROPAGATION_REQUIRES_NEW`).
 
 Script: `run-services.sh`, `stop-services.sh`, `run_scenarios.py` (đều trong `docs/phase-1/e2e/`).
 Bằng chứng thô: `docs/phase-1/e2e/results/t-scenarios/*.json`, tổng hợp `results/scenario-summary.json`.

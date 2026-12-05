@@ -132,7 +132,9 @@ function Wait-ForService {
 
 function Get-JdbcUrl {
   param([string]$Schema)
-  return 'jdbc:mysql://127.0.0.1:3306/' + $SCHEMA_PREFIX + $Schema + '?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&serverTimezone=Asia/Ho_Chi_Minh'
+  # connectionTimeZone offset số + forceConnectionTimeZoneToSession: driver đặt time_zone phiên MySQL
+  # về +07 nên cột app ghi và cột DEFAULT CURRENT_TIMESTAMP không lệch 7 giờ. Không dùng tên vùng.
+  return 'jdbc:mysql://127.0.0.1:3306/' + $SCHEMA_PREFIX + $Schema + '?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&connectionTimeZone=%2B07:00&forceConnectionTimeZoneToSession=true'
 }
 
 # 1) Identity

@@ -34,7 +34,11 @@ INTERNAL_API_KEY="$(getone INTERNAL_API_KEY)"
 [ -n "$DB_USERNAME" ] && [ -n "$DB_PASSWORD" ] && [ -n "$JWT_SECRET_BASE64" ] && [ -n "$INTERNAL_API_KEY" ] \
   || die "missing DB/JWT/internal key in .env"
 
-JDBC_BASE="jdbc:mysql://127.0.0.1:3306/%s?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&serverTimezone=Asia/Ho_Chi_Minh"
+# connectionTimeZone dạng offset số (%2B07:00) + forceConnectionTimeZoneToSession: driver tự đặt
+# time_zone phiên MySQL về +07, nên cột app ghi và cột DEFAULT CURRENT_TIMESTAMP cùng khung giờ.
+# Không dùng tên vùng (Asia/Ho_Chi_Minh): MySQL chưa nạp mysql.time_zone_name sẽ báo
+# "Unknown or incorrect time zone". Lưu ý printf: phải viết %%2B để in ra %2B.
+JDBC_BASE="jdbc:mysql://127.0.0.1:3306/%s?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&connectionTimeZone=%%2B07:00&forceConnectionTimeZoneToSession=true"
 jdbc() { printf "$JDBC_BASE" "$1"; }
 
 port_open() { (exec 3<>"/dev/tcp/127.0.0.1/$1") >/dev/null 2>&1 && { exec 3>&-; exec 3<&-; return 0; } || return 1; }

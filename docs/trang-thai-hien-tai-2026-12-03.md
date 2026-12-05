@@ -183,8 +183,11 @@ Nợ FE đã biết (chưa sửa):
   câu gợi ý lớp học ở trang cá nhân tách theo vai trò (`tsc`/`eslint` EXIT 0, SelfHome 4/4).
   Kiểm thật trên MySQL UTC (`--default-time-zone='+00:00'`, JVM +07, schema tạm, không đụng schema
   e2e/thật): token hết hạn 5 giây → 400, token còn hạn → 204, dùng lại token → 400, dòng
-  `LOGIN_FAILED` vẫn còn sau khi login trả 401. Chia 6 commit theo nhóm, **chưa push**. Hai việc
-  chuyển BE: khung giờ DB ↔ app và `01_identity_db.sql` lỗi thời — xem `yeu-cau-be-con-thieu.md` B13.
+  `LOGIN_FAILED` vẫn còn sau khi login trả 401. Chốt luôn ràng buộc múi giờ: mọi `DB_URL` mang
+  `connectionTimeZone=%2B07:00&forceConnectionTimeZoneToSession=true` (compose + `run-services.sh` +
+  `start-all-in-one.ps1` + README, compose thêm `TZ: Asia/Ho_Chi_Minh`) — đo lại trên MySQL UTC:
+  trước lệch 25 199 giây, sau **0 giây**. Chưa push. Còn chuyển BE: `01_identity_db.sql` lỗi thời —
+  xem `yeu-cau-be-con-thieu.md` B13.
 - **2026-12-04 (sửa BE được phép)**: `MemberResponse.fullName` + FE dùng tên nhân viên;
   `PasswordResetService`/`PasswordController` + 2 endpoint công khai + rate limit + log link;
   thêm `PasswordResetServiceTest` (9 test). Verify: Identity 93/93, People liên quan 32/32

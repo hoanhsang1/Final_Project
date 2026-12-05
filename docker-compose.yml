@@ -2,6 +2,8 @@ services:
   eureka-server:
     container_name: mems-eureka
     restart: unless-stopped
+    environment:
+      TZ: Asia/Ho_Chi_Minh
     ports:
       - "8761:8761"
     volumes:
@@ -24,7 +26,8 @@ services:
     container_name: mems-identity-org
     restart: unless-stopped
     environment:
-      DB_URL: jdbc:mysql://host.docker.internal:3306/mems_identity_db
+      TZ: Asia/Ho_Chi_Minh
+      DB_URL: "jdbc:mysql://host.docker.internal:3306/mems_identity_db?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&connectionTimeZone=%2B07:00&forceConnectionTimeZoneToSession=true"
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET_BASE64: ${JWT_SECRET_BASE64}
@@ -51,7 +54,8 @@ services:
     container_name: mems-people
     restart: unless-stopped
     environment:
-      DB_URL: jdbc:mysql://host.docker.internal:3306/mems_people_db
+      TZ: Asia/Ho_Chi_Minh
+      DB_URL: "jdbc:mysql://host.docker.internal:3306/mems_people_db?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&connectionTimeZone=%2B07:00&forceConnectionTimeZoneToSession=true"
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET_BASE64: ${JWT_SECRET_BASE64}
@@ -73,7 +77,8 @@ services:
     container_name: mems-schedule
     restart: unless-stopped
     environment:
-      DB_URL: jdbc:mysql://host.docker.internal:3306/mems_schedule_db
+      TZ: Asia/Ho_Chi_Minh
+      DB_URL: "jdbc:mysql://host.docker.internal:3306/mems_schedule_db?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&connectionTimeZone=%2B07:00&forceConnectionTimeZoneToSession=true"
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET_BASE64: ${JWT_SECRET_BASE64}
@@ -93,7 +98,8 @@ services:
     container_name: mems-facility
     restart: unless-stopped
     environment:
-      DB_URL: jdbc:mysql://host.docker.internal:3306/mems_facility_db
+      TZ: Asia/Ho_Chi_Minh
+      DB_URL: "jdbc:mysql://host.docker.internal:3306/mems_facility_db?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&connectionTimeZone=%2B07:00&forceConnectionTimeZoneToSession=true"
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET_BASE64: ${JWT_SECRET_BASE64}
@@ -118,6 +124,7 @@ services:
     volumes:
       - ~/.m2:/root/.m2
     environment:
+      TZ: Asia/Ho_Chi_Minh
       IDENTITY_SERVICE_URL: http://identity-org-service:8081
       PEOPLE_SERVICE_URL: http://people-service:8082
       SPRING_CLOUD_DISCOVERY_ENABLED: "true"

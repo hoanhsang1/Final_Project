@@ -355,10 +355,16 @@ backend/PeopleService/target/PeopleService-0.0.1-SNAPSHOT.jar
 backend/APIGateway/target/APIGateway-0.0.1-SNAPSHOT.jar
 ```
 
+> Mọi `DB_URL` phải có `connectionTimeZone=%2B07:00&forceConnectionTimeZoneToSession=true`:
+> driver sẽ đặt `time_zone` phiên MySQL về +07, nhờ đó cột do app ghi và cột
+> `DEFAULT CURRENT_TIMESTAMP` cùng khung giờ kể cả khi MySQL chạy UTC. Dùng offset số, **không**
+> dùng tên vùng `Asia/Ho_Chi_Minh` (server chưa nạp `mysql.time_zone_name` sẽ báo lỗi). Số đo và
+> cách kiểm: `docs/phase-1/e2e-report.md` mục "Múi giờ".
+
 **Cửa sổ 1 — IdentityService (8081):**
 
 ```powershell
-$env:DB_URL            = "jdbc:mysql://localhost:3306/mems_identity_db"
+$env:DB_URL            = "jdbc:mysql://localhost:3306/mems_identity_db?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&connectionTimeZone=%2B07:00&forceConnectionTimeZoneToSession=true"
 $env:DB_USERNAME       = "<từ .env>"
 $env:DB_PASSWORD       = "<từ .env>"
 $env:JWT_SECRET_BASE64 = "<từ .env>"
@@ -370,7 +376,7 @@ java -jar backend\IdentityService\target\IdentityService-0.0.1-SNAPSHOT.jar --eu
 **Cửa sổ 2 — PeopleService (8082):**
 
 ```powershell
-$env:DB_URL             = "jdbc:mysql://localhost:3306/mems_people_db"
+$env:DB_URL             = "jdbc:mysql://localhost:3306/mems_people_db?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&connectionTimeZone=%2B07:00&forceConnectionTimeZoneToSession=true"
 $env:DB_USERNAME        = "<từ .env>"
 $env:DB_PASSWORD        = "<từ .env>"
 $env:JWT_SECRET_BASE64  = "<từ .env>"
