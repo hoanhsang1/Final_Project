@@ -34,7 +34,12 @@ export const SPRINT4_ALL_PERMISSIONS = [
 ] as const;
 
 export interface Sprint4JwtOptions {
-  /** Role backend gốc; `OWNER` mở khoá mọi thao tác. Mặc định `['OWNER']`. */
+  /**
+   * Role backend gốc. Mặc định `['STAFF']` (giáo vụ) — KHÔNG dùng `OWNER`:
+   * `canAccessAcademicArea()` trả `false` cho OWNER/ORG_OWNER (chủ tổ chức chỉ
+   * làm việc trong `/to-chuc`), nên JWT OWNER sẽ bị `AcademicGuard` chặn khỏi
+   * `/dao-tao` và mọi ca đỏ oan. Quyền thao tác vẫn đủ qua `permissions`.
+   */
   roles?: string[];
   /** Claim `permissions` — FE chỉ đọc để ẩn/hiện UI. Mặc định đủ quyền. */
   permissions?: string[];
@@ -49,7 +54,7 @@ export function fakeSprint4Jwt(options: Sprint4JwtOptions = {}): string {
   return `${encode({ alg: 'HS256' })}.${encode({
     userId: options.userId ?? 'u-1',
     username: options.username ?? 'sprint4_user',
-    roles: options.roles ?? ['OWNER'],
+    roles: options.roles ?? ['STAFF'],
     permissions: options.permissions ?? [...SPRINT4_ALL_PERMISSIONS],
   })}.sig`;
 }

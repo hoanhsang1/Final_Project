@@ -153,7 +153,8 @@ test.describe('Chi tiết lớp học (§6.2)', () => {
     await page.getByRole('tab', { name: 'Lịch sử trạng thái' }).click();
     // BE trả changedAt/changedBy → FE phải hiện được at/actorName.
     await expect(page.getByText('Nguyễn Văn A', { exact: true })).toBeVisible();
-    await expect(page.getByText('08:00 01/09/2026', { exact: true })).toBeVisible();
+    // Định dạng chốt của app là `DD/MM/YYYY HH:mm` (docs/phase-1/frontend-ui-plan.md).
+    await expect(page.getByText('01/09/2026 08:00', { exact: true })).toBeVisible();
     expect(log.urls.some((url) => url.includes('/status-logs'))).toBe(true);
 
     await page.getByRole('tab', { name: 'Sự kiện đóng' }).click();
@@ -309,15 +310,15 @@ test.describe('Huỷ / đóng / mở lại lớp (§6.4–§6.5)', () => {
     const log = await openDetail(page, CLASS_C1_ID);
 
     await page.getByRole('button', { name: 'Thao tác khác' }).click();
-    await page.getByRole('menuitem', { name: 'Hủy lớp' }).press('Enter');
+    await page.getByRole('menuitem', { name: 'Huỷ lớp' }).press('Enter');
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', { name: 'Hủy lớp', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Huỷ lớp', exact: true }).click();
     // Astryx nhân đôi thông báo lỗi sang modal live-region → lấy field status.
     await expect(dialog.getByText('Vui lòng nhập lý do.').first()).toBeVisible();
     expect(log.urls.some((url) => url.includes('/cancel'))).toBe(false);
 
     await dialog.getByRole('textbox', { name: 'Lý do hủy' }).fill('Lớp mở nhầm năm học');
-    await dialog.getByRole('button', { name: 'Hủy lớp', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Huỷ lớp', exact: true }).click();
 
     await expect(dialog).toBeHidden();
     await expect(page.getByText('Đã hủy', { exact: true }).first()).toBeVisible();
