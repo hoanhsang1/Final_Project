@@ -89,8 +89,9 @@ test.describe('Trải nghiệm người dùng cốt lõi', () => {
 
     await page.getByRole('link', { name: 'Nhật ký hệ thống' }).click();
 
-    // `AlertDialog` xác nhận rời trang khi còn thay đổi chưa lưu.
-    const confirmDialog = page.getByRole('dialog', { name: /Có thay đổi chưa lưu/ });
+    // Astryx `AlertDialog` có role `alertdialog` (không phải `dialog`) và tên lấy từ
+    // heading bên trong → scope theo nội dung.
+    const confirmDialog = page.getByRole('alertdialog').filter({ hasText: 'Có thay đổi chưa lưu' });
     await expect(confirmDialog).toBeVisible();
     await confirmDialog.getByRole('button', { name: 'Ở lại' }).click();
 
@@ -108,7 +109,11 @@ test.describe('Trải nghiệm người dùng cốt lõi', () => {
     await page.getByRole('checkbox', { name: 'Quản lý thiết bị' }).uncheck();
 
     await page.getByRole('link', { name: 'Nhật ký hệ thống' }).click();
-    await page.getByRole('dialog', { name: /Có thay đổi chưa lưu/ }).getByRole('button', { name: 'Rời trang' }).click();
+    await page
+      .getByRole('alertdialog')
+      .filter({ hasText: 'Có thay đổi chưa lưu' })
+      .getByRole('button', { name: 'Rời trang' })
+      .click();
     await expect(page).toHaveURL('/quan-tri/nhat-ky');
 
     // Quay lại: bản nháp còn đó và khôi phục đúng lựa chọn cũ.
@@ -155,7 +160,8 @@ test.describe('Trải nghiệm người dùng cốt lõi', () => {
     await loginAs(page);
     await mockAdminApi(page);
     await page.goto('/khong-ton-tai');
-    await page.getByRole('button', { name: 'Về trang tổng quan' }).click();
+    // ADMIN đã đăng nhập: nút về khu vực của mình mang nhãn "Về trang chủ".
+    await page.getByRole('button', { name: 'Về trang chủ' }).click();
     await expect(page).toHaveURL(/\/quan-tri$/);
   });
 });

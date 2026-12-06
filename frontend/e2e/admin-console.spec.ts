@@ -189,15 +189,16 @@ test.describe('Khung console quản trị', () => {
 
     await page.goto('/quan-tri/to-chuc');
 
-    const viewButton = page.getByRole('button', {
+    // Nút "Xem" trong bảng là LINK (điều hướng client-side), không phải button.
+    const viewLink = page.getByRole('link', {
       name: `Xem chi tiết tổ chức ${ORG_A.name}`,
     });
 
-    // Tab tới nút "Xem" bằng bàn phím (không dùng chuột).
+    // Tab tới link "Xem" bằng bàn phím (không dùng chuột).
     let focused = false;
     for (let i = 0; i < 40 && !focused; i += 1) {
       await page.keyboard.press('Tab');
-      focused = await viewButton.evaluate((el) => el === document.activeElement).catch(() => false);
+      focused = await viewLink.evaluate((el) => el === document.activeElement).catch(() => false);
     }
     expect(focused).toBe(true);
 

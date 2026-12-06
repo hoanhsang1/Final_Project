@@ -328,7 +328,8 @@ test.describe('Màn Quản lý tài khoản', () => {
     await mockAdminApi(page);
 
     await page.goto('/quan-tri/tai-khoan');
-    await page.getByRole('button', { name: 'Xem chi tiết tài khoản lequydon' }).click();
+    // Nút "Xem" trong bảng là LINK (điều hướng client-side), không phải button.
+    await page.getByRole('link', { name: 'Xem chi tiết tài khoản lequydon' }).click();
 
     await expect(page).toHaveURL(/\/quan-tri\/tai-khoan\/acc-2\?from=tai-khoan$/);
     await expect(page.getByText('lequydon').first()).toBeVisible();
@@ -420,11 +421,12 @@ test.describe('Màn Chi tiết tài khoản', () => {
     await modal.getByLabel('Họ tên').fill('Giáo viên mới');
     await modal.getByRole('combobox', { name: 'Vai trò' }).click();
     await selectAntdOption(page, 'Quản trị tổ chức');
-    await modal.getByRole('combobox', { name: 'Tổ chức' }).click();
+    // Ô "Tổ chức" là trigger dạng nút (mở danh sách chọn), khác "Vai trò" là combobox.
+    await modal.getByRole('button', { name: /^Tổ chức/ }).click();
     await selectAntdOption(page, 'Trường THPT Nguyễn Du');
     await modal.getByRole('button', { name: 'Tạo tài khoản' }).click();
 
-    await expect(page.getByText('Đã tạo tài khoản.')).toBeVisible();
+    await expect(toast(page, 'Đã tạo tài khoản.')).toBeVisible();
     // Mock POST đã thêm dòng → refetch danh sách phải thấy username sinh từ email.
     await expect(page.getByText('giaovienmoi').first()).toBeVisible();
   });
@@ -459,11 +461,13 @@ test.describe('Màn Chi tiết tài khoản', () => {
     await modal.getByLabel('Họ tên').fill('Trùng Email');
     await modal.getByRole('combobox', { name: 'Vai trò' }).click();
     await selectAntdOption(page, 'Quản trị tổ chức');
-    await modal.getByRole('combobox', { name: 'Tổ chức' }).click();
+    await modal.getByRole('button', { name: /^Tổ chức/ }).click();
     await selectAntdOption(page, 'Trường THPT Nguyễn Du');
     await modal.getByRole('button', { name: 'Tạo tài khoản' }).click();
 
-    await expect(modal.getByText('Email hoặc tên đăng nhập đã tồn tại.')).toBeVisible();
+    await expect(
+      modal.getByText('Email hoặc tên đăng nhập đã tồn tại.', { exact: true }).first(),
+    ).toBeVisible();
     await expect(page.getByText('Đã tạo tài khoản.')).toHaveCount(0);
   });
 
@@ -647,7 +651,8 @@ test.describe('C1 + C3 trên màn Chi tiết tổ chức', () => {
     await mockAdminApi(page);
 
     await page.goto('/quan-tri/to-chuc/tat-ca');
-    await page.getByRole('button', { name: `Xem chi tiết tổ chức ${ORG_A.name}` }).click();
+    // Nút "Xem" trong bảng là LINK (điều hướng client-side), không phải button.
+    await page.getByRole('link', { name: `Xem chi tiết tổ chức ${ORG_A.name}` }).click();
 
     await expect(page).toHaveURL(/from=to-chuc-tat-ca/);
     await page.getByRole('link', { name: 'Quay lại danh sách' }).click();

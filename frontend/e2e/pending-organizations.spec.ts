@@ -84,7 +84,8 @@ test.describe('Danh sách tổ chức chờ duyệt', () => {
     await mockAdminApi(page);
 
     await page.goto('/quan-tri/to-chuc');
-    await page.getByRole('button', { name: `Xem chi tiết tổ chức ${ORG_B.name}` }).click();
+    // Nút "Xem" trong bảng là LINK (điều hướng client-side), không phải button.
+    await page.getByRole('link', { name: `Xem chi tiết tổ chức ${ORG_B.name}` }).click();
 
     await expect(page).toHaveURL(new RegExp(`/quan-tri/to-chuc/${ORG_B.id}$`));
     await expect(page.getByRole('heading', { name: ORG_B.name })).toBeVisible();
