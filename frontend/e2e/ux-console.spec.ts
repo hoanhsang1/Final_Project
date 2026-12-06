@@ -67,9 +67,14 @@ test.describe('Trải nghiệm người dùng cốt lõi', () => {
     await page.getByLabel('Lý do vô hiệu hoá').fill('Lý do kiểm thử');
     await modal.getByRole('button', { name: 'Vô hiệu hoá' }).click();
 
-    // `role="alert"` nằm trong modal, đúng 1 chỗ trong cả trang.
-    await expect(modal.getByRole('alert')).toHaveText('Không lưu được, vui lòng thử lại.');
-    await expect(page.getByText('Không lưu được, vui lòng thử lại.')).toHaveCount(1);
+    // Modal có 2 `role="alert"`: Banner lỗi người dùng thấy và live-region gộp câu
+    // lỗi của Astryx → chọn đúng Banner theo nội dung.
+    await expect(
+      modal.getByRole('alert').filter({ hasText: 'Không lưu được, vui lòng thử lại.' }),
+    ).toHaveText('Không lưu được, vui lòng thử lại.');
+    await expect(page.getByText('Không lưu được, vui lòng thử lại.', { exact: true })).toHaveCount(
+      1,
+    );
     await expect(page.getByText('Đã vô hiệu hoá tổ chức')).toHaveCount(0);
   });
 

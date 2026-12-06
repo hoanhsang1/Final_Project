@@ -40,11 +40,17 @@ test.describe('Quên / đặt lại mật khẩu', () => {
 
     await page.goto('/quen-mat-khau');
     await page.getByRole('button', { name: 'Gửi liên kết đặt lại' }).click();
-    await expect(page.getByText('Vui lòng nhập email')).toBeVisible();
+    // Cùng câu còn được công bố trong live-region của form, nằm SAU ô lỗi trong DOM →
+    // lấy phần tử đầu (ô lỗi người dùng thấy).
+    await expect(
+      page.getByText('Vui lòng nhập email', { exact: true }).first(),
+    ).toBeVisible();
 
     await page.getByLabel('Email').fill('khong-phai-email');
     await page.getByRole('button', { name: 'Gửi liên kết đặt lại' }).click();
-    await expect(page.getByText('Email không đúng định dạng')).toBeVisible();
+    await expect(
+      page.getByText('Email không đúng định dạng', { exact: true }).first(),
+    ).toBeVisible();
 
     expect(calls).toBe(0);
   });
@@ -112,16 +118,18 @@ test.describe('Quên / đặt lại mật khẩu', () => {
     await page.goto('/dat-lai-mat-khau?token=token-that');
 
     await page.getByRole('button', { name: 'Lưu mật khẩu mới' }).click();
-    await expect(page.getByText('Vui lòng nhập mật khẩu mới')).toBeVisible();
+    await expect(
+      page.getByText('Vui lòng nhập mật khẩu mới', { exact: true }).first(),
+    ).toBeVisible();
 
     await page.getByLabel('Mật khẩu mới').fill('123');
     // Thông báo lỗi do chính `TextInput` render (qua `status.message`).
-    await expect(page.getByText('Mật khẩu cần ít nhất 8 ký tự')).toBeVisible();
+    await expect(page.getByText('Mật khẩu cần ít nhất 8 ký tự', { exact: true })).toBeVisible();
 
     await page.getByLabel('Mật khẩu mới').fill(NEW_PASSWORD);
     await page.getByLabel('Nhập lại mật khẩu').fill('khac-hoan-toan');
     await page.getByRole('button', { name: 'Lưu mật khẩu mới' }).click();
-    await expect(page.getByText('Mật khẩu nhập lại không khớp')).toBeVisible();
+    await expect(page.getByText('Mật khẩu nhập lại không khớp', { exact: true })).toBeVisible();
 
     await page.getByLabel('Nhập lại mật khẩu').fill(NEW_PASSWORD);
     await page.getByRole('button', { name: 'Lưu mật khẩu mới' }).click();
@@ -149,7 +157,10 @@ test.describe('Quên / đặt lại mật khẩu', () => {
     await page.getByLabel('Nhập lại mật khẩu').fill(NEW_PASSWORD);
     await page.getByRole('button', { name: 'Lưu mật khẩu mới' }).click();
 
-    await expect(page.getByRole('alert')).toContainText('không hợp lệ hoặc đã hết hạn');
+    // Trang có sẵn 1 `role="alert"` rỗng cho live-region → chọn đúng alert mang câu lỗi.
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'không hợp lệ hoặc đã hết hạn' }),
+    ).toBeVisible();
     await expect(page.getByText('Đặt lại mật khẩu thành công')).toHaveCount(0);
 
     await page.getByRole('link', { name: 'Yêu cầu liên kết mới' }).click();

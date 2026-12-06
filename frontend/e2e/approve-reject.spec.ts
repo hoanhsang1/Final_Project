@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { loginAs, mockAdminApi, ORG_A } from './helpers';
+import { loginAs, mockAdminApi, ORG_A, toast } from './helpers';
 
 /**
  * Duyệt / từ chối tổ chức — Đặc tả Sprint 2 §5.5 (`TC-APPR-01…04`, `TC-ORG-26…36`).
@@ -41,7 +41,7 @@ test.describe('Duyệt tổ chức', () => {
     await page.getByRole('button', { name: 'Duyệt tổ chức', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Duyệt', exact: true }).click();
 
-    await expect(page.getByText(`Đã duyệt tổ chức "${ORG_A.name}".`)).toBeVisible();
+    await expect(toast(page, `Đã duyệt tổ chức "${ORG_A.name}".`)).toBeVisible();
     await expect(page).toHaveURL(/\/quan-tri\/to-chuc$/);
     // Dòng của tổ chức vừa duyệt biến mất khỏi danh sách (còn lại 1 dòng + header).
     await expect(page.getByRole('row')).toHaveCount(2);
@@ -81,7 +81,7 @@ test.describe('Duyệt tổ chức', () => {
     await page.getByRole('button', { name: 'Duyệt tổ chức', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Duyệt', exact: true }).click();
 
-    await expect(page.getByText('Tổ chức này đã được xử lý.')).toBeVisible();
+    await expect(toast(page, 'Tổ chức này đã được xử lý.')).toBeVisible();
     await expect(page.getByRole('dialog')).toBeHidden();
   });
 
@@ -110,7 +110,10 @@ test.describe('Từ chối tổ chức', () => {
     await page.getByRole('button', { name: 'Từ chối tổ chức', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Từ chối', exact: true }).click();
 
-    await expect(page.getByText('Vui lòng nhập lý do từ chối')).toBeVisible();
+    // Cùng câu còn được công bố trong live-region của modal, nằm SAU ô lỗi trong DOM.
+    await expect(
+      page.getByText('Vui lòng nhập lý do từ chối', { exact: true }).first(),
+    ).toBeVisible();
     expect(log.urls.some((u) => u.includes('/reject'))).toBe(false);
   });
 
@@ -123,7 +126,10 @@ test.describe('Từ chối tổ chức', () => {
     await page.getByRole('textbox', { name: 'Lý do từ chối' }).fill('   ');
     await page.getByRole('dialog').getByRole('button', { name: 'Từ chối', exact: true }).click();
 
-    await expect(page.getByText('Vui lòng nhập lý do từ chối')).toBeVisible();
+    // Cùng câu còn được công bố trong live-region của modal, nằm SAU ô lỗi trong DOM.
+    await expect(
+      page.getByText('Vui lòng nhập lý do từ chối', { exact: true }).first(),
+    ).toBeVisible();
     expect(log.urls.some((u) => u.includes('/reject'))).toBe(false);
   });
 
@@ -158,7 +164,7 @@ test.describe('Từ chối tổ chức', () => {
       .fill('Hồ sơ còn thiếu giấy phép hoạt động.');
     await page.getByRole('dialog').getByRole('button', { name: 'Từ chối', exact: true }).click();
 
-    await expect(page.getByText(`Đã từ chối tổ chức "${ORG_A.name}".`)).toBeVisible();
+    await expect(toast(page, `Đã từ chối tổ chức "${ORG_A.name}".`)).toBeVisible();
     await expect(page).toHaveURL(/\/quan-tri\/to-chuc$/);
     // Dòng của tổ chức vừa từ chối biến mất khỏi danh sách.
     await expect(page.getByRole('row')).toHaveCount(2);

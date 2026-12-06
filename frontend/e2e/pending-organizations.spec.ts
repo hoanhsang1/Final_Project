@@ -34,7 +34,10 @@ test.describe('Danh sách tổ chức chờ duyệt', () => {
 
     await page.goto('/quan-tri/to-chuc');
 
-    await expect(page.getByText('Không có tổ chức nào đang chờ duyệt')).toBeVisible();
+    // EmptyState công bố cùng câu ở heading và live-region → scope theo heading.
+    await expect(
+      page.getByRole('heading', { name: 'Không có tổ chức nào đang chờ duyệt' }),
+    ).toBeVisible();
   });
 
   test('TC-ORG-13 — BE lỗi thì hiện MSG-ORG-03 + nút Thử lại, không hiện "không có dữ liệu"', async ({

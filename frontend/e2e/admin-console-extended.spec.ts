@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { ORG_A, loginAs, mockAdminApi } from './helpers';
+import { ORG_A, loginAs, mockAdminApi, toast } from './helpers';
 import type { FakeOrg } from './helpers';
 
 /**
@@ -82,9 +82,7 @@ test.describe('Màn Tổng quan', () => {
     await expect(page.getByRole('heading', { name: 'Tổng quan' })).toBeVisible();
     // Assert qua `aria-label` của thẻ — vừa kiểm con số, vừa kiểm tên cho trình đọc màn hình.
     // Danh mục mock có 6 module (4 lõi + 2 mở rộng), 2 tổ chức chờ duyệt.
-    await expect(
-      page.getByRole('link', { name: 'Tổ chức chờ duyệt: 2. Tất cả tổ chức' }),
-    ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Tổ chức chờ duyệt: 2' })).toBeVisible();
     await expect(
       page.getByRole('link', { name: 'Module trong danh mục: 6. Danh mục module' }),
     ).toBeVisible();
@@ -130,8 +128,10 @@ test.describe('Màn Danh mục module', () => {
 
     await expect(page.getByRole('heading', { name: 'Danh mục module' })).toBeVisible();
     await expect(page.getByRole('cell', { name: 'Quản lý phòng học' })).toBeVisible();
-    await expect(page.getByText('Lõi').first()).toBeVisible();
-    await expect(page.getByText('Mở rộng').first()).toBeVisible();
+    // Tag có bản sao ẩn (chỉ dành cho trình đọc màn hình) đứng TRƯỚC trong DOM →
+    // `getByText('Lõi').first()` trúng bản ẩn; scope theo ô để lấy bản đang hiện.
+    await expect(page.getByRole('cell', { name: 'Lõi' }).first()).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Mở rộng' }).first()).toBeVisible();
   });
 
   test('TC-MDL-02 — bộ lọc `?loi=` trong URL chỉ giữ module lõi', async ({ page }) => {
@@ -153,7 +153,10 @@ test.describe('Màn Danh mục module', () => {
 
     await page.goto('/quan-tri/module?q=khong-ton-tai');
 
-    await expect(page.getByText('Không tìm thấy module phù hợp.')).toBeVisible();
+    // EmptyState công bố cùng câu ở heading và live-region → scope theo heading.
+    await expect(
+      page.getByRole('heading', { name: 'Không tìm thấy module phù hợp.' }),
+    ).toBeVisible();
   });
 
   test('TC-MDL-04 — danh mục rỗng thì hiện Empty, không hiện "undefined"', async ({ page }) => {
@@ -162,7 +165,9 @@ test.describe('Màn Danh mục module', () => {
 
     await page.goto('/quan-tri/module');
 
-    await expect(page.getByText('Danh mục module đang trống.')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Danh mục module đang trống.' }),
+    ).toBeVisible();
     await expect(page.getByText('undefined')).toHaveCount(0);
   });
 });
@@ -190,10 +195,11 @@ test.describe('Màn Tất cả tổ chức', () => {
     await expect(
       page.getByRole('cell', { name: 'Trường THPT Nguyễn Du', exact: true }),
     ).toBeVisible();
-    await expect(page.getByText('Chờ duyệt').first()).toBeVisible();
-    await expect(page.getByText('Đã duyệt').first()).toBeVisible();
-    await expect(page.getByText('Vô hiệu hoá').first()).toBeVisible();
-    await expect(page.getByText('Đã từ chối').first()).toBeVisible();
+    // Tag trạng thái có bản sao ẩn đứng trước → scope theo ô (BR-08 vẫn kiểm chữ).
+    await expect(page.getByRole('cell', { name: 'Chờ duyệt' }).first()).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Đã duyệt' }).first()).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Vô hiệu hoá' }).first()).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Đã từ chối' }).first()).toBeVisible();
   });
 
   test('TC-ALL-03 — BR-04: nút là "Vô hiệu hoá"/"Kích hoạt lại", không có chữ "Xoá"', async ({
@@ -232,13 +238,16 @@ test.describe('Màn Tất cả tổ chức', () => {
 
     // Lý do bắt buộc (cần audit) → để trống thì không được gửi request.
     await modal.getByRole('button', { name: 'Vô hiệu hoá' }).click();
-    await expect(page.getByText('Vui lòng nhập lý do vô hiệu hoá')).toBeVisible();
+    // Cùng câu còn được công bố trong live-region của modal, nằm SAU ô lỗi trong DOM.
+    await expect(
+      page.getByText('Vui lòng nhập lý do vô hiệu hoá', { exact: true }).first(),
+    ).toBeVisible();
     expect(log.urls.filter((u) => u.includes('/suspend'))).toHaveLength(0);
 
     await page.getByLabel('Lý do vô hiệu hoá').fill('Vi phạm hợp đồng hoạt động');
     await modal.getByRole('button', { name: 'Vô hiệu hoá' }).click();
 
-    await expect(page.getByText('Đã vô hiệu hoá tổ chức "Trường THCS Lê Quý Đôn".')).toBeVisible();
+    await expect(toast(page, 'Đã vô hiệu hoá tổ chức "Trường THCS Lê Quý Đôn".')).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Kích hoạt lại tổ chức Trường THCS Lê Quý Đôn' }),
     ).toBeVisible();
@@ -306,11 +315,12 @@ test.describe('Màn Quản lý tài khoản', () => {
     await page.goto('/quan-tri/tai-khoan');
 
     await expect(page.getByRole('heading', { name: 'Quản lý tài khoản' })).toBeVisible();
-    await expect(page.getByText('Admin hệ thống')).toBeVisible();
-    await expect(page.getByText('Chủ tổ chức').first()).toBeVisible();
-    await expect(page.getByText('Giáo viên')).toBeVisible();
-    await expect(page.getByText('Đang hoạt động').first()).toBeVisible();
-    await expect(page.getByText('Đang khoá').first()).toBeVisible();
+    // Cùng nhãn còn xuất hiện trong ô chọn của bộ lọc (đang ẩn) → scope theo ô bảng.
+    await expect(page.getByRole('cell', { name: 'Admin hệ thống' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Chủ tổ chức' }).first()).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Giáo viên' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Đang hoạt động' }).first()).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Đang khoá' }).first()).toBeVisible();
   });
 
   test('TC-ACC-03 — bấm "Xem" thì sang màn chi tiết đúng tài khoản', async ({ page }) => {
@@ -359,7 +369,7 @@ test.describe('Màn Chi tiết tài khoản', () => {
     // Lý do TUỲ CHỌN ở màn này — bỏ trống vẫn gửi được.
     await modal.getByRole('button', { name: 'Vô hiệu hoá' }).click();
 
-    await expect(page.getByText('Đã cập nhật trạng thái tài khoản "lequydon".')).toBeVisible();
+    await expect(toast(page, 'Đã cập nhật trạng thái tài khoản "lequydon".')).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Kích hoạt lại tài khoản lequydon' }),
     ).toBeVisible();
@@ -430,7 +440,7 @@ test.describe('Màn Chi tiết tài khoản', () => {
     await visibleModal(page).getByRole('button', { name: 'Tạo tài khoản' }).click();
 
     // Lỗi hiển thị NGAY tại trường (không gửi request → không có toast).
-    await expect(page.getByText('Vui lòng nhập email')).toBeVisible();
+    await expect(page.getByText('Vui lòng nhập email', { exact: true })).toBeVisible();
     await expect(page.getByText('Đã tạo tài khoản.')).toHaveCount(0);
     // Modal vẫn mở để người dùng sửa.
     await expect(visibleModal(page).getByLabel('Email')).toBeVisible();
@@ -472,17 +482,23 @@ test.describe('Màn Chi tiết tài khoản', () => {
     await modal.getByRole('combobox', { name: 'Vai trò' }).click();
     await selectAntdOption(page, 'Chủ tổ chức');
     await modal.getByRole('button', { name: 'Đổi vai trò' }).click();
-    await expect(modal.getByText('Vai trò mới phải khác vai trò hiện tại.')).toBeVisible();
+    await expect(
+      modal.getByText('Vai trò mới phải khác vai trò hiện tại.', { exact: true }).first(),
+    ).toBeVisible();
 
     // Đổi sang vai trò khác thì lưu được, màn chi tiết refetch theo.
     await modal.getByRole('combobox', { name: 'Vai trò' }).click();
     await selectAntdOption(page, 'Quản trị tổ chức');
     await modal.getByRole('button', { name: 'Đổi vai trò' }).click();
 
-    await expect(page.getByText('Đã đổi vai trò tài khoản.')).toBeVisible();
-    // Scope vào nội dung trang — modal đã đóng nhưng antd vẫn giữ DOM (cùng chuỗi).
+    await expect(toast(page, 'Đã đổi vai trò tài khoản.')).toBeVisible();
+    // Cùng chuỗi còn nằm trong combobox đã đóng + bản sao ẩn của ô chọn → scope đúng ô
+    // thông tin vai trò trên trang.
     await expect(
-      page.locator('#noi-dung-chinh').getByText('Quản trị tổ chức'),
+      page
+        .locator('#noi-dung-chinh')
+        .getByRole('definition')
+        .filter({ hasText: 'Quản trị tổ chức' }),
     ).toBeVisible();
   });
 
@@ -502,7 +518,7 @@ test.describe('Màn Chi tiết tài khoản', () => {
     ).toBeVisible();
     await expect(modal.getByLabel('Mật khẩu mới', { exact: true })).toHaveCount(0);
     await modal.getByRole('button', { name: 'Đặt lại mật khẩu' }).click();
-    await expect(page.getByText('Đã gửi mật khẩu tạm tới email của tài khoản.')).toBeVisible();
+    await expect(toast(page, 'Đã gửi mật khẩu tạm tới email của tài khoản.')).toBeVisible();
     // Chờ modal đóng hẳn — nếu không, nút OK của modal còn trong cây a11y → 2 kết quả trùng tên.
     await expect(modal).toBeHidden();
 
@@ -528,8 +544,10 @@ test.describe('Màn Nhật ký hệ thống', () => {
     await expect(page.getByRole('columnheader', { name: 'Thời điểm' })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Đối tượng' })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Người thực hiện' })).toBeVisible();
-    await expect(page.getByText('Duyệt tổ chức').first()).toBeVisible();
-    await expect(page.getByText('Vô hiệu hoá tổ chức').first()).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Duyệt tổ chức' }).first()).toBeVisible();
+    await expect(
+      page.getByRole('cell', { name: 'Vô hiệu hoá tổ chức' }).first(),
+    ).toBeVisible();
   });
 
   test('TC-AUD-02 — endpoint `D-22` chưa có thì hiện "chờ backend"', async ({ page }) => {
@@ -597,9 +615,7 @@ test.describe('C1 + C3 trên màn Chi tiết tổ chức', () => {
     await page.getByLabel('Lý do vô hiệu hoá').fill('Chờ thanh tra');
     await modal.getByRole('button', { name: 'Vô hiệu hoá' }).click();
 
-    await expect(
-      page.getByText(`Đã vô hiệu hoá tổ chức "${ORG_ACTIVE.name}".`),
-    ).toBeVisible();
+    await expect(toast(page, `Đã vô hiệu hoá tổ chức "${ORG_ACTIVE.name}".`)).toBeVisible();
     // Sau khi đổi trạng thái → nút chuyển sang "Kích hoạt lại".
     await expect(
       page.getByRole('button', { name: `Kích hoạt lại tổ chức ${ORG_ACTIVE.name}` }),

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { loginAs, mockAdminApi, ORG_A, ORG_C } from './helpers';
+import { loginAs, mockAdminApi, ORG_A, ORG_C, toast } from './helpers';
 
 /**
  * Cấu hình module cho tổ chức — Đặc tả Sprint 2 §5.6 (`TC-MOD-*`).
@@ -19,11 +19,12 @@ test.describe('Cấu hình module', () => {
     await page.goto(`/quan-tri/to-chuc/${ORG_A.id}`);
 
     await expect(page.getByText('Module đã đăng ký')).toBeVisible();
-    await expect(page.getByText('Quản lý học sinh')).toBeVisible();
-    await expect(page.getByText('Quản lý lớp học')).toBeVisible();
-    await expect(page.getByText('Quản lý lịch học')).toBeVisible();
-    // Tag trạng thái `requested` → "Chờ duyệt".
-    await expect(page.getByText('Chờ duyệt').first()).toBeVisible();
+    // `exact` để không khớp tooltip "Module lõi, không thể bỏ: Quản lý học sinh".
+    await expect(page.getByText('Quản lý học sinh', { exact: true })).toBeVisible();
+    await expect(page.getByText('Quản lý lớp học', { exact: true })).toBeVisible();
+    await expect(page.getByText('Quản lý lịch học', { exact: true })).toBeVisible();
+    // Tag trạng thái `requested` → "Chờ duyệt" (bản ẩn cho trình đọc màn hình đứng trước).
+    await expect(page.getByText('Chờ duyệt').filter({ visible: true }).first()).toBeVisible();
   });
 
   test('TC-MOD-02 — module lõi đang bật thì ô tick bị khoá + có Tooltip MSG-MOD-03', async ({
@@ -92,7 +93,7 @@ test.describe('Cấu hình module', () => {
     await page.getByRole('checkbox', { name: 'Quản lý thiết bị' }).uncheck();
     await page.getByRole('button', { name: 'Lưu cấu hình module' }).click();
 
-    await expect(page.getByText('Đã lưu cấu hình module.')).toBeVisible();
+    await expect(toast(page, 'Đã lưu cấu hình module.')).toBeVisible();
     expect(log.urls.some((u) => u.endsWith(`/organizations/${ORG_C.id}/modules`))).toBe(true);
     // Tập mới đã refetch: module vừa bỏ không còn tick.
     await expect(page.getByRole('checkbox', { name: 'Quản lý thiết bị' })).not.toBeChecked();
@@ -127,7 +128,7 @@ test.describe('Cấu hình module', () => {
     await page.getByRole('checkbox', { name: 'Quản lý thiết bị' }).check();
     await page.getByRole('button', { name: 'Lưu cấu hình module' }).click();
 
-    await expect(page.getByText('Đã lưu cấu hình module.')).toBeVisible();
+    await expect(toast(page, 'Đã lưu cấu hình module.')).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'Quản lý thiết bị' })).toBeChecked();
   });
 

@@ -83,8 +83,9 @@ export default function OverviewPage() {
       title: MSG_OVW.PENDING_CARD,
       value: pendingCount,
       path: '/quan-tri/to-chuc',
-      // Đích đến là màn "Tổ chức chờ duyệt" — nêu đúng tên màn, không dùng "Tất cả tổ chức".
-      ariaLabel: `${MSG_OVW.PENDING_CARD}: ${pendingCount}. ${MSG_ORG.LIST_TITLE}`,
+      // Đích đến là màn "Tổ chức chờ duyệt" — trùng đúng tên thẻ nên không lặp lại
+      // tên màn lần nữa cho trình đọc màn hình ("…: 2. Tổ chức chờ duyệt" là thừa).
+      ariaLabel: `${MSG_OVW.PENDING_CARD}: ${pendingCount}`,
     },
     {
       key: 'modules',

@@ -313,6 +313,18 @@ export function fakeJwt(roles: string[], username = 'platform_admin'): string {
 }
 
 /**
+ * Lấy đúng phần tử toast đang hiển thị theo nội dung.
+ *
+ * Astryx render CÙNG một câu vào 2 chỗ: vùng `role="status"` (chỉ để trình đọc
+ * màn hình đọc lên) và `region "Notifications"` (toast người dùng thấy) ⇒
+ * `getByText` khớp 2 phần tử và Playwright báo strict mode violation. Không dùng
+ * `.first()` vì bản `role="status"` đứng trước trong DOM nhưng bị ẩn thị giác.
+ */
+export function toast(page: Page, text: string) {
+  return page.getByRole('region', { name: 'Notifications' }).getByText(text, { exact: true });
+}
+
+/**
  * Đăng nhập giả bằng cách ghi token thẳng vào `localStorage` TRƯỚC khi app load
  * (store đọc token lúc khởi tạo — xem `stores/authStore.ts`).
  */
