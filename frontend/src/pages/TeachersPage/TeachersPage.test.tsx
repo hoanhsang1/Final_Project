@@ -41,6 +41,15 @@ const mockCreateSpecialty = vi.mocked(createSpecialty);
 const mockPositions = vi.mocked(fetchPositions);
 const mockDepartments = vi.mocked(fetchDepartments);
 
+/**
+ * `userEvent` tĩnh tạo instance mới cho MỖI lần gọi (`setup()` ngầm) và chờ
+ * `setTimeout(0)` giữa các phím ⇒ ca gõ 5 trường mất ~10 giây, riêng nó đã gần
+ * cạn 20 giây mặc định của Vitest nên chạy chung suite là timeout.
+ * Một instance `delay: null` dùng lại trong cả file vẫn bắn đủ sự kiện thật
+ * (`beforeinput`/`input`/`keydown`) — không nới lỏng assertion nào.
+ */
+let user: ReturnType<typeof userEvent.setup>;
+
 const GV_01: TeacherListItem = {
   userId: 't1',
   staffCode: 'GV001',
@@ -84,6 +93,7 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  user = userEvent.setup({ delay: null });
   mockList.mockReset();
   mockCreate.mockReset();
   mockSpecialties.mockReset();
@@ -168,7 +178,7 @@ describe('TeachersPage — 5 trạng thái', () => {
     renderPage();
 
     expect(await screen.findByText('Không tải được danh sách giáo viên.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }));
 
     expect(await screen.findByRole('link', { name: 'Nguyễn Văn An' })).toBeInTheDocument();
     expect(mockList).toHaveBeenCalledTimes(2);
@@ -225,8 +235,8 @@ describe('TeachersPage — lọc', () => {
     await screen.findByRole('link', { name: 'Nguyễn Văn An' });
 
     const search = screen.getByRole('searchbox', { name: 'Tìm theo mã nhân sự hoặc họ tên' });
-    await userEvent.type(search, 'GV001');
-    await userEvent.click(screen.getByRole('button', { name: 'Tìm' }));
+    await user.type(search, 'GV001');
+    await user.click(screen.getByRole('button', { name: 'Tìm' }));
 
     await waitFor(() =>
       expect(mockList).toHaveBeenLastCalledWith({
@@ -245,8 +255,8 @@ describe('TeachersPage — lọc', () => {
     renderPage();
     await screen.findByRole('link', { name: 'Nguyễn Văn An' });
 
-    await userEvent.click(screen.getByRole('combobox', { name: 'Tất cả trạng thái dạy' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Đang dạy' }));
+    await user.click(screen.getByRole('combobox', { name: 'Tất cả trạng thái dạy' }));
+    await user.click(await screen.findByRole('option', { name: 'Đang dạy' }));
 
     await waitFor(() =>
       expect(mockList).toHaveBeenLastCalledWith({
@@ -265,15 +275,24 @@ describe('TeachersPage — lọc', () => {
     await screen.findByRole('link', { name: 'Nguyễn Văn An' });
 
     const search = screen.getByRole('searchbox', { name: 'Tìm theo mã nhân sự hoặc họ tên' });
-    await userEvent.type(search, 'không tồn tại');
-    await userEvent.click(screen.getByRole('button', { name: 'Tìm' }));
+    await user.type(search, 'không tồn tại');
+    await user.click(screen.getByRole('button', { name: 'Tìm' }));
 
+    // Tìm theo heading: chuỗi này còn nằm trong live region `role="status"`
+    // (BR-08 — trạng thái luôn có chữ để trình đọc màn hình đọc lên), nên
+    // `findByText` khớp 2 phần tử và Playwright/RTL báo lỗi "nhiều kết quả".
     expect(
-      await screen.findByText('Không có giáo viên nào khớp bộ lọc.'),
+      await screen.findByRole('heading', { name: 'Không có giáo viên nào khớp bộ lọc.' }),
+    ).toBeInTheDocument();
+    // Vẫn kiểm thông điệp được công bố cho trình đọc màn hình, không chỉ hiện trên màn hình.
+    // (`role="status"` có 2 chỗ — live region của empty state và feedback rỗng của app —
+    // nên chọn đúng phần tử mang chuỗi này.)
+    expect(
+      screen.getByText('Không có giáo viên nào khớp bộ lọc.', { selector: '[role="status"]' }),
     ).toBeInTheDocument();
 
     mockList.mockResolvedValue(paged([GV_01]));
-    await userEvent.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }));
+    await user.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }));
     expect(await screen.findByRole('link', { name: 'Nguyễn Văn An' })).toBeInTheDocument();
   });
 });
@@ -288,8 +307,8 @@ describe('TeachersPage — tạo giáo viên', () => {
 
     renderPage();
     const [createButton] = await screen.findAllByRole('button', { name: 'Thêm giáo viên' });
-    await userEvent.click(createButton);
-    await userEvent.click(screen.getByRole('button', { name: 'Tạo mới' }));
+    await user.click(createButton);
+    await user.click(screen.getByRole('button', { name: 'Tạo mới' }));
 
     expect(await screen.findByText('Vui lòng nhập họ tên')).toBeInTheDocument();
     expect(screen.getByText('Vui lòng nhập email')).toBeInTheDocument();
@@ -309,24 +328,24 @@ describe('TeachersPage — tạo giáo viên', () => {
 
     renderPage();
     const [createButton] = await screen.findAllByRole('button', { name: 'Thêm giáo viên' });
-    await userEvent.click(createButton);
+    await user.click(createButton);
 
-    await userEvent.type(screen.getByRole('textbox', { name: 'Mã nhân sự' }), 'GV009');
-    await userEvent.type(screen.getByRole('textbox', { name: 'Họ tên' }), 'Lê Văn Cường');
-    await userEvent.type(screen.getByRole('textbox', { name: 'Tên đăng nhập' }), 'gv.cuong');
-    await userEvent.type(screen.getByRole('textbox', { name: 'Email' }), 'cuong@example.edu.vn');
-    await userEvent.type(screen.getByRole('textbox', { name: 'Số điện thoại' }), '0909999999');
+    await user.type(screen.getByRole('textbox', { name: 'Mã nhân sự' }), 'GV009');
+    await user.type(screen.getByRole('textbox', { name: 'Họ tên' }), 'Lê Văn Cường');
+    await user.type(screen.getByRole('textbox', { name: 'Tên đăng nhập' }), 'gv.cuong');
+    await user.type(screen.getByRole('textbox', { name: 'Email' }), 'cuong@example.edu.vn');
+    await user.type(screen.getByRole('textbox', { name: 'Số điện thoại' }), '0909999999');
 
-    await userEvent.click(screen.getByRole('combobox', { name: 'Bộ phận' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Tổ Tự nhiên' }));
+    await user.click(screen.getByRole('combobox', { name: 'Bộ phận' }));
+    await user.click(await screen.findByRole('option', { name: 'Tổ Tự nhiên' }));
 
-    await userEvent.click(screen.getByRole('combobox', { name: 'Chức vụ' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Giáo viên' }));
+    await user.click(screen.getByRole('combobox', { name: 'Chức vụ' }));
+    await user.click(await screen.findByRole('option', { name: 'Giáo viên' }));
 
-    await userEvent.click(screen.getByRole('combobox', { name: 'Chuyên môn' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Toán' }));
+    await user.click(screen.getByRole('combobox', { name: 'Chuyên môn' }));
+    await user.click(await screen.findByRole('option', { name: 'Toán' }));
 
-    await userEvent.click(screen.getByRole('button', { name: 'Tạo mới' }));
+    await user.click(screen.getByRole('button', { name: 'Tạo mới' }));
 
     expect(await screen.findByText('Tôi đã lưu mật khẩu')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Tam@123456')).toBeInTheDocument();
