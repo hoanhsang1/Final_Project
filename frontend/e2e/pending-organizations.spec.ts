@@ -60,13 +60,15 @@ test.describe('Danh sách tổ chức chờ duyệt', () => {
 
     await page.goto('/quan-tri/to-chuc');
 
-    // Đang tải: có khung chờ `PageLoading` (Astryx, `role="status"`), KHÔNG hiện Empty.
-    await expect(page.getByRole('status')).toBeVisible();
+    // Đang tải: có khung chờ `PageLoading` (chữ "Đang tải…" ẩn thị giác trong
+    // `role="status"`), KHÔNG hiện Empty. Không đếm `getByRole('status')` vì mỗi
+    // nút Astryx cũng render một phần tử `status` con (2 phần tử luôn tồn tại).
+    await expect(page.getByText('Đang tải…')).toBeVisible();
     await expect(page.getByText('Không có tổ chức nào đang chờ duyệt')).toBeHidden();
 
     // Tải xong: dữ liệu hiện, khung chờ biến mất.
     await expect(page.getByText(ORG_A.name)).toBeVisible();
-    await expect(page.getByRole('status')).toHaveCount(0);
+    await expect(page.getByText('Đang tải…')).toHaveCount(0);
   });
 
   test('TC-ORG-15 — mọi dòng có Tag trạng thái kèm chữ "Chờ duyệt" (BR-08)', async ({ page }) => {
@@ -98,11 +100,21 @@ test.describe('Danh sách tổ chức chờ duyệt', () => {
 
     await page.goto('/quan-tri/to-chuc');
 
-    await expect(page.getByText('Tổng 12 tổ chức')).toBeVisible();
+    // Màn này không còn dòng "Tổng N tổ chức"; tổng số thể hiện qua số trang
+    // (12 tổ chức / 10 mỗi trang = 2 trang) + số dòng từng trang.
+    const pagination = page.getByRole('navigation', {
+      name: 'Phân trang danh sách tổ chức chờ duyệt',
+    });
+    await expect(pagination.getByRole('button', { name: /^Đến trang \d+$/ })).toHaveCount(2);
+    await expect(pagination.getByRole('button', { name: 'Đến trang trước' })).toBeDisabled();
+
     // Trang 1 hiện 10 dòng, trang 2 hiện 2 dòng còn lại.
     await expect(page.getByRole('row')).toHaveCount(11); // 1 header + 10 dòng
-    await page.getByTitle('2').click();
+    await pagination.getByRole('button', { name: 'Đến trang 2' }).click();
     await expect(page.getByRole('row')).toHaveCount(3); // 1 header + 2 dòng
     await expect(page.getByText('Tổ chức số 12')).toBeVisible();
+    await expect(
+      pagination.getByRole('button', { name: 'Đến trang tiếp theo' }),
+    ).toBeDisabled();
   });
 });

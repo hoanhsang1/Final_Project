@@ -41,12 +41,17 @@ test.describe('Trải nghiệm người dùng cốt lõi', () => {
     await page.goto('/quan-tri');
 
     const skipLink = page.getByRole('link', { name: 'Tới nội dung chính' });
-    // Chưa focus → ẩn thị giác (position absolute, kích thước 1px).
-    await expect(skipLink).toHaveCSS('position', 'absolute');
+    // Chưa focus → nằm ngoài khung nhìn (`position: fixed` + translateY(-200%)).
+    await expect(skipLink).toHaveCSS('position', 'fixed');
+    const hiddenBox = await skipLink.boundingBox();
+    expect(hiddenBox).not.toBeNull();
+    expect(hiddenBox!.y).toBeLessThan(0);
 
     await skipLink.focus();
-    await expect(skipLink).toHaveCSS('position', 'fixed');
     await expect(skipLink).toBeVisible();
+    const focusedBox = await skipLink.boundingBox();
+    expect(focusedBox).not.toBeNull();
+    expect(focusedBox!.y).toBeGreaterThanOrEqual(0);
 
     await skipLink.press('Enter');
     await expect(page).toHaveURL(/#noi-dung-chinh$/);

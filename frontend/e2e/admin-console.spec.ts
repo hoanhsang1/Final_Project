@@ -24,11 +24,16 @@ test.describe('Khung console quản trị', () => {
 
     await page.goto('/quan-tri/to-chuc');
 
-    await expect(page.getByText('403')).toBeVisible();
+    // `StatusScreen` đổi mã HTTP thành nhãn tiếng Việt; 403 → "Truy cập bị hạn chế".
+    await expect(page.getByText('Truy cập bị hạn chế', { exact: true })).toBeVisible();
     await expect(
       page.getByText('Bạn không có quyền truy cập khu vực quản trị.'),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Về trang đăng nhập' })).toBeVisible();
+    // Chủ tổ chức đã đăng nhập → nút đưa về khu vực của mình (`/to-chuc`).
+    const goHome = page.getByRole('button', { name: 'Về trang chủ' });
+    await expect(goHome).toBeVisible();
+    await goHome.click();
+    await expect(page).toHaveURL(/\/to-chuc$/);
     expect(log.urls.filter((u) => u.includes('/organizations/pending'))).toHaveLength(0);
   });
 

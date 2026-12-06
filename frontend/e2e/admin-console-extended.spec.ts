@@ -345,8 +345,11 @@ test.describe('Màn Chi tiết tài khoản', () => {
 
     await expect(page.getByText('Không tìm thấy tài khoản.')).toBeVisible();
     // Nút ở màn 404 mang nhãn "Quản lý tài khoản" → quay về đúng danh sách.
-    // Scope `main` vì mục menu cũng có link tên "Quản lý tài khoản".
-    await expect(page.getByRole('main').getByRole('link', { name: 'Quản lý tài khoản' })).toBeVisible();
+    // Là BUTTON (`StatusScreen` nhận `onClick`), scope `main` vì mục menu cũng có link trùng tên.
+    const backToList = page.getByRole('main').getByRole('button', { name: 'Quản lý tài khoản' });
+    await expect(backToList).toBeVisible();
+    await backToList.click();
+    await expect(page).toHaveURL(/\/quan-tri\/tai-khoan$/);
   });
 
   test('TC-ACC-05 — tài khoản active có Khoá + Vô hiệu hoá; vô hiệu hoá thành công', async ({
@@ -394,15 +397,26 @@ test.describe('Màn Chi tiết tài khoản', () => {
 
   test('TC-ACC-07 — khối nhật ký lỗi không kéo sập màn chi tiết', async ({ page }) => {
     await loginAs(page);
-    await mockAdminApi(page, { auditLogsMissing: true });
+    await mockAdminApi(page);
+    // `auditLogsMissing` mô phỏng 404 = BE chưa có endpoint (hiện "chờ backend").
+    // Ca này cần lỗi thật → trả 500 cho riêng endpoint nhật ký.
+    await page.route('**/api/v1/audit-logs**', (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: false, message: 'boom', data: null }),
+      }),
+    );
 
     await page.goto('/quan-tri/tai-khoan/acc-2');
 
     // Thông tin tài khoản vẫn đọc được.
     await expect(page.getByRole('heading', { name: 'Thông tin tài khoản' })).toBeVisible();
     await expect(page.getByText('lequydon').first()).toBeVisible();
-    // Chỉ khối nhật ký báo lỗi.
-    await expect(page.getByText('Không tải được nhật ký của tài khoản.')).toBeVisible();
+    // Chỉ khối nhật ký báo lỗi (Banner `role="alert"`).
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Không tải được nhật ký của tài khoản.' }),
+    ).toBeVisible();
   });
 
   // --- UC-19 mở rộng: tạo tài khoản · đổi vai trò · đặt lại mật khẩu (D-29/30/31) ---
@@ -506,7 +520,7 @@ test.describe('Màn Chi tiết tài khoản', () => {
     ).toBeVisible();
   });
 
-  test('TC-ACC-12 — đặt lại mật khẩu: mặc định gửi email; chế độ thủ công < 8 ký tự bị chặn', async ({
+  test('TC-ACC-12 — đặt lại mật khẩu: mặc định gửi email; chế độ thủ công < 12 ký tự bị chặn', async ({
     page,
   }) => {
     await loginAs(page);
@@ -532,7 +546,8 @@ test.describe('Màn Chi tiết tài khoản', () => {
     await modal.getByRole('radio', { name: 'Đặt mật khẩu mới thủ công' }).check();
     await modal.getByLabel('Mật khẩu mới', { exact: true }).fill('ngan');
     await modal.getByRole('button', { name: 'Đặt lại mật khẩu' }).click();
-    await expect(modal.getByText('Mật khẩu tối thiểu 8 ký tự')).toBeVisible();
+    // Chính sách hiện hành: tối thiểu 12 ký tự (`D-31`, khớp BE).
+    await expect(modal.getByText('Mật khẩu tối thiểu 12 ký tự', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Đã đặt lại mật khẩu tài khoản.')).toHaveCount(0);
   });
 });

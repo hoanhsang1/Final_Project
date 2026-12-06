@@ -15,7 +15,8 @@ import { expect, test } from '@playwright/test';
 const FORGOT_API = '**/api/v1/auth/forgot-password';
 const RESET_API = '**/api/v1/auth/reset-password';
 
-const NEW_PASSWORD = 'matkhau123';
+// Chính sách hiện hành: tối thiểu 12 ký tự (khớp `passwordPolicy.ts` và BE).
+const NEW_PASSWORD = 'matkhaumoi123';
 
 test.describe('Quên / đặt lại mật khẩu', () => {
   test('TC-PWD-01 — từ màn đăng nhập mở được màn quên mật khẩu', async ({ page }) => {
@@ -124,12 +125,17 @@ test.describe('Quên / đặt lại mật khẩu', () => {
 
     await page.getByLabel('Mật khẩu mới').fill('123');
     // Thông báo lỗi do chính `TextInput` render (qua `status.message`).
-    await expect(page.getByText('Mật khẩu cần ít nhất 8 ký tự', { exact: true })).toBeVisible();
+    // Ô lỗi đứng trước live-region công bố cùng câu → lấy phần tử đầu.
+    await expect(
+      page.getByText('Mật khẩu cần ít nhất 12 ký tự', { exact: true }).first(),
+    ).toBeVisible();
 
     await page.getByLabel('Mật khẩu mới').fill(NEW_PASSWORD);
     await page.getByLabel('Nhập lại mật khẩu').fill('khac-hoan-toan');
     await page.getByRole('button', { name: 'Lưu mật khẩu mới' }).click();
-    await expect(page.getByText('Mật khẩu nhập lại không khớp', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('Mật khẩu nhập lại không khớp', { exact: true }).first(),
+    ).toBeVisible();
 
     await page.getByLabel('Nhập lại mật khẩu').fill(NEW_PASSWORD);
     await page.getByRole('button', { name: 'Lưu mật khẩu mới' }).click();
