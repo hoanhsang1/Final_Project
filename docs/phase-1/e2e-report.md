@@ -111,6 +111,8 @@ Log: `docs/phase-1/e2e/results/test-<Service>.log`.
 ### Frontend
 - `npm test`: **34 file / 227 test PASS** (~184s).
 - `npm run build` (`tsc -b && vite build`): **PASS**, 3244 module, `dist/assets/index-*.js` 1.12 MB (chỉ cảnh báo chunk > 900 kB, không phải lỗi).
+- Bộ **e2e Playwright** (mock API) của console quản trị + `/dao-tao` xem §11 — *ở thời điểm P10 bộ này
+  chưa được chạy lại*, kết quả 125/125 là của đợt 2026-12-06.
 
 ---
 
@@ -211,3 +213,55 @@ cd docs/phase-1/e2e
 python run_scenarios.py            # T1–T14, exit code = số check fail
 ./stop-services.sh
 ```
+
+---
+
+## 11. Kiểm thử e2e Playwright (mock API) — 2026-12-06
+
+Bộ **125 ca Playwright** trong `frontend/e2e/` (console quản trị Sprint 2 + khu vực Đào tạo Sprint 4).
+Mọi request API bị chặn bằng `page.route` trong `helpers.ts` / `sprint4Helpers.ts`, chạy trên bản build
+tĩnh (`vite preview` 127.0.0.1:4173) — đây là **kiểm thử tầng FE với mock**, KHÔNG phải integration
+với BE/DB thật (khác hẳn §2: T1–T14 chạy BE + MySQL `mems_e2e_*`).
+
+### 11.1 Kết quả
+
+| Mốc | Pass | Fail |
+|---|---|---|
+| Đầu đợt 06/12 | 65 | 60 |
+| Sau khi sửa helper JWT Sprint 4 | 84 | 41 |
+| Sau khi sửa trùng text live-region + nhãn thẻ Tổng quan | 107 | 18 |
+| Sau khi sửa locator "Xem"/ô chọn tổ chức/dialog | 116 | 9 |
+| **Cuối đợt** | **125** | **0** |
+
+Lần chạy cuối: `125 passed (1.9m)`, exit code 0. `tsc -b` và `eslint .` EXIT 0.
+
+### 11.2 Bốn nhóm nguyên nhân (60 ca đỏ)
+
+| # | Nhóm | Số ca | Nguyên nhân gốc | Cách xử lý |
+|---|---|---|---|---|
+| 1 | Quyền vào `/dao-tao` | 19 | `sprint4Helpers.fakeSprint4Jwt` mặc định `roles: ['OWNER']`, mà `canAccessAcademicArea()` **cố ý** trả `false` cho OWNER/ORG_OWNER (chủ tổ chức chỉ làm việc trong `/to-chuc`) → `AcademicGuard` render 403 cho cả spec | Đổi seed mặc định sang `['STAFF']` (giáo vụ); quyền thao tác vẫn đủ qua claim `permissions`. **Không** đổi logic phân quyền |
+| 2 | Trùng text trong live-region + nhãn a11y | 23 | Astryx render cùng một câu vào 2 chỗ: live-region (`role="status"`/`role="alert"`, chỉ cho trình đọc màn hình) và chỗ người dùng thấy (toast `region "Notifications"`, ô lỗi trường, heading EmptyState, ô bảng) → `getByText` khớp 2 phần tử (strict mode violation) hoặc `.first()` bắt nhầm bản ẩn | Thêm helper `toast(page, text)` scope vào `region "Notifications"`; EmptyState → `getByRole('heading')`; Tag/nhãn bảng → `getByRole('cell')`; ô lỗi trường → `getByText(câu, { exact: true }).first()`; Alert trong modal → `.filter({ hasText })`. Nhãn thẻ "Tổ chức chờ duyệt" trên Tổng quan bỏ đuôi lặp tên màn đích (`…: 2` thay vì `…: 2. Tổ chức chờ duyệt`) |
+| 3 | Locator không còn khớp UI | 9 | Nút "Xem" trong bảng đã thành **link**; ô "Tổ chức" ở modal tạo tài khoản là trigger dạng **nút** (chỉ "Vai trò" là combobox); hộp thoại cảnh báo rời trang là `alertdialog` chứ không phải `dialog`; `StatusScreen` đổi mã HTTP thành nhãn tiếng Việt (`403` → "Truy cập bị hạn chế") và nút thoát là "Về trang chủ" | Sửa locator theo đúng role/nhãn hiện tại; ca 403/404 còn **thêm** assert điều hướng sau khi bấm (không nới assertion) |
+| 4 | Spec bám chính sách/format cũ | 9 | Chính sách mật khẩu 8 → **12 ký tự** (`passwordPolicy.ts`, `AccountResetPasswordModal`), mật khẩu mẫu 10 ký tự nên form chặn trước khi gọi API; phân trang không còn dòng "Tổng N tổ chức"; skip-link dùng `position: fixed` + `translateY(-200%)`; `PageLoading` không thể đếm bằng `getByRole('status')` vì mỗi nút Astryx cũng render một `status` con; ca lỗi nhật ký cần BE trả 500 chứ không phải 404 "chờ backend" | Cập nhật số/format theo code hiện tại; ca phân trang kiểm bằng số trang + số dòng + trạng thái disabled của prev/next; ca skip-link kiểm bằng `boundingBox().y` trước/sau focus |
+
+### 11.3 Phạm vi thay đổi
+
+Chỉ `frontend/e2e/*.ts` (7 spec/helper) + **một dòng** `aria-label` trong
+`frontend/src/pages/OverviewPage/OverviewPage.tsx`. Không sửa logic nghiệp vụ, phân quyền, API hay backend.
+5 commit (chưa push): `a9e0aba`, `6b77b53`, `bb6b0fd`, `75dbec2`, `45dbb40`.
+
+### 11.4 Cách chạy lại
+
+```bash
+cd frontend
+# build + preview (máy này không có npm trong PATH)
+NODE=/c/Users/night/AppData/Local/Temp/node-v22.20.0-win-x64/node.exe
+$NODE node_modules/vite/bin/vite.js build
+$NODE node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173
+
+# cửa sổ khác: bỏ `webServer` để không build lại
+# playwright.noserver.config.ts = { ...base, webServer: undefined }
+$NODE node_modules/@playwright/test/cli.js test --config playwright.noserver.config.ts
+```
+
+Không cần MySQL/BE: toàn bộ API đều mock.

@@ -10,9 +10,9 @@
 | Mục | Giá trị |
 |---|---|
 | Nhánh | `feat/combine-fe-be-all-in-one-20261128` |
-| HEAD code | `6534074 feat(be): self-service forgot/reset password va tra ten nhan vien` |
+| HEAD code | `45dbb40 test(e2e): dong 9 ca do cuoi cung, suite 125/125 xanh` |
 | Remote | `origin/feat/combine-fe-be-all-in-one-20261128` |
-| Working tree | **sạch** — 6 commit rà soát "người dùng thật" + sửa BE đã commit, chưa push |
+| Working tree | **sạch** — chưa push (5 commit e2e mới nhất xem §1.1) |
 
 5 commit của đợt này:
 
@@ -25,6 +25,16 @@
 | `4b0289f` | Màn Đăng ký bỏ chữ "module", cập nhật snapshot trạng thái |
 | `6534074` | BE: forgot/reset password + `fullName`; FE dùng tên nhân viên |
 
+### 1.1 Commit đợt 06/12 (e2e)
+
+| Commit | Nội dung |
+|---|---|
+| `a9e0aba` | `test(fe)`: hết chập chờn 2 ca `TeachersPage` (dùng chung `userEvent.setup({ delay: null })`, empty state tìm theo heading) — 13/13 pass, không nới assertion |
+| `6b77b53` | `test(e2e)`: seed JWT Sprint 4 sang role `STAFF` (trước là `OWNER` nên `AcademicGuard` chặn `/dao-tao`); sửa 2 chỗ lệch UI (`DD/MM/YYYY HH:mm`, nhãn "Huỷ lớp") |
+| `bb6b0fd` | `test(e2e)`: scope locator theo vùng hiển thị (toast `region "Notifications"`, heading EmptyState, ô bảng, ô lỗi trường) vì Astryx nhân bản câu thông báo sang live-region; bỏ đuôi lặp tên màn ở `aria-label` thẻ Tổng quan |
+| `75dbec2` | `test(e2e)`: "Xem" trong bảng là link, ô "Tổ chức" là trigger dạng nút, dialog chưa lưu là `alertdialog`, nút thoát 404 là "Về trang chủ" |
+| `45dbb40` | `test(e2e)`: chính sách mật khẩu 12 ký tự, phân trang không còn "Tổng N tổ chức", skip-link kiểm bằng `boundingBox`, 403/404 đổi sang nhãn tiếng Việt |
+
 ## 2. Kiểm chứng Frontend (2026-12-04)
 
 Node portable `C:/Users/night/AppData/Local/Temp/node-v22.20.0-win-x64/node.exe` (v22.20.0),
@@ -34,7 +44,8 @@ chạy trong `frontend/`:
 |---|---|
 | `node_modules/typescript/bin/tsc -b --pretty false` | EXIT 0 |
 | `node_modules/eslint/bin/eslint.js .` | EXIT 0 |
-| `node_modules/vitest/vitest.mjs run --maxWorkers=2` | **81 file / 705 test pass** |
+| `node_modules/vitest/vitest.mjs run --maxWorkers=2` | **82 file / 713 test pass** (389,7s, EXIT 0 — đo lại 06/12 sau khi sửa e2e) |
+| `@playwright/test` — 125 ca e2e (mock API, bản build `vite preview`) | **125/125 pass** (1,9m, EXIT 0) — chi tiết `phase-1/e2e-report.md` §11 |
 
 Đây là unit/component với mock — **không phải** integration.
 
@@ -176,6 +187,18 @@ Nợ FE đã biết (chưa sửa):
 
 ## 7. Nhật ký
 
+- **2026-12-06 (e2e Playwright)**: đưa bộ 125 ca e2e từ **65 xanh / 60 đỏ** về **125/125** qua 4 đợt,
+  mỗi đợt chạy lại toàn suite để lấy tử số thật (65 → 84 → 107 → 116 → 125). Bốn nhóm nguyên nhân,
+  tất cả đều là **spec bám UI/helper cũ**, không phải lỗi nghiệp vụ:
+  (1) helper JWT Sprint 4 seed `OWNER` trong khi `canAccessAcademicArea()` cố ý chặn OWNER khỏi
+  `/dao-tao` → đổi seed sang `STAFF`;
+  (2) Astryx nhân bản thông báo sang live-region (`role="status"`/`alert`) nên `getByText` khớp 2
+  phần tử hoặc `.first()` trúng bản ẩn → thêm `toast()` helper + scope theo heading/ô bảng/ô lỗi;
+  (3) locator lệch UI: "Xem" là link, ô "Tổ chức" là trigger dạng nút, hộp thoại chưa lưu là
+  `alertdialog`, `StatusScreen` đổi mã HTTP thành nhãn tiếng Việt;
+  (4) chính sách mật khẩu 8 → 12 ký tự, phân trang bỏ "Tổng N tổ chức", skip-link `position: fixed`.
+  Phạm vi: chỉ `frontend/e2e/*` + **một dòng** `aria-label` của `OverviewPage`; không đổi logic phân
+  quyền/API/BE. `tsc -b` + `eslint .` EXIT 0, vitest **82 file / 713 test** pass. Chưa push.
 - **2026-12-05 (sửa BE được phép)**: sửa 3 test hỏng theo thời gian của PeopleService (ghim ngày
   2026-11 và đếm 50 quyền trong khi seeder có 52) → **399/399**; `PasswordResetService` so hạn token
   bằng mốc thời gian của app thay vì `NOW()` (DB chạy UTC thì lệch 7 giờ); audit `LOGIN_FAILED` ghi ở
