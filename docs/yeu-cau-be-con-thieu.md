@@ -20,7 +20,7 @@
 | B8 | Xác nhận `auto-generate` với **nhiều lớp** trong một request | Trung bình | FE vừa mở multi-select (2026-12-01) |
 | B9 | Báo cáo / dashboard (SRS EP-14) | Thấp (ngoài phase 1) | Chưa có màn, đúng chủ trương defer D1 |
 | B11 | `GET /schedule-config/time-slots` đòi `schedule.config` (quyền ghi) | Trung bình | Giáo vụ có `schedule.view` vẫn nhận 403 khi mở màn Cấu hình tiết học |
-| B13 | Khung giờ DB ↔ app phải khớp (**đã chốt 05/12 ở cấu hình**); `01_identity_db.sql` lỗi thời | Trung bình (chặn cài mới + lệch giờ) | Báo cáo/nhật ký lọc theo thời gian sai 7 giờ; cài mới từ file SQL root thì IdentityService không khởi động |
+| B13 | Khung giờ DB ↔ app phải khớp (**đã chốt 05/12 ở cấu hình + code**); `01_identity_db.sql` lỗi thời | Trung bình (chặn cài mới) | Phần lệch 7 giờ đã khắc phục 05/12 (0 giây, xem mục B13); còn lại: cài mới từ file SQL root thì IdentityService không khởi động |
 
 ---
 

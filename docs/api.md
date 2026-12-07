@@ -539,9 +539,9 @@ Cấu hình module của một tổ chức (màn "Cấu hình module" trong màn
 | `D-26` | `PUT /api/v1/organizations/{id}/modules` *(mở rộng)* | Body `{ modules: string[] }` | `204` — **bỏ điều kiện "chỉ khi org còn `pending`"**: cho phép `active`/`rejected`, trả `409` khi `suspended` | ✅ có code (đối chiếu rule `409` khi smoke) |
 | `D-27` | `PATCH .../approve` \| `.../reject` *(mở rộng)* | approve `{ notifyEmail? }` · reject `{ reason, notifyEmail? }` | `204` | ⚠️ có endpoint nhưng controller **chưa đọc** `reason`/`notifyEmail`; BE chưa lưu/hiện lại `reason` |
 | `D-28` | `GET /api/v1/modules` *(mở rộng)* | — | 200 — thêm `description?`. **Khuyến nghị thêm `is_core: boolean`** (`Q-32`) | ⚠️ verify HTTP 200 nhưng public vẫn chỉ trả `code, name`, **thiếu `is_core`/`description`** |
-| `D-29` | `POST /api/v1/accounts` | Body `{ email, full_name, role, organization_id }` — BE sinh `username` + mật khẩu tạm, gửi email | `201` item vừa tạo · `409` trùng email/username · `400` · `403` | ⚠️ có endpoint, nhưng **chưa gửi email mật khẩu tạm** |
+| `D-29` | `POST /api/v1/accounts` | Body `{ email, full_name, role, organization_id }` — BE sinh `username` + mật khẩu tạm, **trả `temporaryPassword` trong body (chưa gửi email)** | `201` item + `temporaryPassword` · `409` trùng email/username · `400` · `403` · header `Cache-Control: no-store` | ⚠️ có endpoint, nhưng **chưa gửi email mật khẩu tạm** |
 | `D-30` | `PATCH /api/v1/accounts/{id}/role` | Body `{ role }` — không nhận `SUPER_ADMIN` | `204` · `409` khi tự đổi vai trò chính mình | ⚠️ có endpoint, **chưa chặn tự đổi role chính mình** |
-| `D-31` | `POST /api/v1/accounts/{id}/reset-password` | Body `{}` → sinh mật khẩu tạm + gửi email · `{ new_password }` → đặt thẳng (≥ 8 ký tự) | `204` · `400` khi mật khẩu ngắn hơn 8 | ⚠️ có endpoint, **chưa gửi email mật khẩu tạm** |
+| `D-31` | `POST /api/v1/accounts/{id}/reset-password` | Body `{}` → sinh mật khẩu tạm (trả trong body `temporaryPassword`, **chưa gửi email**) · `{ new_password }` → đặt thẳng (≥ **12 ký tự**, ≤ **72 byte UTF-8** theo `PasswordPolicy`) | `200` + `{ temporaryPassword }` (body rỗng `{}` khi đặt thẳng) · `400` `PASSWORD_TOO_SHORT`/`PASSWORD_TOO_LONG` · `404` `ACCOUNT_NOT_FOUND` · header `Cache-Control: no-store` | ⚠️ có endpoint, **chưa gửi email mật khẩu tạm** |
 | `D-16` | `PUT /api/v1/organizations/{id}/modules` | — | `204` | ✅ có code (trùng `D-26`) |
 
 **Quy ước chung cho các endpoint mới**
@@ -566,15 +566,22 @@ Cấu hình module của một tổ chức (màn "Cấu hình module" trong màn
 
 | Mã | Method & Path | Body | Thành công | Trạng thái |
 |---|---|---|---|---|
-| `D-32` | `POST /api/v1/auth/forgot-password` | `{ email }` | `202` — **luôn 202**, kể cả email không tồn tại (chống dò tài khoản, cùng lý do với message gộp ở `/auth/login`) | ❌ chưa có |
-| `D-33` | `POST /api/v1/auth/reset-password` | `{ token, new_password }` — `new_password` 8–72 ký tự (**tạm thời**, xem `Q-38`: độ dài chưa chốt, đăng ký đang bắt 12) | `204` · `400` khi token sai/hết hạn/đã dùng | ❌ chưa có |
+| `D-32` | `POST /api/v1/auth/forgot-password` | `{ email }` | `202` — **luôn 202**, kể cả email không tồn tại (chống dò tài khoản, cùng lý do với message gộp ở `/auth/login`) | ✅ có (04/12) |
+| `D-33` | `POST /api/v1/auth/reset-password` | `{ token, new_password }` — `new_password` tối thiểu **12 ký tự**, tối đa **72 byte UTF-8** (`PasswordPolicy`, khớp đăng ký) | `204` · `400` `RESET_TOKEN_INVALID` khi token sai/hết hạn/đã dùng · `400` `PASSWORD_UNCHANGED` khi trùng mật khẩu cũ · `400` `PASSWORD_TOO_SHORT`/`PASSWORD_TOO_LONG` · `429` `PASSWORD_RESET_RATE_LIMITED` | ✅ có (04/12) |
 
-- Dùng bảng **`password_reset_token` đã có sẵn** trong `mems_identity_db` (`token_hash`, `expires_at`, `used_at`) →
-  chỉ cần service + 2 endpoint; đề xuất token hiệu lực **30 phút**, dùng **1 lần**.
-- Liên kết gửi trong email trỏ tới `{FE_ORIGIN}/dat-lai-mat-khau?token=…`.
-- FE đã code xong + e2e mock (`e2e/auth-password-reset.spec.ts`); gặp `404` hiện *"chức năng chưa sẵn sàng"*.
-- ⚠️ **Chính sách độ dài mật khẩu chưa chốt** (`Q-38`): đăng ký ≥ 12 (BE đã `@Size(min = 12)` nhưng trả 500 khi sai — `D-01`), modal admin reset ≥ 8, màn này 8–72; chưa có cận trên 72 byte.
-  Khi chốt thì sửa **cả 3 chỗ + BE** một lượt, không sửa lẻ.
+- Dùng bảng **`password_reset_token`** trong `mems_identity_db` (`token_hash`, `expires_at`, `used_at`):
+  chỉ lưu **SHA-256** của token, TTL **30 phút** (`app.password-reset.ttl-minutes`), dùng **một lần**.
+- Đổi mật khẩu xong: vô hiệu mọi token còn sống của tài khoản, thu hồi refresh token, không cho đặt lại
+  về đúng mật khẩu cũ (`PASSWORD_UNCHANGED`).
+- Liên kết gửi trong email trỏ tới `{FE_ORIGIN}/dat-lai-mat-khau?token=…`
+  (`app.password-reset.reset-url`).
+- FE đã code xong + e2e mock (`e2e/auth-password-reset.spec.ts`); FE phân loại `400` theo `code` để chỉ
+  mời "yêu cầu liên kết mới" khi thật sự là lỗi token.
+- **Chưa gửi email thật (B2):** backend chưa có `JavaMailSender`/`spring-boot-starter-mail`; mặc định
+  ghi liên kết vào log server (`app.password-reset.log-link=true`). Chỉ bật
+  `app.password-reset.expose-token=true` ở môi trường phát triển để response `202` trả `resetToken`.
+- Giới hạn tần suất lấy IP qua `ClientIpResolver`; chỉ đọc `X-Forwarded-For` khi
+  `app.http.trust-forwarded-headers=true` (mặc định `false`, tránh client tự khai IP để né giới hạn).
 
 ---
 

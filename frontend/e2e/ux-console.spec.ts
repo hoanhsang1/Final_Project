@@ -41,8 +41,8 @@ test.describe('Trải nghiệm người dùng cốt lõi', () => {
     await page.goto('/quan-tri');
 
     const skipLink = page.getByRole('link', { name: 'Tới nội dung chính' });
-    // Chưa focus → nằm ngoài khung nhìn (`position: fixed` + translateY(-200%)).
-    await expect(skipLink).toHaveCSS('position', 'fixed');
+    // Chưa focus → nằm ngoài khung nhìn (translateY(-200%)); kiểm bằng toạ độ thật
+    // thay vì đọc thuộc tính CSS, để không phụ thuộc cách ẩn.
     const hiddenBox = await skipLink.boundingBox();
     expect(hiddenBox).not.toBeNull();
     expect(hiddenBox!.y).toBeLessThan(0);

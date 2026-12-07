@@ -15,8 +15,8 @@ thì trả lời được bằng một bảng, không phải mở code dò.
 | --- | --- | --- | --- | --- |
 | Đăng nhập, chọn tổ chức, đổi mật khẩu bắt buộc | `/dang-nhap` | `pages/LoginPage` | `LoginPage.test.tsx` | Đủ |
 | Đăng ký tổ chức mới | `/dang-ky` | `pages/RegisterPage` | `RegisterPage.test.tsx`, `RegisterPage.modules.test.tsx` | Đủ |
-| Quên mật khẩu (gửi email) | `/quen-mat-khau` | `pages/ForgotPasswordPage` | — | Chờ BE (`POST /auth/forgot-password` chưa có) |
-| Đặt lại mật khẩu bằng token | `/dat-lai-mat-khau` | `pages/ResetPasswordPage` | — | Chờ BE (`POST /auth/reset-password` chưa có) |
+| Quên mật khẩu (gửi email) | `/quen-mat-khau` | `pages/ForgotPasswordPage` | `e2e/auth-password-reset.spec.ts` (mock) | BE có 04/12 + unit test `PasswordResetServiceTest` (9); thiếu email thật (B2) |
+| Đặt lại mật khẩu bằng token | `/dat-lai-mat-khau` | `pages/ResetPasswordPage` | `e2e/auth-password-reset.spec.ts` (mock) | BE có 04/12 + unit test `PasswordResetServiceTest` (9); thiếu email thật (B2) |
 | Xem trước giao diện theo vai trò | `/xem-thu/:vaiTro` | `pages/RolePreviewPage` | `RolePreviewPage.test.tsx` | Đủ |
 | Trang cá nhân | `/trang-ca-nhan` | `pages/SelfHomePage` | `SelfHomePage.test.tsx` | Đủ |
 

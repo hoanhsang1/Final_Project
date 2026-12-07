@@ -41,6 +41,8 @@ test.describe('Quên / đặt lại mật khẩu', () => {
 
     await page.goto('/quen-mat-khau');
     await page.getByRole('button', { name: 'Gửi liên kết đặt lại' }).click();
+    // Lỗi phải gắn với ô nhập (`aria-invalid`), không chỉ là câu chữ trong DOM.
+    await expect(page.getByLabel('Email')).toHaveAttribute('aria-invalid', 'true');
     // Cùng câu còn được công bố trong live-region của form, nằm SAU ô lỗi trong DOM →
     // lấy phần tử đầu (ô lỗi người dùng thấy).
     await expect(
@@ -49,6 +51,7 @@ test.describe('Quên / đặt lại mật khẩu', () => {
 
     await page.getByLabel('Email').fill('khong-phai-email');
     await page.getByRole('button', { name: 'Gửi liên kết đặt lại' }).click();
+    await expect(page.getByLabel('Email')).toHaveAttribute('aria-invalid', 'true');
     await expect(
       page.getByText('Email không đúng định dạng', { exact: true }).first(),
     ).toBeVisible();
@@ -126,6 +129,7 @@ test.describe('Quên / đặt lại mật khẩu', () => {
     await page.getByLabel('Mật khẩu mới').fill('123');
     // Thông báo lỗi do chính `TextInput` render (qua `status.message`).
     // Ô lỗi đứng trước live-region công bố cùng câu → lấy phần tử đầu.
+    await expect(page.getByLabel('Mật khẩu mới')).toHaveAttribute('aria-invalid', 'true');
     await expect(
       page.getByText('Mật khẩu cần ít nhất 12 ký tự', { exact: true }).first(),
     ).toBeVisible();
@@ -133,6 +137,7 @@ test.describe('Quên / đặt lại mật khẩu', () => {
     await page.getByLabel('Mật khẩu mới').fill(NEW_PASSWORD);
     await page.getByLabel('Nhập lại mật khẩu').fill('khac-hoan-toan');
     await page.getByRole('button', { name: 'Lưu mật khẩu mới' }).click();
+    await expect(page.getByLabel('Nhập lại mật khẩu')).toHaveAttribute('aria-invalid', 'true');
     await expect(
       page.getByText('Mật khẩu nhập lại không khớp', { exact: true }).first(),
     ).toBeVisible();

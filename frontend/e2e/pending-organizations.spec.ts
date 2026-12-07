@@ -60,15 +60,16 @@ test.describe('Danh sách tổ chức chờ duyệt', () => {
 
     await page.goto('/quan-tri/to-chuc');
 
-    // Đang tải: có khung chờ `PageLoading` (chữ "Đang tải…" ẩn thị giác trong
-    // `role="status"`), KHÔNG hiện Empty. Không đếm `getByRole('status')` vì mỗi
-    // nút Astryx cũng render một phần tử `status` con (2 phần tử luôn tồn tại).
-    await expect(page.getByText('Đang tải…')).toBeVisible();
+    // Đang tải: `PageLoading` là vùng `role="status"` mang chữ "Đang tải…" (ẩn thị giác)
+    // nên trình đọc màn hình mới biết đang chờ. Không đếm `getByRole('status')` trần vì
+    // mỗi nút Astryx cũng render một `status` con.
+    const loading = page.getByRole('status').filter({ hasText: 'Đang tải…' });
+    await expect(loading).toBeVisible();
     await expect(page.getByText('Không có tổ chức nào đang chờ duyệt')).toBeHidden();
 
     // Tải xong: dữ liệu hiện, khung chờ biến mất.
     await expect(page.getByText(ORG_A.name)).toBeVisible();
-    await expect(page.getByText('Đang tải…')).toHaveCount(0);
+    await expect(loading).toHaveCount(0);
   });
 
   test('TC-ORG-15 — mọi dòng có Tag trạng thái kèm chữ "Chờ duyệt" (BR-08)', async ({ page }) => {

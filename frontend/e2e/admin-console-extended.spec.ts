@@ -82,7 +82,11 @@ test.describe('Màn Tổng quan', () => {
     await expect(page.getByRole('heading', { name: 'Tổng quan' })).toBeVisible();
     // Assert qua `aria-label` của thẻ — vừa kiểm con số, vừa kiểm tên cho trình đọc màn hình.
     // Danh mục mock có 6 module (4 lõi + 2 mở rộng), 2 tổ chức chờ duyệt.
-    await expect(page.getByRole('link', { name: 'Tổ chức chờ duyệt: 2' })).toBeVisible();
+    // `exact` để câu này chỉ khớp đúng nhãn — nếu ai đó nối thêm tên màn vào sau số,
+    // khớp mềm vẫn xanh và test mất tác dụng chốt copy cho trình đọc màn hình.
+    await expect(
+      page.getByRole('link', { name: 'Tổ chức chờ duyệt: 2', exact: true }),
+    ).toBeVisible();
     await expect(
       page.getByRole('link', { name: 'Module trong danh mục: 6. Danh mục module' }),
     ).toBeVisible();
@@ -129,9 +133,11 @@ test.describe('Màn Danh mục module', () => {
     await expect(page.getByRole('heading', { name: 'Danh mục module' })).toBeVisible();
     await expect(page.getByRole('cell', { name: 'Quản lý phòng học' })).toBeVisible();
     // Tag có bản sao ẩn (chỉ dành cho trình đọc màn hình) đứng TRƯỚC trong DOM →
-    // `getByText('Lõi').first()` trúng bản ẩn; scope theo ô để lấy bản đang hiện.
-    await expect(page.getByRole('cell', { name: 'Lõi' }).first()).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Mở rộng' }).first()).toBeVisible();
+    // scope theo ô để lấy bản đang hiện.
+    // Danh mục mock có 6 module (4 lõi + 2 mở rộng): đếm đủ để bắt trường hợp chỉ
+    // vài dòng còn tag, thay vì `.first()` xanh chỉ cần MỘT tag tồn tại.
+    await expect(page.getByRole('cell', { name: 'Lõi' })).toHaveCount(4);
+    await expect(page.getByRole('cell', { name: 'Mở rộng' })).toHaveCount(2);
   });
 
   test('TC-MDL-02 — bộ lọc `?loi=` trong URL chỉ giữ module lõi', async ({ page }) => {
@@ -196,10 +202,12 @@ test.describe('Màn Tất cả tổ chức', () => {
       page.getByRole('cell', { name: 'Trường THPT Nguyễn Du', exact: true }),
     ).toBeVisible();
     // Tag trạng thái có bản sao ẩn đứng trước → scope theo ô (BR-08 vẫn kiểm chữ).
-    await expect(page.getByRole('cell', { name: 'Chờ duyệt' }).first()).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Đã duyệt' }).first()).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Vô hiệu hoá' }).first()).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Đã từ chối' }).first()).toBeVisible();
+    // Mock có 4 tổ chức, 4 trạng thái khác nhau → mỗi nhãn đúng 1 dòng.
+    // `exact` vì ô Hành động chứa nút "Vô hiệu hoá tổ chức …" — khớp mềm sẽ đếm lẫn.
+    await expect(page.getByRole('cell', { name: 'Chờ duyệt', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('cell', { name: 'Đã duyệt', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('cell', { name: 'Vô hiệu hoá', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('cell', { name: 'Đã từ chối', exact: true })).toHaveCount(1);
   });
 
   test('TC-ALL-03 — BR-04: nút là "Vô hiệu hoá"/"Kích hoạt lại", không có chữ "Xoá"', async ({
@@ -238,6 +246,9 @@ test.describe('Màn Tất cả tổ chức', () => {
 
     // Lý do bắt buộc (cần audit) → để trống thì không được gửi request.
     await modal.getByRole('button', { name: 'Vô hiệu hoá' }).click();
+    // Lỗi phải GẮN với ô nhập (`aria-invalid`), không chỉ là câu chữ nằm đâu đó:
+    // nếu FE chỉ còn bản trong live-region thì người nhìn màn hình không thấy gì.
+    await expect(modal.getByLabel('Lý do vô hiệu hoá')).toHaveAttribute('aria-invalid', 'true');
     // Cùng câu còn được công bố trong live-region của modal, nằm SAU ô lỗi trong DOM.
     await expect(
       page.getByText('Vui lòng nhập lý do vô hiệu hoá', { exact: true }).first(),
@@ -316,11 +327,14 @@ test.describe('Màn Quản lý tài khoản', () => {
 
     await expect(page.getByRole('heading', { name: 'Quản lý tài khoản' })).toBeVisible();
     // Cùng nhãn còn xuất hiện trong ô chọn của bộ lọc (đang ẩn) → scope theo ô bảng.
-    await expect(page.getByRole('cell', { name: 'Admin hệ thống' })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Chủ tổ chức' }).first()).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Giáo viên' })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Đang hoạt động' }).first()).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Đang khoá' }).first()).toBeVisible();
+    // 4 tài khoản mock: 1 SUPER_ADMIN, 2 ORG_OWNER, 1 TEACHER; 2 active, 1 disabled, 1 locked.
+    // `exact` vì ô Hành động chứa nút "Vô hiệu hoá tài khoản …" — khớp mềm sẽ đếm lẫn.
+    await expect(page.getByRole('cell', { name: 'Admin hệ thống', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('cell', { name: 'Chủ tổ chức', exact: true })).toHaveCount(2);
+    await expect(page.getByRole('cell', { name: 'Giáo viên', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('cell', { name: 'Đang hoạt động', exact: true })).toHaveCount(2);
+    await expect(page.getByRole('cell', { name: 'Đang khoá', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('cell', { name: 'Vô hiệu hoá', exact: true })).toHaveCount(1);
   });
 
   test('TC-ACC-03 — bấm "Xem" thì sang màn chi tiết đúng tài khoản', async ({ page }) => {
@@ -456,6 +470,7 @@ test.describe('Màn Chi tiết tài khoản', () => {
     await visibleModal(page).getByRole('button', { name: 'Tạo tài khoản' }).click();
 
     // Lỗi hiển thị NGAY tại trường (không gửi request → không có toast).
+    await expect(visibleModal(page).getByLabel('Email')).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByText('Vui lòng nhập email', { exact: true })).toBeVisible();
     await expect(page.getByText('Đã tạo tài khoản.')).toHaveCount(0);
     // Modal vẫn mở để người dùng sửa.
@@ -479,6 +494,8 @@ test.describe('Màn Chi tiết tài khoản', () => {
     await selectAntdOption(page, 'Trường THPT Nguyễn Du');
     await modal.getByRole('button', { name: 'Tạo tài khoản' }).click();
 
+    // Lỗi 409 là lỗi của FORM (BE từ chối), không phải lỗi từng trường → không đòi
+    // `aria-invalid`; chỉ cần Banner lỗi ngay trong modal và không có toast thành công.
     await expect(
       modal.getByText('Email hoặc tên đăng nhập đã tồn tại.', { exact: true }).first(),
     ).toBeVisible();
@@ -540,13 +557,16 @@ test.describe('Màn Chi tiết tài khoản', () => {
     // Chờ modal đóng hẳn — nếu không, nút OK của modal còn trong cây a11y → 2 kết quả trùng tên.
     await expect(modal).toBeHidden();
 
-    // Chế độ thủ công: mật khẩu < 8 ký tự bị chặn ngay tại trường.
+    // Chế độ thủ công: mật khẩu < 12 ký tự bị chặn ngay tại trường.
     await page.getByRole('button', { name: 'Đặt lại mật khẩu' }).click();
     modal = visibleModal(page);
     await modal.getByRole('radio', { name: 'Đặt mật khẩu mới thủ công' }).check();
     await modal.getByLabel('Mật khẩu mới', { exact: true }).fill('ngan');
     await modal.getByRole('button', { name: 'Đặt lại mật khẩu' }).click();
     // Chính sách hiện hành: tối thiểu 12 ký tự (`D-31`, khớp BE).
+    await expect(
+      modal.getByLabel('Mật khẩu mới', { exact: true }),
+    ).toHaveAttribute('aria-invalid', 'true');
     await expect(modal.getByText('Mật khẩu tối thiểu 12 ký tự', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Đã đặt lại mật khẩu tài khoản.')).toHaveCount(0);
   });

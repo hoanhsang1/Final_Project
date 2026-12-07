@@ -110,6 +110,10 @@ test.describe('Từ chối tổ chức', () => {
     await page.getByRole('button', { name: 'Từ chối tổ chức', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Từ chối', exact: true }).click();
 
+    // Lỗi phải gắn với ô nhập (`aria-invalid`), không chỉ là câu chữ trong DOM.
+    await expect(
+      page.getByRole('textbox', { name: 'Lý do từ chối' }),
+    ).toHaveAttribute('aria-invalid', 'true');
     // Cùng câu còn được công bố trong live-region của modal, nằm SAU ô lỗi trong DOM.
     await expect(
       page.getByText('Vui lòng nhập lý do từ chối', { exact: true }).first(),
@@ -126,6 +130,10 @@ test.describe('Từ chối tổ chức', () => {
     await page.getByRole('textbox', { name: 'Lý do từ chối' }).fill('   ');
     await page.getByRole('dialog').getByRole('button', { name: 'Từ chối', exact: true }).click();
 
+    // Lỗi phải gắn với ô nhập (`aria-invalid`), không chỉ là câu chữ trong DOM.
+    await expect(
+      page.getByRole('textbox', { name: 'Lý do từ chối' }),
+    ).toHaveAttribute('aria-invalid', 'true');
     // Cùng câu còn được công bố trong live-region của modal, nằm SAU ô lỗi trong DOM.
     await expect(
       page.getByText('Vui lòng nhập lý do từ chối', { exact: true }).first(),

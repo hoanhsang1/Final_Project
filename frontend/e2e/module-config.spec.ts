@@ -23,8 +23,12 @@ test.describe('Cấu hình module', () => {
     await expect(page.getByText('Quản lý học sinh', { exact: true })).toBeVisible();
     await expect(page.getByText('Quản lý lớp học', { exact: true })).toBeVisible();
     await expect(page.getByText('Quản lý lịch học', { exact: true })).toBeVisible();
-    // Tag trạng thái `requested` → "Chờ duyệt" (bản ẩn cho trình đọc màn hình đứng trước).
-    await expect(page.getByText('Chờ duyệt').filter({ visible: true }).first()).toBeVisible();
+    // Badge trạng thái `requested` → "Chờ duyệt", mỗi module một badge (BR-08).
+    // Scope vào khối "Module đã đăng ký": đầu trang cũng có tag trạng thái tổ chức.
+    const moduleSection = page
+      .locator('section')
+      .filter({ has: page.getByRole('heading', { name: 'Module đã đăng ký' }) });
+    await expect(moduleSection.getByText('Chờ duyệt', { exact: true })).toHaveCount(3);
   });
 
   test('TC-MOD-02 — module lõi đang bật thì ô tick bị khoá + có Tooltip MSG-MOD-03', async ({

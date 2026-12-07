@@ -128,6 +128,24 @@ test.describe('Danh sách lớp học (§6.1)', () => {
     expect(log.urls.some((url) => url.includes('/api/classes'))).toBe(false);
   });
 
+  test('CL-06b — OWNER đủ quyền vẫn bị chặn khỏi /dao-tao (chủ tổ chức làm việc ở /to-chuc)', async ({
+    page,
+  }) => {
+    // Vì sao phải có ca này: `fakeSprint4Jwt` KHÔNG seed OWNER đúng là do luật
+    // "chặn theo ROLE" dưới đây. Nếu ai bỏ nhánh `isOwnerRole` trong
+    // `canAccessAcademicArea` (hoặc cho OWNER vào bằng permission) thì test này
+    // đỏ, thay vì lặng lẽ xanh vì mọi spec khác đều seed STAFF.
+    const log = await openClasses(page, {}, { roles: ['OWNER'] });
+
+    await expect(page.getByText('Truy cập bị hạn chế', { exact: true })).toBeVisible();
+    await expect(page.getByText('Bạn không có quyền truy cập khu vực này.')).toBeVisible();
+    expect(log.urls.some((url) => url.includes('/api/classes'))).toBe(false);
+
+    // Nút thoát đưa về đúng khu vực của chủ tổ chức.
+    await page.getByRole('button', { name: 'Về trang chủ' }).click();
+    await expect(page).toHaveURL(/\/to-chuc$/);
+  });
+
   test('CL-07 — có quyền vào khu vực nhưng thiếu CLASS_VIEW thì hiện ForbiddenNotice', async ({
     page,
   }) => {
@@ -313,6 +331,11 @@ test.describe('Huỷ / đóng / mở lại lớp (§6.4–§6.5)', () => {
     await page.getByRole('menuitem', { name: 'Huỷ lớp' }).press('Enter');
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: 'Huỷ lớp', exact: true }).click();
+    // Lỗi phải gắn với ô nhập (`aria-invalid`), không chỉ là câu chữ trong DOM.
+    await expect(dialog.getByRole('textbox', { name: 'Lý do hủy' })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
     // Astryx nhân đôi thông báo lỗi sang modal live-region → lấy field status.
     await expect(dialog.getByText('Vui lòng nhập lý do.').first()).toBeVisible();
     expect(log.urls.some((url) => url.includes('/cancel'))).toBe(false);
