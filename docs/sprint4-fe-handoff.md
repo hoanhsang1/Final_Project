@@ -451,8 +451,9 @@ Không có quyền → ẩn nút; nếu vẫn gọi API sẽ nhận 403.
 
 Mật khẩu chung: `Sample@123456`.
 
-> ⚠️ `sample_hr`, `sample_academic`, `sample_head` **không có** trong `mems_identity_db` sau khi
-> dựng DB bằng `docs/phase-1/e2e/bootstrap-e2e.sh` (`db.sql` được nạp vào `mems_people_db`), nên
+> ⚠️ Sau khi dựng DB bằng `docs/phase-1/e2e/bootstrap-e2e.sh`, `mems_identity_db` chỉ có
+> `sample_owner` và `platform_admin` (`db.sql` được nạp vào `mems_people_db`), nên
+> `sample_hr`, `sample_academic`, `sample_head`, `sample_teacher`, `sample_teacher2`
 > **không đăng nhập được**. Dùng `sample_owner` hoặc các tài khoản `e2e_*` (xem README mục 1).
 > Các dòng dưới giữ lại để mô tả vai trò/quyền dự kiến, không phải tài khoản đăng nhập được.
 

@@ -550,14 +550,12 @@ npm run build
 | Tài khoản | Mật khẩu | Vai trò / chức vụ | Quyền chính |
 |---|---|---|---|
 | `sample_owner` | `Sample@123456` | OWNER | Tất cả |
-| `sample_teacher` | `Sample@123456` | Giáo viên, `DANG_DAY` | Xem lớp, học sinh, lịch |
-| `sample_teacher2` | `Sample@123456` | Giáo viên, `TAM_NGHI` | Không xuất hiện trong danh sách gán lớp |
 
-> **Bảng trên không phải danh sách tài khoản đăng nhập được.** `bootstrap-e2e.sh` nạp
-> `db.sql` vào `mems_people_db` (không phải `mems_identity_db`), nên bản ghi đăng nhập thật
-> chỉ có `platform_admin` và `sample_owner` (nhánh 2A). `sample_hr` / `sample_academic` /
-> `sample_head` đã bỏ khỏi bảng vì không tồn tại; `sample_teacher` / `sample_teacher2` cũng
-> không có trong `mems_identity_db` — muốn đăng nhập thì dùng bảng (A)/(B) ở mục 1.
+> **Chỉ `sample_owner` (cùng `platform_admin`) đăng nhập được.** `db.sql` được nạp vào
+> `mems_people_db` chứ không phải `mems_identity_db`, nên các tài khoản `sample_*` khác có trong
+> dump — `sample_hr`, `sample_academic`, `sample_head`, `sample_teacher`, `sample_teacher2` —
+> không có bản ghi đăng nhập và đã bỏ khỏi bảng. Với DB dựng bằng `bootstrap-e2e.sh` (nhánh 2B)
+> dùng bảng (B) ở mục 1.
 
 Kịch bản HTTP đầy đủ (đăng nhập → tạo chuyên môn → tạo giáo viên → tạo lớp → gán giáo
 viên → huỷ lớp → yêu cầu đóng → duyệt → mở lại) nằm trong tài liệu nộp ngoài repo
