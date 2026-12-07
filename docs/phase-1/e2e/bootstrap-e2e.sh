@@ -4,6 +4,12 @@
 #
 #   ./docs/phase-1/e2e/bootstrap-e2e.sh
 #
+# ⚠️  CẢNH BÁO — MẤT DỮ LIỆU: bước 0 XOÁ 8 schema `mems_*` (live) + `mems_e2e_*`
+#     trên server đích (MYSQL_HOST:MYSQL_PORT) rồi dựng lại từ DDL trong repo.
+#     Mọi dữ liệu đang có trong 8 schema đó mất, không khôi phục được.
+#     ĐỪNG trỏ vào MySQL dùng chung / production. Hãy dựng một MySQL 8.0 riêng
+#     cho e2e rồi đặt MYSQL_HOST/MYSQL_PORT (hoặc MYSQL_BIN) về đó trước khi chạy.
+#
 # Việc script làm (idempotent, chỉ đụng schema mems_* và mems_e2e_*):
 #   0-3. Xoá 8 schema, nạp DDL 01..05 + db.sql + migration 53/55–59 (không 51/52).
 #   4. Clone 4 schema e2e từ live (cấu trúc) rồi vá + nạp seed (setup-e2e-db.sh).

@@ -57,7 +57,13 @@ Mật khẩu tất cả: **`Sample@123456`** (lấy đúng hash của `sample_ow
 
 ## 3. Cách A — chạy ngay (khuyến nghị)
 
-### 3.1 Chuẩn bị jar (nếu chưa build)
+### 3.1 Build BE trước khi chạy `run-services.sh` (bắt buộc với người mới)
+
+`run-services.sh` chạy JAR, mà **JAR không có trong repo** — clone về chưa có
+`backend/*/target/*.jar` thì script dừng ngay với `jar missing: …`. Cần:
+
+- JDK 17 trở lên (repo build bằng JDK 21) và `java` có trong `PATH`;
+- lần build đầu cần mạng để Maven tải dependency (các lần sau dùng lại cache).
 
 ```bash
 cd backend/IdentityService   && ./mvnw -o -DskipTests package
@@ -65,6 +71,13 @@ cd ../PeopleService          && ./mvnw -o -DskipTests package
 cd ../ScheduleService        && ./mvnw -o -DskipTests package
 cd ../FacilityService        && ./mvnw -o -DskipTests package
 cd ../APIGateway             && ./mvnw -o -DskipTests package
+```
+
+`-o` (offline) chỉ dùng được khi máy đã có sẵn dependency trong `~/.m2`; máy mới
+thì bỏ `-o`. Kiểm tra đủ 5 JAR trước khi chạy service:
+
+```bash
+ls backend/*/target/*.jar
 ```
 
 ### 3.2 Tạo DB mẫu + chạy service + giao diện
