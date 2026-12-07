@@ -12,7 +12,7 @@
 |---|---|
 | DB | MySQL local `127.0.0.1:3306`, 4 schema riêng `mems_e2e_identity_db`, `mems_e2e_people_db`, `mems_e2e_schedule_db`, `mems_e2e_facility_db` |
 | Cấu trúc schema | Clone từ DB live, sau đó chạy `docs/phase-1/e2e/e2e-schema-patch.sql` (bù các cột/bảng của migration 43–59) |
-| Dữ liệu | `docs/phase-1/e2e/seed-e2e.sql`: 2 org E2E, 7 tài khoản, 4 GV, 95 HS, 10 lớp, 12 lớp-môn, 7 phòng, 6 ca, 5 buổi có sẵn |
+| Dữ liệu | `docs/phase-1/e2e/seed-e2e.sql`: 2 org E2E, 8 tài khoản `e2e_*` (+1 `e2e2_staff` của org2 do `e2e-fixtures.sql` thêm, ngoài phép đếm T1), 4 GV, 95 HS, 10 lớp, 12 lớp-môn, 7 phòng, 6 ca, 5 buổi có sẵn |
 | Service | Chạy native (không Docker): gateway 9080, identity 9081, people 9082, schedule 9083, facility 9084 |
 | Eureka | Tắt 2 chiều (`--eureka.client.register-with-eureka=false --eureka.client.fetch-registry=false`) để **không đụng registry thật** |
 | Secret | Đọc từ `.env` lúc chạy, không in ra log |
@@ -52,11 +52,11 @@ Bằng chứng thô: `docs/phase-1/e2e/results/t-scenarios/*.json`, tổng hợp
 
 ---
 
-## 2. Kết quả T1–T14 (35/35 check PASS)
+## 2. Kết quả T1–T14 (05/12: 35/35 · 06/12: 33/35 · **07/12: 35/35 — đã chạy lại sau khi sửa**)
 
 | Mã | Kịch bản | Kết quả | Bằng chứng |
 |---|---|---|---|
-| T1 | Nạp dữ liệu mẫu | PASS | 10 bảng đúng số lượng: org 2, account 7, teacher 4, student 95, class 10, class_subject 12, class_student 95, classroom 7, time_slot 6, session 5 |
+| T1 | Nạp dữ liệu mẫu | PASS | 10 bảng đúng số lượng: org 2, account **8** (thêm `e2e_giao_vu` từ `f2a6ef7`), teacher 4, student 95, class 10, class_subject 12, class_student 95, classroom 7, time_slot 6, session 5 |
 | T2 | Lớp 3 môn, tạo nháp | PASS | 6 buổi, 0 xung đột, 0 unscheduled; Toan 2 / Van 2 / Ly 2 |
 | T3 | Xác nhận nháp | PASS | confirm 200 created=6; DB 6 buổi; list theo lớp 6; `/schedules/me` GV1 2 buổi, HS 6 buổi |
 | T4 | GV không đủ điều kiện 1 môn | PASS | Môn Anh unscheduled lý do "Không có giáo viên đủ điều kiện dạy môn Anh"; Toán vẫn xếp 2 buổi GV1 |
@@ -64,16 +64,43 @@ Bằng chứng thô: `docs/phase-1/e2e/results/t-scenarios/*.json`, tổng hợp
 | T6 | Tạo tay buổi trùng nháp rồi xác nhận | PASS | confirm 409, created=0, failed lý do "Giáo viên đã có lịch trong khung giờ này"; lớp 10X **0 buổi** (rollback) |
 | T7 | Tắt module `SCHEDULE_MANAGEMENT` | PASS* | Ghi bị chặn 400 `MODULE_NOT_ENABLED`, đọc vẫn 200; bật lại ghi 201 |
 | T8 | Người không có quyền gọi API | PASS | 403 `FORBIDDEN` |
-| T9 | Org khác dùng id lớp của org này | PASS | List `[]`; tạo nháp bằng id lớp lạ → 1 unscheduled "Lớp không tồn tại trong tổ chức"; list lịch org1 từ org2 `[]` |
+| T9 | Org khác dùng id lớp của org này | PASS (07/12) | Login `e2e2_staff` OK; list nháp org1 từ org2 `[]`; tạo nháp bằng id lớp org1 → **400** `VALIDATION_ERROR` "Lớp không tồn tại trong tổ chức"; list lịch org1 `[]` |
 | T10 | Nhập 07:30 | PASS | DB `2026-11-30 07:30:00`, API trả `2026-11-30T00:30:00Z` |
 | T11 | Buổi lẻ chiếm ô mẫu của 10A ở 1 tuần | PASS | Nháp 10G+10Z: 6 buổi, **đúng 1 ngoại lệ** `ROOM_CHANGED` → R3, lý do "Đổi phòng sang R3 vì phòng đã có buổi của lớp …0007" |
 | T12 | Sửa tay 1 buổi nháp rồi xác nhận | PASS | PATCH 200 (R5, 10:55 VN, manual=true); confirm created=1; DB GV4 / R5 / `2026-12-02 10:55:00` |
 | T13a | Phòng thường kín → dùng phòng máy | PASS | Nháp môn ANY vào R6 (phòng máy) |
 | T13b | Còn phòng thường → không dùng phòng máy | PASS | Nháp cùng điều kiện vào R2 (phòng thường), 0 ngoại lệ |
-| T14 | Lớp đã đủ buổi kế hoạch | PASS | 0 items, 0 unscheduled |
+| T14 | Lớp đã đủ buổi kế hoạch | PASS (07/12) | **400** `VALIDATION_ERROR` "Không còn buổi học nào cần xếp cho lớp đã chọn trong khoảng ngày này" (không sinh lịch nháp rỗng) |
 | T4 (bổ sung) | Môn thiếu GV nhưng môn khác vẫn xếp | PASS | 10B: 2 items (Toán) + 1 unscheduled (Anh) |
 
-\* **Sai lệch kỹ thuật của T7:** `SCHEDULE_MANAGEMENT` có `module.is_core=1` trong catalog nên Identity luôn trả về active dù `organization_module.status='disabled'` (SQL: `is_core=TRUE OR status='active'`). Để kiểm chứng cơ chế chặn ghi/cho đọc, test **tạm** đặt `is_core=0` + status disabled trong schema E2E, chạy xong **khôi phục cả hai**. DB live không bị đụng. Xem mục rủi ro R2.
+\* **Sai lệch kỹ thuật của T7:** `SCHEDULE_MANAGEMENT` có `module.is_core=1` trong catalog nên Identity luôn trả về active dù `organization_module.status` khác `active` (SQL: `is_core=TRUE OR status='active'`). Để kiểm chứng cơ chế chặn ghi/cho đọc, test **tạm** đặt `is_core=0` + `status='requested'` (`01_identity_db.sql` định nghĩa ENUM `('requested','active','rejected')`, **không có** `disabled`) trong schema E2E, chạy xong **khôi phục cả hai**. DB live không bị đụng. Xem mục rủi ro R2.
+
+> **Chốt nguyên nhân T9/T14 (07/12) — không phải lỗi app, kỳ vọng test đã cũ.**
+> `ScheduleDraftService.create` cố ý trả `400 VALIDATION_ERROR` khi **không có buổi nào cần xếp**
+> (logic có từ `1311a15`, 28/11) để không lưu lịch nháp rỗng:
+> - **T14** (10D đã đủ 2/2 buổi): trả 400. Câu lỗi cũ *"Không lớp nào có môn học trong chương trình
+>   để xếp lịch"* **sai bản chất** (lớp có môn, chỉ là 0 buổi còn lại) → đã sửa fallback thành
+>   *"Không còn buổi học nào cần xếp cho lớp đã chọn trong khoảng ngày này"*.
+> - **T9** (org2 dùng id lớp của org1): trả 400 kèm *"Lớp không tồn tại trong tổ chức"* — đúng mục
+>   tiêu bảo mật (không lộ dữ liệu lớp); chỉ status khác kỳ vọng `201 + 1 unscheduled` cũ.
+>
+> `docs/phase-1/e2e/run_scenarios.py` đã cập nhật T9/T14 chờ **400 + code + câu lỗi**; thêm unit test
+> `ScheduleDraftServiceTest.rejectsClassesAlreadyFullyScheduled` (lớp đủ buổi → `VALIDATION_ERROR`,
+> không tạo `schedule_draft`) — **13/13 test** của lớp này PASS (07/12).
+>
+> **Đã chạy lại toàn bộ T1–T14 ngày 07/12: 35/35 check PASS, EXIT 0** trên stack thật (MySQL 8.0.44
+> portable · 5 service native 9080–9084 · schema `mems_e2e_*`). Lệnh:
+> `bash docs/phase-1/e2e/bootstrap-e2e.sh` → `bash docs/phase-1/e2e/run-services.sh` →
+> `python docs/phase-1/e2e/run_scenarios.py`. Bằng chứng mới ghi đè ở
+> `docs/phase-1/e2e/results/scenario-summary.json` + `results/t-scenarios/`.
+>
+> Hai lỗi của **bộ chạy** (không phải app) phát hiện trong lần chạy này và đã sửa:
+> - `e2e-fixtures.sql` chèn `e2e2_staff` **sau** đoạn gán `account_role` nên tài khoản không có
+>   role → login 403 `ACCOUNT_NO_ROLES`. Đã thêm gán role `ACADEMIC_STAFF` cho tài khoản này.
+> - T7 không thể dùng `status='disabled'`: schema dựng từ `01_identity_db.sql` khai báo
+>   `ENUM('requested','active','rejected')`. Script dùng `'requested'` (đúng ENUM) và ghi chú rõ.
+>
+> Không dùng số 35/35 của 05/12 để thay cho lần chạy này; số 33/35 là lần 06/12 trước khi sửa.
 
 ---
 
@@ -96,23 +123,26 @@ Bằng chứng thô: `docs/phase-1/e2e/results/t-scenarios/*.json`, tổng hợp
 
 ## 4. Test backend & build frontend
 
-### Backend (`./mvnw -o -B test`, offline từng service)
+### Backend (`./mvnw -o -B test`, offline từng service) — đo lại 07/12
 
 | Service | Kết quả | Ghi chú |
 |---|---|---|
-| IdentityService | **78/78 PASS**, BUILD SUCCESS | gồm `PeopleAuthorizationClientTest` 5 |
-| ScheduleService | **102/102 PASS**, BUILD SUCCESS | `AutoScheduleSolverTest` 16, `ScheduleRulesTest` 11, `ScheduleDraftServiceTest` 9, `ScheduleConfigServiceTest` 11, `SchedulingRequirementBuilderTest` 6, `ScheduleServiceRoomTest` 8 |
-| FacilityService | **11/11 PASS**, BUILD SUCCESS | |
+| IdentityService | **98/98 PASS**, BUILD SUCCESS | gồm `PasswordResetServiceTest` 9 |
+| ScheduleService | **122/122 PASS**, BUILD SUCCESS | `AutoScheduleSolverTest` 20, `ScheduleServiceTest` 14, `ScheduleDraftServiceTest` 13, `ScheduleConfigServiceTest` 11, `ScheduleRulesTest` 11, `ScheduleServiceRoomTest` 9, `SchedulingRequirementBuilderTest` 8 |
+| FacilityService | **11/11 PASS**, BUILD SUCCESS | theo `target/surefire-reports` hiện có |
 | APIGateway | **3/3 PASS**, BUILD SUCCESS | `RouteContractTest` |
-| PeopleService | **389 test, 3 FAIL → BUILD FAILURE** | 3 lỗi **có sẵn từ trước**, ngoài phạm vi xếp lịch, **không sửa test**: `OutboxEventRepositoryTest.appendStoresPendingEvent`, `DelegationExpiryTest.marksOnlyOverdueActiveDelegations`, `DefaultPositionSeederTest.seedsDefaultsForNewOrganization` |
+| PeopleService | **399/399 PASS**, BUILD SUCCESS | 3 lỗi thời gian/đếm quyền có sẵn đã sửa 05/12 (trước đó 389 test, 3 FAIL) |
 
 Log: `docs/phase-1/e2e/results/test-<Service>.log`.
 
+> Bảng này đã thay số cũ của mốc P10 (Identity 78, Schedule 102, People 389 + 3 FAIL). Ngày đo:
+> Identity/People 07/12 theo `target/surefire-reports`; Schedule 07/12 sau khi sửa câu fallback +
+> thêm test lớp đủ buổi.
+
 ### Frontend
-- `npm test`: **34 file / 227 test PASS** (~184s).
-- `npm run build` (`tsc -b && vite build`): **PASS**, 3244 module, `dist/assets/index-*.js` 1.12 MB (chỉ cảnh báo chunk > 900 kB, không phải lỗi).
-- Bộ **e2e Playwright** (mock API) của console quản trị + `/dao-tao` xem §11 — *ở thời điểm P10 bộ này
-  chưa được chạy lại*, kết quả 125/125 là của đợt 2026-12-06.
+- `vitest run --maxWorkers=2`: **82 file / 713 test PASS** (389,7s, EXIT 0 — đo 06/12; không đổi từ đó).
+- `vite build`: **PASS** (dùng cho lần chạy Playwright 07/12 trên `dist` mới).
+- Bộ **e2e Playwright** (mock API) của console quản trị + `/dao-tao`: **126/126** (07/12) — xem §11.
 
 ---
 
@@ -207,18 +237,47 @@ Quyền: đọc `schedule.view`, ghi `schedule.create`; module `SCHEDULE_MANAGEM
 
 ## 10. Cách chạy lại
 
+Dựng lại toàn bộ DB e2e bằng **một lệnh** (xoá 8 schema live + e2e, nạp DDL `01…05` + `db.sql` +
+migration 53/55–59, clone 4 schema `mems_e2e_*`, bù bảng/cột còn thiếu, seed + fixture):
+
 ```bash
-cd docs/phase-1/e2e
-./run-services.sh                  # 5 service native 9080–9084, Eureka tắt
-python run_scenarios.py            # T1–T14, exit code = số check fail
-./stop-services.sh
+bash docs/phase-1/e2e/bootstrap-e2e.sh
 ```
+
+Script tự dò client mysql (`MYSQL_BIN`, `PATH`, `D:/_tools/mysql-*`, `C:/tools/mysql*`) và đọc
+`DB_USERNAME`/`DB_PASSWORD` từ `.env`. Kết thúc phải in đúng: 2 org, 9 account (8 `e2e_*` +
+`e2e2_staff` của org2), 10 lớp, 95 HS, 12 `class_subject`, 7 phòng, 6 tiết, 5 buổi.
+
+```bash
+bash docs/phase-1/e2e/run-services.sh          # 5 service native 9080–9084, Eureka tắt
+python docs/phase-1/e2e/run_scenarios.py       # T1–T14, exit code = số check fail
+bash docs/phase-1/e2e/stop-services.sh
+```
+
+Kết quả **07/12 trên DB vừa dựng lại từ một lệnh: 35/35 check PASS** (`SCEN_EXIT=0`, không còn
+ca đỏ). Trước đó ghi 33/35 là do fixture thiếu dữ liệu chứ không phải lỗi BE — xem
+`docs/phase-1/e2e/TEST-DATA.md` §9.
+
+### 10.1 E2E Playwright trên API thật (`e2e/real-api.e2e.ts`)
+
+```bash
+cd frontend
+export NODE=/c/Users/night/AppData/Local/Temp/node-v22.20.0-win-x64/node.exe
+VITE_API_TARGET=http://127.0.0.1:9080 $NODE node_modules/vite/bin/vite.js build
+VITE_API_TARGET=http://127.0.0.1:9080 $NODE node_modules/vite/bin/vite.js preview \
+  --host 127.0.0.1 --port 5173 --strictPort          # PHẢI là 5173, xem dưới
+$NODE node_modules/@playwright/test/cli.js test --config playwright.real.config.ts
+```
+
+Cổng **5173 là bắt buộc**: gateway nhận `Origin: http://127.0.0.1:<port>` và CORS chỉ cho 5173,
+nên preview ở 4173 trả 403 `Invalid CORS request` ngay ở bước đăng nhập (TC-REAL-01..03, 07 đỏ).
+Kết quả 07/12: **7/7 PASS** (`7 passed (7.7s)`), trên cùng DB `mems_e2e_*` vừa dựng lại.
 
 ---
 
 ## 11. Kiểm thử e2e Playwright (mock API) — 2026-12-06
 
-Bộ **125 ca Playwright** trong `frontend/e2e/` (console quản trị Sprint 2 + khu vực Đào tạo Sprint 4).
+Bộ **126 ca Playwright** trong `frontend/e2e/` (console quản trị Sprint 2 + khu vực Đào tạo Sprint 4).
 Mọi request API bị chặn bằng `page.route` trong `helpers.ts` / `sprint4Helpers.ts`, chạy trên bản build
 tĩnh (`vite preview` 127.0.0.1:4173) — đây là **kiểm thử tầng FE với mock**, KHÔNG phải integration
 với BE/DB thật (khác hẳn §2: T1–T14 chạy BE + MySQL `mems_e2e_*`).
@@ -232,8 +291,12 @@ với BE/DB thật (khác hẳn §2: T1–T14 chạy BE + MySQL `mems_e2e_*`).
 | Sau khi sửa trùng text live-region + nhãn thẻ Tổng quan | 107 | 18 |
 | Sau khi sửa locator "Xem"/ô chọn tổ chức/dialog | 116 | 9 |
 | **Cuối đợt** | **125** | **0** |
+| Sau rà soát lại (§11.5) | **126** | **0** |
 
-Lần chạy cuối: `125 passed (1.9m)`, exit code 0. `tsc -b` và `eslint .` EXIT 0.
+Lần chạy cuối: `126 passed (1.0m)`, exit code 0. `tsc -b` và `eslint .` EXIT 0.
+Đo lại **07/12** trên working tree đang có (gồm cả 7 spec vừa siết assertion, chưa commit):
+**126 passed (58,4s), EXIT 0** — chạy bằng `dist` build mới + `vite preview` tay ở 127.0.0.1:4173
+(`webServer` của config gốc không khởi động được trên máy này, xem §11.4).
 
 ### 11.2 Bốn nhóm nguyên nhân (60 ca đỏ)
 
@@ -265,3 +328,16 @@ $NODE node_modules/@playwright/test/cli.js test --config playwright.noserver.con
 ```
 
 Không cần MySQL/BE: toàn bộ API đều mock.
+
+### 11.5 Rà soát lại các sửa đổi trên (cùng ngày)
+
+Đọc lại toàn bộ diff e2e bằng con mắt mới, ba loại vấn đề và cách xử lý:
+
+| Vấn đề | Chỗ đã sửa |
+|---|---|
+| **Assertion bị yếu đi** do dùng `.first()` sau khi scope | Lỗi tại ô nhập giờ đòi thêm `aria-invalid="true"` trên chính ô (TC-ALL-04, TC-ACC-09, TC-ACC-12, TC-PWD-02, TC-PWD-06, TC-ORG-27/28, CL-17) — trước đó chỉ cần *có* câu chữ ở đâu đó trong DOM, nên nếu FE chỉ còn bản trong live-region thì test vẫn xanh dù người nhìn màn hình không thấy lỗi |
+| **Khớp mềm / đếm thiếu** | Link thẻ Tổng quan dùng `exact: true` (khớp mềm vẫn xanh nếu ai đó nối thêm chữ vào nhãn); tag danh mục + trạng thái tổ chức/tài khoản đổi từ `.first()` sang `toHaveCount` đúng số dòng (4 lõi / 2 mở rộng, 4 trạng thái tổ chức, 3 tổ chức chờ duyệt) — phát hiện luôn lỗi khớp lẫn nút "Vô hiệu hoá tổ chức …" trong ô Hành động nếu không có `exact` |
+| **Seed che lỗ hổng phủ** | Helper JWT mặc định `STAFF` khiến không ca nào kiểm luật "OWNER bị chặn khỏi `/dao-tao`" → thêm **CL-06b** (OWNER + đủ quyền vẫn 403, không gọi `/api/classes`, nút về `/to-chuc`), để nếu ai bỏ nhánh `isOwnerRole` trong `canAccessAcademicArea` thì test đỏ |
+| **Rườm** | Bỏ assert CSS `position: fixed` của skip link (đã kiểm bằng toạ độ thật), gộp khung chờ về `role="status"` mang chữ "Đang tải…" thay vì chỉ đòi chữ, bỏ `filter({ visible: true })` khó hiểu ở khối module |
+
+Lần chạy sau rà soát: **126 passed (1.0m), EXIT 0**. Ba ca đỏ tạm thời khi siết chặt đều do assert mới đúng chỗ chứ không phải lỗi app: `getByRole('cell')` khớp mềm cần `exact`, nhãn trạng thái tài khoản đã tắt là "Vô hiệu hoá" (không phải "Đã vô hiệu hoá"), và lỗi 409 khi tạo tài khoản là lỗi FORM nên không có `aria-invalid` trên ô Email.

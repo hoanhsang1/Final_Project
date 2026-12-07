@@ -41,7 +41,25 @@ def env_val(key):
 
 
 DB_U, DB_P = env_val("DB_USERNAME"), env_val("DB_PASSWORD")
-MYSQL = ["mysql", "-h127.0.0.1", "-u" + DB_U, "-p" + DB_P, "-N", "-B"]
+
+
+def mysql_client():
+    """Tìm client mysql như bootstrap-e2e.sh (máy này mysql không nằm trong PATH)."""
+    import glob
+    import os
+    import shutil
+    cand = [os.environ.get("MYSQL_BIN"), shutil.which("mysql")]
+    for pat in ("D:/_tools/mysql-*/bin/mysql.exe", "C:/tools/mysql*/bin/mysql.exe",
+                "C:/Program Files/MySQL/*/bin/mysql.exe"):
+        cand += sorted(glob.glob(pat))
+    for c in cand:
+        if c and Path(c).exists():
+            return c
+    raise SystemExit("Không tìm thấy client mysql. Đặt MYSQL_BIN=/đường/dẫn/mysql")
+
+
+MYSQL_CONN = [mysql_client(), "-h127.0.0.1", "-u" + DB_U, "-p" + DB_P]
+MYSQL = MYSQL_CONN + ["-N", "-B"]  # -N -B: kết quả dạng TSV cho `sql()`
 
 results = []
 
@@ -136,11 +154,11 @@ def conflicts(items):
 
 def t1(tok):
     seed_sql = SEED.read_text(encoding="utf-8")
-    p = subprocess.run(["mysql", "-h127.0.0.1", "-u" + DB_U, "-p" + DB_P],
-                       input=seed_sql.encode("utf-8"), capture_output=True)
+    p = subprocess.run(MYSQL_CONN, input=seed_sql.encode("utf-8"), capture_output=True)
     check("T1", "seed chay khong loi", p.returncode == 0,
           f"exit={p.returncode} stderr={p.stderr.decode('utf-8', 'replace').strip()[:200]}")
-    expected = {"identity.org": 2, "identity.account": 7, "people.teacher": 4, "people.student": 95,
+    # seed-e2e.sql nạp 8 account e2e_*: 1 owner + 4 GV + 1 HS + owner org2 + e2e_giao_vu.
+    expected = {"identity.org": 2, "identity.account": 8, "people.teacher": 4, "people.student": 95,
                 "people.class": 10, "people.class_subject": 12, "people.class_student": 95,
                 "facility.classroom": 7, "schedule.time_slot": 6, "schedule.session": 5}
     got = {}
@@ -244,9 +262,13 @@ def t13a(tok):
 
 def t14(tok):
     st, d = draft(tok, [CD], "2026-11-30", "2026-12-13", "t14-draft-10D.json")
-    check("T14", "lop du buoi ke hoach -> khong sinh yeu cau", st == 201
-          and d["totalItems"] == 0 and d["unscheduledCount"] == 0,
-          f"status={st} items={d.get('totalItems')} unsched={d.get('unscheduledCount')}")
+    code = d.get("code") if isinstance(d, dict) else None
+    msg = d.get("message") if isinstance(d, dict) else ""
+    # Lớp 10D đã đủ 2/2 buổi kế hoạch: BE cố ý trả 400 thay vì lưu lịch nháp rỗng
+    # (ScheduleDraftService.create). Câu lỗi phải nói đúng "không còn buổi", không phải thiếu môn.
+    check("T14", "lop du buoi ke hoach -> khong sinh nhap rong, bao dung ly do",
+          st == 400 and code == "VALIDATION_ERROR" and "còn buổi học nào cần xếp" in (msg or ""),
+          f"status={st} code={code} message={msg}")
 
 
 def t3(tok, owner, d_a):
@@ -336,8 +358,10 @@ def t12(tok):
 def t7(tok):
     # SCHEDULE_MANAGEMENT là module lõi (is_core=1) nên organization_module.status bị bỏ qua.
     # Hạ tạm is_core=0 trong catalog E2E để đi vào nhánh read-only của guard, rồi khôi phục.
+    # Schema e2e dựng từ 01_identity_db.sql: status là ENUM('requested','active','rejected'),
+    # KHÔNG có 'disabled'. 'requested' = module chưa được duyệt → guard chỉ cho đọc.
     sql("UPDATE mems_e2e_identity_db.module SET is_core=0 WHERE code='SCHEDULE_MANAGEMENT'")
-    sql("UPDATE mems_e2e_identity_db.organization_module SET status='disabled' "
+    sql("UPDATE mems_e2e_identity_db.organization_module SET status='requested' "
         f"WHERE org_id='{ORG1}' AND module_code='SCHEDULE_MANAGEMENT'")
     try:
         st, body = draft(tok, [CB], "2026-11-30", "2026-12-13", "t07-draft-blocked.json")
@@ -348,7 +372,7 @@ def t7(tok):
         check("T7", "module disabled -> doc van duoc", st2 == 200 and isinstance(lst, list),
               f"status={st2} drafts={len(lst) if isinstance(lst, list) else '?'}")
     finally:
-        sql("UPDATE mems_e2e_identity_db.organization_module SET status='active' "
+        sql("UPDATE mems_e2e_identity_db.organization_module SET status='active', disabled_at=NULL "
             f"WHERE org_id='{ORG1}' AND module_code='SCHEDULE_MANAGEMENT'")
         sql("UPDATE mems_e2e_identity_db.module SET is_core=1 WHERE code='SCHEDULE_MANAGEMENT'")
     st3, d = draft(tok, [CB], "2026-11-30", "2026-12-13")
@@ -368,11 +392,12 @@ def t9(tok2):
     save("t09-org2-list.json", {"status": st, "body": lst})
     check("T9", "org2 khong thay nhap cua org1", st == 200 and lst == [], f"status={st} rows={lst}")
     st2, d = draft(tok2, [CA], "2026-11-30", "2026-12-13", "t09-org2-draft.json")
-    u = d["unscheduled"][0] if isinstance(d, dict) and d.get("unscheduled") else {}
-    check("T9", "org2 dung id lop org1 -> khong co du lieu lop", st2 == 201
-          and d["totalItems"] == 0 and d["unscheduledCount"] == 1
-          and "không tồn tại" in (u.get("reason") or ""),
-          f"status={st2} items={d.get('totalItems')} unsched={d.get('unscheduledCount')} reason={u.get('reason')}")
+    code = d.get("code") if isinstance(d, dict) else None
+    msg = d.get("message") if isinstance(d, dict) else ""
+    # Dùng id lớp của org1: BE cố ý trả 400 (không lộ dữ liệu lớp). Mục tiêu bảo mật vẫn đạt.
+    check("T9", "org2 dung id lop org1 -> khong co du lieu lop", st2 == 400
+          and code == "VALIDATION_ERROR" and "không tồn tại" in (msg or ""),
+          f"status={st2} code={code} message={msg}")
     st3, lst2 = api("GET", f"/api/departments/{DEPT}/schedules", tok2)
     check("T9", "org2 xem lich phong ban org1 -> rong", st3 == 200 and lst2 == [],
           f"status={st3} rows={lst2}")
@@ -390,9 +415,10 @@ def run(tag, fn, *args):
 def main():
     print("Reset E2E schedule ve baseline seed...")
     reset_baseline()
-    owner = login("e2e_owner")
-    run("T1", t1, owner)
-    owner = login("e2e_owner")
+    run("T1", t1, login("e2e_owner"))
+    # ScheduleService chặn role OWNER (xem Actor.hasPermissionIn: owner() → false),
+    # nên các call xếp lịch dùng tài khoản giáo vụ ACADEMIC_STAFF.
+    owner = login("e2e_giao_vu")
     run("T2", t2, owner)
     run("T4", t4, owner)
     run("T5", t5, owner)
@@ -400,18 +426,18 @@ def main():
     run("T13b", t13b, owner)
     run("T13a", t13a, owner)
     run("T14", t14, owner)
-    owner = login("e2e_owner")
+    owner = login("e2e_giao_vu")
     st, d_a = draft(owner, [CA], "2026-11-30", "2026-12-13")
     if st != 201:
         check("T3", "tao nhap 10A de xac nhan", False, f"status={st}")
     else:
         run("T3", t3, owner, owner, d_a)
-    owner = login("e2e_owner")
+    owner = login("e2e_giao_vu")
     run("T6", t6, owner)
     run("T12", t12, owner)
     run("T7", t7, owner)
     run("T8", t8)
-    owner2 = login("e2e_owner2")
+    owner2 = login("e2e2_staff")
     run("T9", t9, owner2)
 
     passed = sum(1 for _, _, ok, _ in results if ok)

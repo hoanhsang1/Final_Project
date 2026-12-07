@@ -60,10 +60,13 @@ mysql -u root -p --default-character-set=utf8mb4 < db.sql
 #    Hoặc chạy lần lượt 01 → 10 rồi áp migration cần thiết. Chỉ chạy trên DB mới:
 #    các script có DROP TABLE.
 
-# 3) Cách chạy được kiểm chứng nhất cho dev/test: clone cấu trúc sang 4 schema
-#    cách ly mems_e2e_*, vá schema rồi nạp seed. Không đụng dữ liệu thật.
-./docs/phase-1/e2e/setup-e2e-db.sh
+# 3) Cách chạy được kiểm chứng nhất cho dev/test — MỘT LỆNH dựng lại tất cả:
+#    xoá 8 schema (live + e2e) rồi nạp DDL, migration, clone 4 schema mems_e2e_*,
+#    bù bảng/cột thiếu, seed + fixture (2 org / 9 account / 10 lớp / 95 HS).
+bash docs/phase-1/e2e/bootstrap-e2e.sh
 #    Sau đó nạp thêm dữ liệu D2–D5 (xem docs/huong-dan-test-d2-d5.md mục 1.2).
+#    `docs/phase-1/e2e/setup-e2e-db.sh` chỉ clone 4 schema e2e từ schema live đang có
+#    (thiếu role/phân quyền) — dùng khi đã có live schema chuẩn, không dùng để dựng từ đầu.
 
 # 4) Build 5 service
 for s in IdentityService PeopleService ScheduleService FacilityService APIGateway; do
@@ -680,4 +683,3 @@ Mô hình nhóm đang dùng: **frontend trên Vercel** → **Cloudflare Quick Tu
   đang viết tay DTO; có thể sinh type từ `/v3/api-docs` để tránh lệch.
 - Các service đang để `spring.jpa.hibernate.ddl-auto=update`. **Luôn chạy script SQL
   trước**; không dựa vào Hibernate để tạo/sửa schema.
-- `mems.sql` ở gốc repo là file rỗng, không dùng.

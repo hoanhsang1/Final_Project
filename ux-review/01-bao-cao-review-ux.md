@@ -1,4 +1,6 @@
 > ⚠️ **Snapshot lịch sử — đối chiếu 2026-11-26.** Mọi trạng thái/số liệu/lệnh bên dưới là tại thời điểm soạn, không phải hiện tại. Nguồn chuẩn hiện tại: `D:\Final_Project\docs\trang-thai-hien-tai-2026-11-26.md`; quyết định P4: `D:\Final_Project\docs\scope-can-chot-xep-lich.md`. Giữ lại để tra cứu, không xoá.
+>
+> **Dọn dẹp 2026-12-07:** các file nháp `ux-review/_*.log`, `ux-review/_*.txt` (nhật ký build/probe tạm) đã bị xoá. Những chỗ trong báo cáo nhắc tới `_p3-build.log`, `_verify-tsc.log`, `_probe-p2-after.log`… là tên file nháp **không còn trong repo**; kết luận/số liệu ở các mục đó vẫn giữ nguyên, còn bản ghi gốc thì lấy lại từ lịch sử git nếu cần.
 
 # 01 — Báo cáo review UX (chạy app thật + dump)
 

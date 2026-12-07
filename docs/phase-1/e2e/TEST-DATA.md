@@ -43,7 +43,7 @@ Mật khẩu tất cả: **`Sample@123456`** (lấy đúng hash của `sample_ow
 | 10A | Toán 2, Văn 2, Lý 2 | T2/T3: tạo nháp 6 buổi, xác nhận, xem lịch |
 | 10B | Toán 2, Anh 1 | T4: Anh báo "Không có giáo viên đủ điều kiện", Toán vẫn xếp |
 | 10C | Sử 1 | T6/T7/T8/T9/T12 |
-| 10D | Sử 2 — **đã có 2 buổi thật** | T14: không sinh yêu cầu mới |
+| 10D | Sử 2 — **đã có 2 buổi thật** | T14: không sinh yêu cầu mới; BE trả 400 "không còn buổi cần xếp" — **PASS 07/12** |
 | 10E | Sử 1, 30 HS | T13a: phòng thường kín → dùng phòng máy |
 | 10F | Tin 1 | T5: bảo trì R6/R7 → môn Tin không xếp được |
 | 10G | Văn 5 buổi / 2 tuần | T11: tạo ô mẫu |
@@ -70,16 +70,20 @@ cd ../APIGateway             && ./mvnw -o -DskipTests package
 ### 3.2 Tạo DB mẫu + chạy service + giao diện
 
 ```bash
-# 1) Tạo 4 schema mems_e2e_* từ cấu trúc live + bù cột thiếu + nạp seed
-./docs/phase-1/e2e/setup-e2e-db.sh
+# 1) MỘT LỆNH: dựng lại toàn bộ DB e2e (live + 4 schema mems_e2e_*)
+bash docs/phase-1/e2e/bootstrap-e2e.sh
 
 # 2) Chạy 5 service native (Eureka tắt, không đụng registry thật)
-./docs/phase-1/e2e/run-services.sh
+bash docs/phase-1/e2e/run-services.sh
 
 # 3) Cửa sổ khác: chạy FE trỏ vào gateway 9080
 cd frontend
-VITE_API_PROXY_TARGET=http://localhost:9080 npm run dev
+VITE_API_TARGET=http://127.0.0.1:9080 npm run dev
 ```
+
+`bootstrap-e2e.sh` xoá 8 schema (live + e2e) rồi dựng lại từ đầu: DDL `01…05` + `db.sql`, migration
+53/55–59, clone `mems_e2e_*`, bù bảng/cột còn thiếu, seed + fixture. Chạy xong phải thấy
+2 org / 9 account / 10 lớp / 95 HS / 12 `class_subject` / 7 phòng / 6 tiết / 5 buổi.
 
 Mở `http://localhost:5173`, đăng nhập `e2e_owner` / `Sample@123456`.
 
@@ -89,10 +93,10 @@ Dừng service:
 ./docs/phase-1/e2e/stop-services.sh
 ```
 
-Tạo lại DB sạch (xoá **chỉ 4 schema e2e**):
+Tạo lại DB sạch (xoá **cả 8 schema** rồi dựng lại):
 
 ```bash
-./docs/phase-1/e2e/setup-e2e-db.sh --reset
+bash docs/phase-1/e2e/bootstrap-e2e.sh
 ```
 
 ### 3.3 Đường dẫn trên giao diện
@@ -205,7 +209,7 @@ Lưu ý: đây là DB local mà tunnel có thể đang trỏ tới. Script khôn
 
 ## 6. Dọn dẹp
 
-- Cách A: `setup-e2e-db.sh --reset` (xoá & tạo lại 4 schema e2e).
+- Cách A: `bash docs/phase-1/e2e/bootstrap-e2e.sh` (xoá 8 schema live + e2e rồi dựng lại từ đầu). Chỉ muốn tạo lại 4 schema e2e từ schema live đang có: `setup-e2e-db.sh --reset`.
 - Cách B: mọi dòng mẫu có id bắt đầu `eeeeeeee-` (account `e2e_*`). Không có script xoá tự động để tránh xoá nhầm; nếu cần, xoá thủ công theo id sau khi đã sao lưu.
 - Cách C: `rollback-demo-org.sql` (xoá đúng id `d0000000-…`).
 
@@ -218,13 +222,18 @@ Lưu ý: đây là DB local mà tunnel có thể đang trỏ tới. Script khôn
 | People chết với `Unknown column 'system_code'` | Đang trỏ nhầm schema live chưa nâng cấp → dùng cách A |
 | 401 sau vài phút | Access token chỉ 5 phút, đăng nhập lại |
 | Chữ Việt thành `?` | Nạp SQL bằng `--default-character-set=utf8mb4` (script đã đặt sẵn) |
+| `FileNotFoundError: mysql` | Máy này không có mysql trong `PATH`; đặt `MYSQL_BIN=D:/_tools/mysql-8.0.44-winx64/bin/mysql.exe` (bootstrap và `run_scenarios.py` đều tự dò) |
+| Playwright real-api đỏ ở bước đăng nhập, network `403` | Preview không phải cổng 5173 → CORS của gateway chặn. Chạy `vite preview --port 5173 --strictPort` |
+| `port 9080 already in use` khi service cũ chưa chết | `bash docs/phase-1/e2e/stop-services.sh`, nếu vẫn còn thì `netstat -ano \| grep :9080` rồi `taskkill //F //PID <pid>` |
 
 ---
 
 ## 8. Đã seed: liên kết curriculum cho lớp 10A (2026-12-05)
 
-**Hiện tượng:** `POST /api/departments/{d}/schedules/drafts` cho lớp 10A trả **400** kèm câu
-"Không lớp nào có môn học trong chương trình để xếp lịch", dù 10A đã có 3 dòng `class_subject`.
+**Hiện tượng:** `POST /api/departments/{d}/schedules/drafts` cho 10A trả **400**, dù 10A đã có 3 dòng
+`class_subject`. Câu cũ "Không lớp nào có môn học trong chương trình để xếp lịch" **sai bản chất**;
+từ 07/12 fallback đổi thành "Không còn buổi học nào cần xếp cho lớp đã chọn trong khoảng ngày này"
+(trường hợp lớp đã đủ buổi kế hoạch).
 
 **Nguyên nhân:** `curriculum`, `curriculum_subject`, `class_subject` nằm ở
 **`mems_e2e_people_db`** (migration 51/52; `ClassSubjectRepository` của PeopleService đọc ở đó),
@@ -273,5 +282,30 @@ WHERE class_id=@c10a
 → **201**, `status=DRAFT`, `totalItems=2`, `unscheduled=2` (2 buổi Lý không còn ô vì trần
 2 buổi/240 phút mỗi ngày của lớp).
 
-**Lưu ý khi reset:** `setup-e2e-db.sh --reset` tạo lại schema từ `seed-e2e.sql` + `seed-d2-d5.sql`,
-tức là mất liên kết curriculum này → phải chạy lại đoạn SQL trên trước khi test màn "Nhập lịch".
+**Lưu ý khi reset:** `bootstrap-e2e.sh` dựng lại schema từ `seed-e2e.sql` + `e2e-fixtures.sql`,
+tức là mất liên kết curriculum này. **Nhưng đoạn SQL trên không còn bắt buộc:** đo lại 07/12 trên
+DB vừa dựng lại từ một lệnh (không áp SQL curriculum) — T2 tạo nháp 10A vẫn **201, 6 buổi,
+0 unscheduled**, T14 cũng PASS. Chỉ chạy lại SQL trên nếu cần đúng `totalItems=2, unscheduled=2`
+như mô tả cũ.
+
+---
+
+## 9. Lỗi trong repo đã phát hiện khi dựng DB bằng một lệnh (07/12)
+
+Ghi lại để lần sau không mất thời gian dò lại. Không sửa `backend/**`, `*.sql` gốc hay
+`migrations/**` (theo `AGENTS.md`); các chỗ dưới đây được **bù trong script e2e** hoặc ghi nhận.
+
+| # | Lỗi | Ảnh hưởng | Cách xử lý trong repo e2e |
+|---|---|---|---|
+| 1 | Migration `51`/`52` (curriculum Revision-3) không áp được trên MySQL 8.0: `52_people_class_subject.sql` dựng STORED generated column rồi cho FK `ON DELETE CASCADE` trỏ vào base column (`(CASE WHEN is_primary = 1 THEN class_id END) STORED`) → `ERROR 3780` | Không dựng được schema theo đường migration | Bootstrap bỏ qua 51/52, dùng `db.sql` (schema cũ có `major_code`) đúng với nhánh BE này |
+| 2 | `07_people_department_access.sql` sai cú pháp: `REFERENCES position(...)` — `position` là từ khoá | Migration 07 không chạy | Bootstrap chỉ áp 08/09/10, bù phần của 07 bằng ALTER |
+| 3 | DDL repo cũ hơn BE: thiếu bảng (`class_subject_history`, `specialty_subject`, …) và ~36 cột | Service khởi động lỗi `Unknown column` | Bootstrap lấy `SHOW CREATE TABLE` từ `backend/*/src/test/resources/*-test-schema.sql` và tự sinh ALTER |
+| 4 | Hash bcrypt trong `db.sql` **không khớp** `Sample@123456` | Mọi tài khoản seed không đăng nhập được | Fixture ghi lại hash đúng cho toàn bộ account `e2e%` |
+| 5 | `ScheduleService` chặn role `OWNER` (`Actor.hasPermissionIn`: `owner() → false`) | `e2e_owner` nhận 403 khi xếp lịch | `run_scenarios.py` đăng nhập bằng `e2e_giao_vu` (ACADEMIC_STAFF) |
+| 6 | `organization_module.status` là enum `requested/active/rejected` (không có `disabled`) | T7 phải dùng đúng trạng thái | Scenario dùng `active` / `requested` |
+| 7 | `seed-e2e.sql` gán `account_role` theo `role_id` cứng (9/10/11/35) trong khi bảng `role` chỉ có 1..7 | Login trả `ACCOUNT_NO_ROLES` | Fixture map lại `account_role` theo `role.code` |
+| 8 | Role `STAFF`/`MANAGER`/`OWNER` chỉ được tạo **lúc service khởi động** (`DepartmentAccessSeeder`), mà fixture chạy trước đó | `INSERT ... JOIN role` không có dòng → org2 thiếu role | Fixture tự `INSERT IGNORE` role `STAFF`/`MANAGER` |
+| 9 | Quyền hiệu lực đọc từ bảng `assignment` (`EffectivePermissionsService → AssignmentRepository.active`), **không** phải `member_position`; seed chỉ tạo assignment cho org1 | Org2 login 200 nhưng mọi call trả 403 `Missing permission in scope` | Fixture tạo `department` + `department_member` + `member_position` + `assignment` cho `e2e2_staff` |
+| 10 | Gateway CORS chỉ cho `http://127.0.0.1:5173` | Playwright real-api ở 4173 đỏ ở bước đăng nhập (403 `Invalid CORS request`) | `playwright.real.config.ts` dùng `baseURL` 5173 |
+| 11 | `seed-e2e.sql` tạo 8 account `e2e_*`, T1 lại đếm 8 nhưng fixture thêm `e2e2_staff` (đặt tên khác tiền tố để không lệch `e2e_%`) | — | T1 đếm `username LIKE 'e2e\_%'` = 8 |
+| 12 | Máy này không có `mysql` trong `PATH` | `setup-e2e-db.sh` và `run_scenarios.py` (T1) chết `FileNotFoundError` | Cả hai tự dò `MYSQL_BIN`/`D:/_tools/mysql-*`; bootstrap export `PATH` trước khi gọi `setup-e2e-db.sh` |

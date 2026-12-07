@@ -41,7 +41,11 @@ cd ../APIGateway             && ./mvnw -o -DskipTests package
 ```bash
 cd D:/Final_Project
 
-# Tạo/clone 4 schema mems_e2e_*, vá schema, nạp seed auto-schedule (seed gốc)
+# Dựng lại từ đầu (khuyến nghị, MỘT lệnh): xoá 8 schema live + e2e rồi nạp DDL,
+# migration, clone 4 schema mems_e2e_*, bù bảng/cột thiếu, seed + fixture
+bash docs/phase-1/e2e/bootstrap-e2e.sh
+
+# Hoặc chỉ clone 4 schema mems_e2e_* từ schema live đang có (live phải đã đúng)
 ./docs/phase-1/e2e/setup-e2e-db.sh
 
 # Bổ sung dữ liệu D2–D5 (file mới, không làm thay đổi seed gốc)
@@ -229,8 +233,9 @@ DB_USER="$(grep -m1 '^DB_USERNAME=' .env | cut -d= -f2- | tr -d '\r')"
 mysql -h127.0.0.1 -P3306 -u"$DB_USER" --default-character-set=utf8mb4 \
   < docs/phase-1/e2e/rollback-d2-d5.sql
 
-# Hoặc về baseline hoàn toàn (xoá & tạo lại CHỈ 4 schema e2e)
-./docs/phase-1/e2e/setup-e2e-db.sh --reset
+# Hoặc về baseline hoàn toàn từ đầu (xoá 8 schema live + e2e rồi dựng lại)
+bash docs/phase-1/e2e/bootstrap-e2e.sh
+# (chỉ muốn tạo lại 4 schema e2e từ live đang có: ./docs/phase-1/e2e/setup-e2e-db.sh --reset)
 
 # Dừng service
 ./docs/phase-1/e2e/stop-services.sh
@@ -383,11 +388,13 @@ tắt bootstrap admin. Để test trọn vẹn luồng bạn nêu ("đăng ký r
 - Có UI: chỉ SUPER_ADMIN tại `/quan-tri/tai-khoan/:id` → modal đặt lại → gọi
   `POST /api/v1/accounts/{id}/reset-password`. Tài khoản bị reset nhận thông báo `PASSWORD_RESET`,
   refresh session bị thu hồi và `must_change_password=TRUE` → lần đăng nhập tiếp phải đổi mật khẩu.
-- `/quen-mat-khau` và `/dat-lai-mat-khau` có giao diện nhưng **BE chưa có endpoint**
-  → FE báo "Chức năng đặt lại mật khẩu chưa sẵn sàng"; không dùng để test luồng thật.
+- `/quen-mat-khau` và `/dat-lai-mat-khau` đã gọi được BE từ 04/12 (`D-32`, `D-33`). Chưa có kênh
+  email thật (B2): link đặt lại nằm trong **log server** (`PASSWORD_RESET_LOG_LINK` mặc định `true`);
+  muốn thấy token ngay trong response thì bật `PASSWORD_RESET_EXPOSE_TOKEN=true` (chỉ môi trường dev).
 - BE còn có endpoint reset của People (`employee.reset_password`, do OWNER có quyền) trả mật khẩu
   tạm nhưng **không** gửi `PASSWORD_RESET` và **không có UI** — chỉ test qua API nếu cần.
-- Mật khẩu mới phải ≥ 12 ký tự và ≤ 72 byte UTF-8 (FE màn reset cũ cho phép 8 ký tự → dễ lệch).
+- Mật khẩu mới phải ≥ 12 ký tự và ≤ 72 byte UTF-8 — FE (`passwordPolicy`, màn đặt lại) kiểm tra
+  cùng ngưỡng với BE, nên lỗi chính sách hiện ngay trên form.
 
 ### 7.6 Ca kiểm thử hộp đen đã dùng (chạy lại được)
 
