@@ -32,8 +32,8 @@ hs_err_pid*
 replay_pid*
 
 
-# E2E runtime (PID cua cac service dang chay)
-docs/phase-1/e2e/results/pids/
+# E2E runtime (PID service dang chay, log scenario, thu muc t1-scenarios)
+docs/phase-1/e2e/results/
 
 # Playwright CLI local state (khong phai ma nguon cua du an)
 frontend/.playwright-cli/
