@@ -37,6 +37,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
@@ -155,6 +156,22 @@ class ScheduleDraftServiceTest {
         assertThatThrownBy(() -> service.create(ORG, DEPT, "user-1", request()))
             .isInstanceOfSatisfying(AppException.class, ex ->
                 assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.VALIDATION_ERROR));
+        assertThat(count("schedule_draft")).isZero();
+    }
+
+    @Test
+    @DisplayName("Lớp đã đủ số buổi kế hoạch: báo lỗi gọn, không lưu lịch nháp rỗng")
+    void rejectsClassesAlreadyFullyScheduled() {
+        insertClassMirror();
+        insertScheduledSubjectSession("session-done-1", MONDAY.atStartOfDay(ZoneOffset.UTC).toInstant());
+        insertScheduledSubjectSession("session-done-2",
+            MONDAY.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant());
+
+        assertThatThrownBy(() -> service.create(ORG, DEPT, "user-1", request()))
+            .isInstanceOfSatisfying(AppException.class, ex -> {
+                assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.VALIDATION_ERROR);
+                assertThat(ex.getMessage()).contains("còn buổi học nào cần xếp");
+            });
         assertThat(count("schedule_draft")).isZero();
     }
 
@@ -342,6 +359,16 @@ class ScheduleDraftServiceTest {
             VALUES (?,?,?,?,?,?,?, 'scheduled', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
             """, id, CLASS_ID, DEPT, teacherId, roomId, Timestamp.from(start),
             Timestamp.from(end));
+    }
+
+    /** Buổi đã xếp của môn SUBJECT_ID (có subject_id) — dùng để đếm "đã đủ buổi kế hoạch". */
+    private void insertScheduledSubjectSession(String id, Instant start) {
+        jdbc.update("""
+            INSERT INTO session(id, class_id, department_id, teacher_id, room_id, subject_id,
+                                start_time, end_time, status, created_at, updated_at)
+            VALUES (?,?,?,?,?,?,?,?, 'scheduled', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            """, id, CLASS_ID, DEPT, TEACHER_ID, "room-9", SUBJECT_ID, Timestamp.from(start),
+            Timestamp.from(start.plusSeconds(45 * 60)));
     }
 
     private int count(String table) {

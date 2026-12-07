@@ -118,12 +118,14 @@ public class ScheduleDraftService {
             request.dateFrom(), request.dateTo());
         List<SessionRequirement> items = requirements.requirements();
         if (items.isEmpty()) {
-            // Không lớp nào có môn trong chương trình: báo lỗi thay vì lưu lịch nháp rỗng.
+            // Không có buổi nào cần xếp: báo lỗi thay vì lưu lịch nháp rỗng. Ưu tiên lý do cụ
+            // thể của lớp/môn; nếu lớp đã đủ buổi kế hoạch (không có lý do) dùng câu trung tính
+            // đúng bản chất để người dùng không hiểu nhầm là lớp thiếu môn.
             String reason = requirements.unschedulable().stream()
                 .map(UnschedulableRequirement::reason)
                 .filter(Objects::nonNull)
                 .findFirst()
-                .orElse("Không lớp nào có môn học trong chương trình để xếp lịch");
+                .orElse("Không còn buổi học nào cần xếp cho lớp đã chọn trong khoảng ngày này");
             throw new AppException(ErrorCode.VALIDATION_ERROR, reason);
         }
 
