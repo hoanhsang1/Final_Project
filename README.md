@@ -52,48 +52,73 @@ có Maven Wrapper (`mvnw` / `mvnw.cmd`). Docker chỉ cần nếu chạy bằng 
 ```bash
 # 1) Tạo file biến môi trường
 cp .env.example .env          # Windows: copy .env.example .env
-# Mở .env và điền DB_USERNAME, DB_PASSWORD, JWT_SECRET_BASE64, INTERNAL_API_KEY.
+# Mở .env và điền 4 biến, thiếu biến nào thì run-services.sh dừng ngay:
+#   DB_USERNAME / DB_PASSWORD  → tài khoản MySQL đang chạy (bắt buộc)
+#   JWT_SECRET_BASE64          → openssl rand -base64 32
+#   INTERNAL_API_KEY           → chuỗi ngẫu nhiên ≥ 32 ký tự, ví dụ: openssl rand -hex 32
+# Không có openssl (Windows): dùng Git Bash, hoặc PowerShell
+#   [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Max 256 }))
 
-# 2) Nạp database. Repo này chỉ có script gốc 01 → 10; db.sql là dump tổng hợp
-#    (chưa gồm bảng của migration 51–59 trong docs/phase-1/migrations).
+# 2) Nạp database — CHỌN MỘT nhánh dưới đây, đừng chạy cả hai (2B xoá sạch DB của 2A):
+
+# 2A) DB dev/test nạp từ dump tổng hợp. Repo chỉ có script gốc 01 → 10; db.sql chưa gồm
+#     bảng của migration 51–59 (docs/phase-1/migrations).
 mysql -u root -p --default-character-set=utf8mb4 < db.sql
-#    Hoặc chạy lần lượt 01 → 10 rồi áp migration cần thiết. Chỉ chạy trên DB mới:
-#    các script có DROP TABLE.
+#     Hoặc chạy lần lượt 01 → 10 rồi áp migration cần thiết. Chỉ chạy trên DB mới:
+#     các script có DROP TABLE.
+#     → schema mems_*, gateway 8080 (chạy theo mục 6), tài khoản ở bảng (A).
 
-# 3) Cách chạy được kiểm chứng nhất cho dev/test — MỘT LỆNH dựng lại tất cả:
-#    xoá 8 schema (live + e2e) rồi nạp DDL, migration, clone 4 schema mems_e2e_*,
-#    bù bảng/cột thiếu, seed + fixture (2 org / 9 account / 10 lớp / 95 HS).
+# 2B) DB e2e dựng lại toàn bộ bằng MỘT LỆNH — cách khuyến nghị cho dev/test.
 bash docs/phase-1/e2e/bootstrap-e2e.sh
-#    Sau đó nạp thêm dữ liệu D2–D5 (xem docs/huong-dan-test-d2-d5.md mục 1.2).
-#    `docs/phase-1/e2e/setup-e2e-db.sh` chỉ clone 4 schema e2e từ schema live đang có
-#    (thiếu role/phân quyền) — dùng khi đã có live schema chuẩn, không dùng để dựng từ đầu.
+#     XOÁ 8 schema mems_* + mems_e2e_* trên MySQL đích rồi nạp DDL, migration 53/55–59,
+#     clone 4 schema mems_e2e_*, bù bảng/cột thiếu, seed + fixture (2 org / 9 account /
+#     10 lớp / 95 HS). Cần bash + perl (Git Bash) và client `mysql` — không có trong PATH
+#     thì đặt MYSQL_BIN (xem .env.example). Nạp thêm dữ liệu D2–D5:
+#       SEED_D2D5=1 bash docs/phase-1/e2e/bootstrap-e2e.sh
+#     → schema mems_e2e_*, gateway 9080 (run-services.sh), tài khoản ở bảng (B).
+#     `setup-e2e-db.sh` chỉ clone 4 schema e2e từ schema live đang có (thiếu role/phân
+#     quyền) — dùng khi đã có live schema chuẩn, không dùng để dựng từ đầu.
 
-# 4) Build 5 service
+# 3) Build 5 service
 for s in IdentityService PeopleService ScheduleService FacilityService APIGateway; do
   (cd backend/$s && ./mvnw package -DskipTests) || exit 1
 done
 
-# 5) Chạy 5 service (xem mục 6); với DB cách ly dùng:
+# 4) Chạy 5 service: nhánh 2A chạy theo mục 6 (gateway 8080); nhánh 2B dùng
 #    ./docs/phase-1/e2e/run-services.sh   # gateway :9080, identity :9081, ...
 
-# 6) Chạy frontend trỏ vào gateway 9080
+# 5) Chạy frontend (nhánh 2B trỏ vào gateway 9080)
 cd frontend
 npm ci
 VITE_API_TARGET=http://127.0.0.1:9080 npm run dev
 ```
 
-Mở **http://localhost:5173**. Với DB/schema mặc định `mems_*` và gateway `8080`, bỏ biến
-`VITE_API_TARGET` (mặc định của `vite.config.ts` là `http://127.0.0.1:8080`).
+Mở **http://localhost:5173**. Với nhánh 2A (`mems_*`, gateway `8080`) bỏ biến
+`VITE_API_TARGET` — mặc định của `vite.config.ts` là `http://127.0.0.1:8080`.
+
+**(A) Sau khi nạp `db.sql` — schema `mems_*`, gateway 8080**
 
 | Tài khoản | Mật khẩu | Vai trò |
 |---|---|---|
 | `platform_admin` | `123456` | Quản trị nền tảng (SUPER_ADMIN) |
 | `sample_owner` | `Sample@123456` | OWNER tổ chức mẫu, toàn quyền |
-| `sample_hr` | `Sample@123456` | Quản lý nhân sự / hồ sơ giáo viên |
-| `sample_academic` | `Sample@123456` | Giáo vụ: lớp, gán giáo viên, gửi yêu cầu đóng |
-| `sample_head` | `Sample@123456` | Trưởng phòng ban: duyệt / mở lại lớp |
 
-> Dữ liệu mẫu ở bước 2–3 chỉ dành cho **dev/test**. Không nạp `db.sql` hay seed
+**(B) Sau `bootstrap-e2e.sh` — schema `mems_e2e_*`, gateway 9080 — mật khẩu chung `Sample@123456`**
+
+| Tài khoản | Vai trò |
+|---|---|
+| `e2e_owner` | OWNER org 1 (không vào được `/dao-tao`) |
+| `e2e_owner2` | OWNER org 2, không thấy dữ liệu org 1 |
+| `e2e_giao_vu` | Giáo vụ (STAFF), vào `/dao-tao` |
+| `e2e2_staff` | STAFF org 2 |
+| `e2e_teacher1` … `e2e_teacher4` | Giáo viên từng môn |
+| `e2e_student` | Học sinh lớp 10A |
+
+> Bảng cũ trong tài liệu liệt kê thêm `sample_hr`, `sample_academic`, `sample_head` — **các
+tài khoản này không tồn tại** trong repo/dump, đã bỏ khỏi đây. Chi tiết dữ liệu e2e và
+kịch bản test tay: [`docs/phase-1/e2e/TEST-DATA.md`](docs/phase-1/e2e/TEST-DATA.md).
+
+> Dữ liệu mẫu ở nhánh 2A–2B chỉ dành cho **dev/test**. Không nạp `db.sql` hay seed
 > `mems_e2e_*` lên database thật.
 >
 > Repo này **không có** `15_sprint4_sample.sql` (tài liệu cũ còn nhắc tới): tài khoản mẫu
@@ -190,6 +215,8 @@ Mỗi service có `pom.xml` và Maven Wrapper riêng, build độc lập; không
 | Maven | Không cần cài — dùng `mvnw` / `mvnw.cmd` trong từng service | — |
 | MySQL | **8.0.16+** | Có |
 | Node.js | 20+ (khuyến nghị 22 hoặc 24) | Có (frontend) |
+| Git Bash + `perl` | — | Có, nếu dựng DB bằng `bootstrap-e2e.sh` (script dùng `perl` để đọc DDL) |
+| `curl` | — | Có, `run-services.sh` dùng để chờ service lên (Windows 10+ có sẵn) |
 | Docker Desktop | — | Không bắt buộc |
 
 > MySQL phải từ **8.0.16** vì schema dùng `DEFAULT (UUID())`. Bản cũ hơn báo lỗi cú pháp.
