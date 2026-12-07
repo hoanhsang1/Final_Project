@@ -21,7 +21,7 @@ Tài liệu này đủ để FE dựng giao diện. Đặc tả request/response
 Request login:
 
 ```json
-{ "username": "sample_hr", "password": "Sample@123456" }
+{ "username": "sample_owner", "password": "Sample@123456" }
 ```
 
 Response: `{ accessToken, refreshToken, tokenType, expiresIn }`.
@@ -450,6 +450,11 @@ Không có quyền → ẩn nút; nếu vẫn gọi API sẽ nhận 403.
 ## 10. Tài khoản mẫu để test giao diện
 
 Mật khẩu chung: `Sample@123456`.
+
+> ⚠️ `sample_hr`, `sample_academic`, `sample_head` **không có** trong `mems_identity_db` sau khi
+> dựng DB bằng `docs/phase-1/e2e/bootstrap-e2e.sh` (`db.sql` được nạp vào `mems_people_db`), nên
+> **không đăng nhập được**. Dùng `sample_owner` hoặc các tài khoản `e2e_*` (xem README mục 1).
+> Các dòng dưới giữ lại để mô tả vai trò/quyền dự kiến, không phải tài khoản đăng nhập được.
 
 | Tài khoản | Vai trò | Dùng để test |
 |---|---|---|
