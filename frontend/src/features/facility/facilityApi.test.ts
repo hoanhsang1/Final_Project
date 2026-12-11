@@ -6,10 +6,12 @@ import {
   deleteRoom,
   facilityErrorMessage,
   fetchEquipment,
+  fetchEquipmentHistory,
   fetchFacilityIssues,
   fetchRooms,
   reportFacilityIssue,
   resolveFacilityIssue,
+  restoreEquipment,
   updateEquipment,
   updateRoom,
 } from './facilityApi';
@@ -120,11 +122,55 @@ describe('facilityApi — phòng', () => {
 });
 
 describe('facilityApi — thiết bị', () => {
-  it('fetchEquipment gọi GET .../equipment', async () => {
+  it('fetchEquipment gọi GET .../equipment kèm bộ lọc', async () => {
     mockGet.mockResolvedValue({ data: [EQUIPMENT] });
 
     await expect(fetchEquipment('d1')).resolves.toEqual([EQUIPMENT]);
-    expect(mockGet).toHaveBeenCalledWith('/api/departments/d1/facilities/equipment');
+    expect(mockGet).toHaveBeenCalledWith('/api/departments/d1/facilities/equipment', {
+      params: {
+        q: undefined,
+        status: undefined,
+        roomId: undefined,
+        includeDeleted: undefined,
+      },
+    });
+  });
+
+  it('fetchEquipment gửi q/status/roomId/includeDeleted khi có lọc', async () => {
+    mockGet.mockResolvedValue({ data: [] });
+
+    await fetchEquipment('d1', {
+      q: 'máy chiếu',
+      status: 'broken',
+      roomId: 'r1',
+      includeDeleted: true,
+    });
+    expect(mockGet).toHaveBeenCalledWith('/api/departments/d1/facilities/equipment', {
+      params: {
+        q: 'máy chiếu',
+        status: 'broken',
+        roomId: 'r1',
+        includeDeleted: true,
+      },
+    });
+  });
+
+  it('restoreEquipment gọi POST .../equipment/{id}/restore', async () => {
+    mockPost.mockResolvedValue({ data: EQUIPMENT });
+
+    await expect(restoreEquipment('d1', 'e1')).resolves.toEqual(EQUIPMENT);
+    expect(mockPost).toHaveBeenCalledWith(
+      '/api/departments/d1/facilities/equipment/e1/restore',
+    );
+  });
+
+  it('fetchEquipmentHistory gọi GET .../equipment/{id}/history', async () => {
+    mockGet.mockResolvedValue({ data: [] });
+
+    await expect(fetchEquipmentHistory('d1', 'e1')).resolves.toEqual([]);
+    expect(mockGet).toHaveBeenCalledWith(
+      '/api/departments/d1/facilities/equipment/e1/history',
+    );
   });
 
   it('createEquipment gọi POST .../equipment với EquipmentRequest', async () => {
@@ -163,7 +209,7 @@ describe('facilityApi — sự cố', () => {
       ISSUE,
     ]);
     expect(mockGet).toHaveBeenCalledWith('/api/departments/d1/facilities/issues', {
-      params: { status: 'open' },
+      params: { status: 'open', assignee: undefined },
     });
     expect(mockGet.mock.calls[0][1].params).not.toHaveProperty('departmentId');
   });
@@ -173,7 +219,7 @@ describe('facilityApi — sự cố', () => {
 
     await expect(fetchFacilityIssues({ departmentId: 'd1' })).resolves.toEqual([]);
     expect(mockGet).toHaveBeenCalledWith('/api/departments/d1/facilities/issues', {
-      params: { status: undefined },
+      params: { status: undefined, assignee: undefined },
     });
   });
 

@@ -4,7 +4,9 @@ import { isVietnameseText } from '../platform/vietnameseText';
 import { FACILITY_ERROR_MESSAGES, MSG_FACILITY } from './facilityMessages';
 import type {
   Equipment,
+  EquipmentHistoryEntry,
   EquipmentPayload,
+  FacilityAssignee,
   FacilityIssue,
   FacilityIssueQuery,
   IssueReportPayload,
@@ -109,8 +111,24 @@ export const deleteRoom = (departmentId: string, roomId: string): Promise<void> 
 
 /* ── Thiết bị ─────────────────────────────────────────────────────────────── */
 
-export const fetchEquipment = (departmentId: string): Promise<Equipment[]> =>
-  request(() => apiClient.get<Equipment[]>(`${facilityPath(departmentId)}/equipment`));
+/**
+ * Danh sách thiết bị. Truyền bộ lọc để tìm theo tên/mã, theo trạng thái, theo
+ * phòng; `includeDeleted` để xem lại thiết bị đã vô hiệu hoá.
+ */
+export const fetchEquipment = (
+  departmentId: string,
+  filters: { q?: string; status?: string; roomId?: string; includeDeleted?: boolean } = {},
+): Promise<Equipment[]> =>
+  request(() =>
+    apiClient.get<Equipment[]>(`${facilityPath(departmentId)}/equipment`, {
+      params: {
+        q: filters.q || undefined,
+        status: filters.status || undefined,
+        roomId: filters.roomId || undefined,
+        includeDeleted: filters.includeDeleted ? true : undefined,
+      },
+    }),
+  );
 
 export const createEquipment = (
   departmentId: string,
@@ -137,14 +155,38 @@ export const deleteEquipment = (departmentId: string, equipmentId: string): Prom
     ),
   ).then(() => undefined);
 
+/** Khôi phục thiết bị đã vô hiệu hoá (BR-04: không xoá cứng dữ liệu đã phát sinh). */
+export const restoreEquipment = (
+  departmentId: string,
+  equipmentId: string,
+): Promise<Equipment> =>
+  request(() =>
+    apiClient.post<Equipment>(
+      `${facilityPath(departmentId)}/equipment/${encodeURIComponent(equipmentId)}/restore`,
+    ),
+  );
+
+/** Lịch sử đổi trạng thái của thiết bị, mới nhất trước. */
+export const fetchEquipmentHistory = (
+  departmentId: string,
+  equipmentId: string,
+): Promise<EquipmentHistoryEntry[]> =>
+  request(() =>
+    apiClient.get<EquipmentHistoryEntry[]>(
+      `${facilityPath(departmentId)}/equipment/${encodeURIComponent(equipmentId)}/history`,
+    ),
+  );
+
 /* ── Sự cố ────────────────────────────────────────────────────────────────── */
 
-export const fetchFacilityIssues = ({ departmentId, status }: FacilityIssueQuery): Promise<
-  FacilityIssue[]
-> =>
+export const fetchFacilityIssues = ({
+  departmentId,
+  status,
+  assignee,
+}: FacilityIssueQuery): Promise<FacilityIssue[]> =>
   request(() =>
     apiClient.get<FacilityIssue[]>(`${facilityPath(departmentId)}/issues`, {
-      params: { status },
+      params: { status, assignee },
     }),
   );
 
@@ -164,3 +206,70 @@ export const resolveFacilityIssue = (
       `${facilityPath(departmentId)}/issues/${encodeURIComponent(issueId)}/resolve`,
     ),
   );
+
+/** Người có thể được phân công xử lý sự cố (nhân viên phòng ban có quyền xử lý). */
+export const fetchIssueAssignees = (departmentId: string): Promise<FacilityAssignee[]> =>
+  request(() =>
+    apiClient.get<FacilityAssignee[]>(`${facilityPath(departmentId)}/issue-assignees`),
+  );
+
+/** Phân công người xử lý; BE kiểm người đó có quyền xử lý trong phòng ban. */
+export const assignFacilityIssue = (
+  departmentId: string,
+  issueId: string,
+  userId: string,
+): Promise<FacilityIssue> =>
+  request(() =>
+    apiClient.post<FacilityIssue>(
+      `${facilityPath(departmentId)}/issues/${encodeURIComponent(issueId)}/assign`,
+      { userId },
+    ),
+  );
+
+/** Tải 1 ảnh cho sự cố (JPG/PNG/WEBP ≤ 5 MB); BE trả sự cố kèm `photoUrl`. */
+export const uploadIssuePhoto = (
+  departmentId: string,
+  issueId: string,
+  file: File,
+): Promise<FacilityIssue> => {
+  const body = new FormData();
+  body.append('file', file);
+  return request(() =>
+    apiClient.post<FacilityIssue>(
+      `${facilityPath(departmentId)}/issues/${encodeURIComponent(issueId)}/photo`,
+      body,
+    ),
+  );
+};
+
+/* ── Tự phục vụ cho học sinh ───────────────────────────────────────────────── */
+
+/** Học sinh chỉ thấy phòng/thiết bị của lớp mình và sự cố do chính mình báo. */
+const studentPath = '/api/my/facility-issues';
+
+export const fetchMyRooms = (): Promise<Room[]> =>
+  request(() => apiClient.get<Room[]>(`${studentPath}/rooms`));
+
+export const fetchMyEquipment = (roomId?: string): Promise<Equipment[]> =>
+  request(() =>
+    apiClient.get<Equipment[]>(`${studentPath}/equipment`, {
+      params: { roomId: roomId || undefined },
+    }),
+  );
+
+export const fetchMyIssues = (): Promise<FacilityIssue[]> =>
+  request(() => apiClient.get<FacilityIssue[]>(studentPath));
+
+export const reportMyIssue = (payload: IssueReportPayload): Promise<FacilityIssue> =>
+  request(() => apiClient.post<FacilityIssue>(studentPath, payload));
+
+export const uploadMyIssuePhoto = (issueId: string, file: File): Promise<FacilityIssue> => {
+  const body = new FormData();
+  body.append('file', file);
+  return request(() =>
+    apiClient.post<FacilityIssue>(
+      `${studentPath}/${encodeURIComponent(issueId)}/photo`,
+      body,
+    ),
+  );
+};

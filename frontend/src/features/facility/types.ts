@@ -1,9 +1,10 @@
 /**
  * DTO cơ sở vật chất — khớp `RoomRequest/Response`, `EquipmentRequest/Response`,
- * `IssueReportRequest/IssueResponse` của FacilityService (`origin/main`).
+ * `IssueReportRequest/IssueResponse` của FacilityService.
  *
  * Không dùng `/internal/rooms` hay `/outbox/**`: mọi thao tác đi qua route
- * `/api/departments/{d}/facilities/**` của gateway.
+ * `/api/departments/{d}/facilities/**` của gateway. Học sinh dùng route riêng
+ * `/api/my/facility-issues/**`.
  */
 
 export const ROOM_TYPES = ['classroom', 'computer_room'] as const;
@@ -56,6 +57,8 @@ export interface Equipment {
   status: EquipmentStatus | string;
   /** `YYYY-MM-DD` (LocalDate của BE). */
   purchaseDate?: string | null;
+  /** Có giá trị nghĩa là thiết bị đã được vô hiệu hoá (xoá mềm). */
+  deletedAt?: string | null;
 }
 
 export interface EquipmentPayload {
@@ -67,16 +70,49 @@ export interface EquipmentPayload {
   purchaseDate: string | null;
 }
 
+/** Bộ lọc danh sách thiết bị; bỏ trống nghĩa là không lọc. */
+export interface EquipmentQuery {
+  departmentId: string;
+  q?: string;
+  status?: string;
+  roomId?: string;
+  includeDeleted?: boolean;
+}
+
+/** Một lần đổi trạng thái thiết bị, kèm tên người đổi do BE tra sẵn. */
+export interface EquipmentHistoryEntry {
+  id: string;
+  changedBy?: string | null;
+  changedByName?: string | null;
+  oldStatus?: string | null;
+  newStatus?: string | null;
+  reason?: string | null;
+  changedAt?: string | null;
+}
+
 export interface FacilityIssue {
   id: string;
   equipmentId: string;
   equipmentName?: string | null;
   reportedBy?: string | null;
+  /** Tên người báo — BE tra từ PeopleService; null khi chưa tra được. */
+  reportedByName?: string | null;
+  assignedTo?: string | null;
+  assignedByName?: string | null;
+  assignedAt?: string | null;
   description: string;
   photoUrl?: string | null;
   status: IssueStatus | string;
   resolvedAt?: string | null;
+  resolvedBy?: string | null;
+  resolvedByName?: string | null;
   createdAt?: string | null;
+}
+
+/** Người có thể được phân công xử lý sự cố trong một phòng ban. */
+export interface FacilityAssignee {
+  userId: string;
+  fullName?: string | null;
 }
 
 export interface IssueReportPayload {
@@ -88,4 +124,6 @@ export interface IssueReportPayload {
 export interface FacilityIssueQuery {
   departmentId: string;
   status?: string;
+  /** `me` = chỉ việc được phân công cho chính mình. */
+  assignee?: string;
 }
