@@ -103,9 +103,14 @@ start_service people "$ROOT/backend/PeopleService/target/PeopleService-0.0.1-SNA
 wait_http "$PEOPLE_PORT" people "/internal/classes/x?orgId=x"
 
 # 3) Facility
+# Cần cả People (tên người báo/người xử lý, người xử lý sự cố) và Schedule
+# (phòng học của lớp cho màn học sinh báo sự cố). Thiếu URL thì client trả rỗng
+# hoặc 503 SCHEDULE_UNAVAILABLE chứ không báo lỗi rõ.
 start_service facility "$ROOT/backend/FacilityService/target/FacilityService-0.0.1-SNAPSHOT.jar" "$FACILITY_PORT" "" \
   "${COMMON[@]}" DB_URL="$(jdbc "${SCHEMA_PREFIX}facility_db")" \
-  IDENTITY_SERVICE_URL="http://127.0.0.1:${ID_PORT}"
+  IDENTITY_SERVICE_URL="http://127.0.0.1:${ID_PORT}" \
+  PEOPLE_SERVICE_URL="http://127.0.0.1:${PEOPLE_PORT}" \
+  SCHEDULE_SERVICE_URL="http://127.0.0.1:${SCHEDULE_PORT}"
 wait_http "$FACILITY_PORT" facility "/internal/rooms?orgId=x"
 
 # 4) Schedule

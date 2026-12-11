@@ -190,12 +190,69 @@ for pair in "ref_identity mems_identity_db" "ref_people mems_people_db" \
   set -- $pair; gen_alter "$1" "$2" >> /tmp/e2e-alter.sql
 done
 cols=$(grep -c "ALTER TABLE" /tmp/e2e-alter.sql || true)
-run_sql < /tmp/e2e-alter.sql && echo "   thêm $cols cột vào schema live"
-sed -e 's/mems_identity_db/mems_e2e_identity_db/' -e 's/mems_people_db/mems_e2e_people_db/' \
-    -e 's/mems_schedule_db/mems_e2e_schedule_db/' -e 's/mems_facility_db/mems_e2e_facility_db/' \
-    /tmp/e2e-alter.sql > /tmp/e2e-alter-e2e.sql
-run_sql < /tmp/e2e-alter-e2e.sql 2>&1 | head -3 || true
-echo "   ok"
+# Chạy TỪNG câu và bỏ qua câu lỗi (vd cột đã có): trước đây nạp cả file nên một
+# lỗi "Duplicate column" làm dừng phần còn lại, bỏ sót cột mà code BE cần.
+apply_alters() { # file sql
+  local file="$1" ok=0 skipped=0 stmt
+  while IFS= read -r stmt; do
+    [ -z "$stmt" ] && continue
+    if run_sql -e "$stmt" >/dev/null 2>&1; then ok=$((ok+1)); else skipped=$((skipped+1)); fi
+  done < "$file"
+  echo "   them $ok cot, bo qua $skipped"
+}
+if [ "$cols" -gt 0 ]; then
+  echo "   schema live:"; apply_alters /tmp/e2e-alter.sql
+  sed -e 's/mems_identity_db/mems_e2e_identity_db/' -e 's/mems_people_db/mems_e2e_people_db/' \
+      -e 's/mems_schedule_db/mems_e2e_schedule_db/' -e 's/mems_facility_db/mems_e2e_facility_db/' \
+      /tmp/e2e-alter.sql > /tmp/e2e-alter-e2e.sql
+  echo "   schema e2e:"; apply_alters /tmp/e2e-alter-e2e.sql
+else
+  echo "   khong thieu cot nao"
+fi
+
+echo "== 6b. bắt buộc bảng/cột mà code BE đọc (live + e2e) =="
+# Bước 5-6 dựa vào schema test của repo; các mục dưới đây KHÔNG có trong schema
+# test nên trước đây phải vá tay mới chạy được. Thêm/sửa kiểu cột idempotent.
+ensure_col() { # db table column "định nghĩa cột"
+  local db="$1" table="$2" column="$3" ddl="$4" has
+  has=$(run_sql -N -B -e "SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema='$db' AND table_name='$table' AND column_name='$column'" | tr -d '\r')
+  if [ "${has:-0}" = "0" ]; then
+    run_sql -e "ALTER TABLE \`$db\`.\`$table\` ADD COLUMN $ddl;" \
+      && echo "   + $db.$table.$column"
+  fi
+}
+for db in mems_identity_db mems_e2e_identity_db; do
+  # InternalOrganizationController/OrganizationModuleService đọc m.is_core.
+  ensure_col "$db" module is_core "is_core TINYINT(1) NOT NULL DEFAULT 0"
+  # IdentityDataInitializer ghi permission theo catalog + bundle.
+  ensure_col "$db" permission module_code "module_code VARCHAR(60) NULL"
+  ensure_col "$db" permission allowed_scopes "allowed_scopes VARCHAR(200) NULL"
+  # Tạo tài khoản nhân sự ghi provisioned_by.
+  ensure_col "$db" account provisioned_by "provisioned_by VARCHAR(36) NULL"
+  # Module bị admin khoá: status phải nhận locked/disabled + cột lý do.
+  run_sql -e "ALTER TABLE \`$db\`.organization_module
+      MODIFY COLUMN status VARCHAR(20) NOT NULL DEFAULT 'requested';" >/dev/null 2>&1 || true
+  ensure_col "$db" organization_module disabled_at "disabled_at DATETIME NULL"
+  ensure_col "$db" organization_module locked_by_admin "locked_by_admin CHAR(36) NULL"
+  ensure_col "$db" organization_module locked_reason "locked_reason VARCHAR(1000) NULL"
+  ensure_col "$db" organization_module locked_at "locked_at DATETIME NULL"
+  ensure_col "$db" organization_module status_before_lock "status_before_lock VARCHAR(20) NULL"
+  run_sql -e "CREATE TABLE IF NOT EXISTS \`$db\`.permission_bundle (
+      id VARCHAR(36) PRIMARY KEY, code VARCHAR(100) NOT NULL UNIQUE, name VARCHAR(200) NOT NULL,
+      description VARCHAR(1000), allowed_scopes VARCHAR(200) NOT NULL DEFAULT 'ORGANIZATION,DEPARTMENT',
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP);"
+  run_sql -e "CREATE TABLE IF NOT EXISTS \`$db\`.permission_bundle_item (
+      bundle_id VARCHAR(36) NOT NULL, permission_code VARCHAR(100) NOT NULL,
+      PRIMARY KEY (bundle_id, permission_code));"
+  echo "   ok: $db"
+done
+for db in mems_facility_db mems_e2e_facility_db; do
+  # 08_facility_department_access.sql chỉ vá schema live; e2e clone và equipment bị sót.
+  ensure_col "$db" classroom department_id "department_id CHAR(36) NULL"
+  ensure_col "$db" equipment department_id "department_id CHAR(36) NULL"
+  echo "   ok: $db"
+done
 
 echo "== 7. tài khoản nguồn trên schema live (đăng nhập tay) =="
 run_sql <<'SQL'
