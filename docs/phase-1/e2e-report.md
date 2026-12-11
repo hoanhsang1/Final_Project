@@ -52,7 +52,7 @@ Bằng chứng thô: `docs/phase-1/e2e/results/t-scenarios/*.json`, tổng hợp
 
 ---
 
-## 2. Kết quả T1–T14 (05/12: 35/35 · 06/12: 33/35 · **07/12: 35/35 — đã chạy lại sau khi sửa**)
+## 2. Kết quả T1–T14 (05/12: 35/35 · 06/12: 33/35 · 07/12: 35/35 · **11/12: 35/35 chạy lại từ DB trắng**)
 
 | Mã | Kịch bản | Kết quả | Bằng chứng |
 |---|---|---|---|
@@ -101,6 +101,13 @@ Bằng chứng thô: `docs/phase-1/e2e/results/t-scenarios/*.json`, tổng hợp
 >   `ENUM('requested','active','rejected')`. Script dùng `'requested'` (đúng ENUM) và ghi chú rõ.
 >
 > Không dùng số 35/35 của 05/12 để thay cho lần chạy này; số 33/35 là lần 06/12 trước khi sửa.
+>
+> **Chạy lại 11/12 sau khi dựng DB trắng (`bootstrap-e2e.sh`)**: vẫn 35/35, EXIT 0. Lần này lộ thêm
+> một lỗi fixture: `e2e-fixtures.sql` xoá toàn bộ `account_role` rồi chỉ gán lại role `STAFF` cho
+> `e2e2_staff`, nên `e2e_giao_vu` mất `STAFF` → Identity không đi nhánh quyền-theo-chức-vụ
+> (PeopleService) mà đọc `role_permission`, token thiếu `class.view`/`student.view` → `GET /api/classes`
+> trả 403 dù login 200. Đã gán `STAFF` cho **cả hai** tài khoản giáo vụ; token sau đó có 24 quyền
+> (gồm `class.view`, `student.view`) và `/api/classes` trả 200 / 10 lớp.
 
 ---
 
@@ -272,6 +279,8 @@ $NODE node_modules/@playwright/test/cli.js test --config playwright.real.config.
 Cổng **5173 là bắt buộc**: gateway nhận `Origin: http://127.0.0.1:<port>` và CORS chỉ cho 5173,
 nên preview ở 4173 trả 403 `Invalid CORS request` ngay ở bước đăng nhập (TC-REAL-01..03, 07 đỏ).
 Kết quả 07/12: **7/7 PASS** (`7 passed (7.7s)`), trên cùng DB `mems_e2e_*` vừa dựng lại.
+Chạy lại **11/12 trên DB trắng: 7/7 PASS** (`7 passed (9.2s)`) — `GET /api/classes` 200 / 10 lớp,
+`GET /api/students` 200 / 95 học sinh; sau khi sửa fixture role `STAFF` cho `e2e_giao_vu` (xem §2).
 
 ---
 

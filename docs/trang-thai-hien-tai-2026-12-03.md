@@ -10,9 +10,9 @@
 | Mục | Giá trị |
 |---|---|
 | Nhánh | `feat/combine-fe-be-all-in-one-20261128` |
-| HEAD code | `62e7057 docs: ghi ket qua e2e 125/125 va 4 nhom nguyen nhan da sua` |
+| HEAD code | `b4617b9 docs: bo not sample_teacher khoi bang tai khoan README muc 9` |
 | Remote | `origin/feat/combine-fe-be-all-in-one-20261128` |
-| Working tree | **chưa sạch** — 16 file sửa + 6 mục mới (bộ e2e API thật, script dựng DB e2e, kết quả T1–T14); chưa commit, chưa push. Xem §1.2 |
+| Working tree | **chưa sạch** — 1 file sửa chưa commit: `docs/phase-1/e2e/e2e-fixtures.sql` (gán role `STAFF` cho cả 2 giáo vụ, vá lỗi dựng DB trắng 11/12). Xem §1.2 |
 
 6 commit của đợt này:
 
@@ -35,16 +35,16 @@
 | `75dbec2` | `test(e2e)`: "Xem" trong bảng là link, ô "Tổ chức" là trigger dạng nút, dialog chưa lưu là `alertdialog`, nút thoát 404 là "Về trang chủ" |
 | `45dbb40` | `test(e2e)`: chính sách mật khẩu 12 ký tự, phân trang không còn "Tổng N tổ chức", skip-link kiểm bằng `boundingBox`, 403/404 đổi sang nhãn tiếng Việt |
 
-### 1.2 Thay đổi chưa commit (rà soát 07/12)
+### 1.2 Thay đổi đợt rà soát (đã commit tới `b4617b9`; 11/12 còn 1 file fixture)
 
 | Nhóm | Nội dung |
 |---|---|
-| `docs/phase-1/e2e/bootstrap-e2e.sh`, `e2e-fixtures.sql` | Dựng lại 8 schema e2e bằng một lệnh; fixture role/permission + giáo vụ cho cả 2 tổ chức (ScheduleService chặn role OWNER) |
-| `docs/phase-1/e2e/results/` | Bằng chứng T1–T14 **07/12: 35/35 PASS** (chạy lại thật trên MySQL + 5 service native); bản 06/12 là 33/35 trước khi sửa |
+| `docs/phase-1/e2e/bootstrap-e2e.sh`, `e2e-fixtures.sql` | Dựng lại 8 schema e2e bằng một lệnh; fixture role/permission + giáo vụ cho cả 2 tổ chức (ScheduleService chặn role OWNER). **11/12:** gán thêm role `STAFF` cho `e2e_giao_vu` (trước chỉ có `e2e2_staff`) — thiếu `STAFF` thì token không có `class.view`/`student.view`, `GET /api/classes` 403 dù login 200 |
+| `docs/phase-1/e2e/results/` | Bằng chứng T1–T14 **11/12: 35/35 PASS** trên DB dựng lại từ đầu; các mốc trước 07/12 35/35, 06/12 33/35 |
 | `backend/ScheduleService` — `ScheduleDraftService.java` | Sửa câu fallback khi lớp đã đủ buổi: "Không còn buổi học nào cần xếp cho lớp đã chọn trong khoảng ngày này" (câu cũ nói sai là thiếu môn) |
 | `ScheduleDraftServiceTest.java` | Thêm test lớp đã đủ buổi → `VALIDATION_ERROR`, không tạo `schedule_draft`; **13/13 test** của lớp PASS (07/12) |
 | `frontend/e2e/*.spec.ts`, `tsconfig.e2e.json` | Siết assertion (`exact`, phạm vi live-region/bảng/dialog), không nới lỏng ca nào |
-| `frontend/e2e/real-api.e2e.ts`, `playwright.real.config.ts` | 7 ca chạy **API thật** (không `page.route`), tách khỏi bộ mock; preview **5173** (gateway chỉ cho origin này), chạy tay vì máy không có `npm` trong PATH — **7/7 PASS (07/12)** |
+| `frontend/e2e/real-api.e2e.ts`, `playwright.real.config.ts` | 7 ca chạy **API thật** (không `page.route`), tách khỏi bộ mock; preview **5173** (gateway chỉ cho origin này), chạy tay vì máy không có `npm` trong PATH — **7/7 PASS (07/12 và 11/12)** |
 | `docs/api.md`, `truy-vet-srs-fe-test.md` | D-32/D-33 đánh dấu đã có (04/12), mã lỗi + chính sách mật khẩu 12 ký tự/72 byte, thiếu SMTP |
 
 ## 2. Kiểm chứng Frontend (đo lại 06–07/12)
@@ -56,14 +56,15 @@ chạy trong `frontend/`:
 |---|---|
 | `node_modules/typescript/bin/tsc -b --pretty false` | EXIT 0 |
 | `node_modules/eslint/bin/eslint.js .` | EXIT 0 |
-| `node_modules/vitest/vitest.mjs run --maxWorkers=2` | **82 file / 713 test pass** (389,7s, EXIT 0 — đo lại 06/12 sau khi sửa e2e) |
-| `@playwright/test` — 126 ca e2e (mock API, bản build `vite preview`) | **126/126 pass** (58,4s, EXIT 0 — đo lại 07/12 trên working tree hiện tại, gồm 7 spec vừa siết assertion) — chi tiết `phase-1/e2e-report.md` §11 |
+| `node_modules/vitest/vitest.mjs run --maxWorkers=2` | **82 file / 713 test pass** (chạy lại 11/12, EXIT 0) |
+| `@playwright/test` — 126 ca e2e (mock API, bản build `vite preview`) | **126/126 pass** (chạy lại 11/12, EXIT 0; chạy trên preview 4173 bật tay vì `npm run build` của webServer lỗi trên máy này) — chi tiết `phase-1/e2e-report.md` §11 |
 
 Đây là unit/component với mock — **không phải** integration.
 
 E2E **API thật** (MySQL 8.0.44 + 5 service native 9080–9084, schema `mems_e2e_*`, không mock):
-**T1–T14 = 35/35 check PASS**, EXIT 0 (07/12) — chi tiết `docs/phase-1/e2e-report.md` §2.
-Bộ Playwright **API thật** `e2e/real-api.e2e.ts`: **7/7 PASS** trên cùng DB — §10.1 của báo cáo đó.
+**T1–T14 = 35/35 check PASS**, EXIT 0 (chạy lại **11/12 trên DB trắng**) — chi tiết `docs/phase-1/e2e-report.md` §2.
+Bộ Playwright **API thật** `e2e/real-api.e2e.ts`: **7/7 PASS** trên cùng DB (11/12) — §10.1 của báo cáo đó.
+Backend `ScheduleService`: **122/122 test PASS** (11/12).
 
 ### Kiểm chứng Backend đợt 04/12 (được phép sửa BE)
 

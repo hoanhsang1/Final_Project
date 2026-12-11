@@ -23,11 +23,12 @@ JOIN mems_identity_db.role r ON r.code = CASE
 WHERE a.username LIKE 'e2e%';
 
 -- Giáo vụ phải có thêm role STAFF: AccessProfileService chỉ lấy quyền theo chức vụ
--- (PeopleService) khi roles chứa MANAGER/STAFF; thiếu thì token chỉ có 7 quyền UPPER.
+-- (PeopleService) khi roles chứa MANAGER/STAFF; thiếu thì token chỉ có bộ quyền UPPER
+-- của role_permission và thiếu class.view/student.view.
 INSERT IGNORE INTO mems_e2e_identity_db.account_role(account_id, role_id, assigned_at)
 SELECT a.id, r.id, NOW(3) FROM mems_e2e_identity_db.account a
 JOIN mems_e2e_identity_db.role r ON r.code='STAFF'
-WHERE a.username='e2e2_staff';
+WHERE a.username IN ('e2e_giao_vu','e2e2_staff');
 
 -- 4) Quyền cho role (role_permission chép từ live chỉ có bộ quyền cũ).
 INSERT IGNORE INTO mems_e2e_identity_db.role_permission(role_id, permission_id)

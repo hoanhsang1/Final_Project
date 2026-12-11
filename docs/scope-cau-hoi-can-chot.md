@@ -62,10 +62,18 @@
 
 ## 4. Phạm vi chức năng — Quản lý thiết bị (giai đoạn hiện tại)
 
-- [ ] Phạm vi **chuẩn** bao gồm những gì? (gợi ý cần chốt: danh mục/tài sản, vị trí/phòng, cấp phát/mượn–trả, theo dõi trạng thái, bảo trì/sửa chữa, lịch sử…)
-- [ ] Nhu cầu nào xem là **nâng cao/Enterprise** hoặc để sau? (gợi ý: đa kho/đa cơ sở, quy trình phê duyệt nhiều cấp phức tạp, kiểm kê quy mô lớn, tích hợp chuyên sâu, tùy biến quy trình đặc thù…)
-- [ ] Có cần phân biệt theo mức độ “tải thiết bị” (số lượng/loại thiết bị, lab/xưởng) để làm trigger gói không?
-- [ ] Thiết bị gắn với cơ sở/phòng ban như thế nào trong gói chuẩn (một cơ sở)?
+> **Đã chốt ngày 11/12/2026.** Chi tiết đầy đủ (định nghĩa nghiệp vụ, thay đổi dữ liệu,
+> hợp đồng API, thứ tự thi công) ở [`docs/pham-vi-quan-ly-thiet-bi.md`](pham-vi-quan-ly-thiet-bi.md).
+
+- [x] Phạm vi **chuẩn** gồm: danh mục/tài sản, vị trí/phòng, theo dõi trạng thái + **lịch sử trạng thái**,
+      tìm/lọc thiết bị, xem lại thiết bị **đã vô hiệu hoá** + khôi phục, sự cố có **phân công người xử lý**,
+      nhân viên **và học sinh** báo sự cố, **1 ảnh/sự cố** lưu trên máy chủ.
+- [x] **Để sau/ngoài phạm vi đợt này:** mượn–trả thiết bị (cần bảng phiếu mượn), bảo trì định kỳ + chi phí
+      (cần chu kỳ/nhắc việc), điều chuyển giữa phòng ban, kiểm kê/QR, báo cáo–thống kê, đa kho/đa cơ sở.
+- [x] **Không** dùng số lượng/loại thiết bị (lab/xưởng) làm trigger phân hạng gói ở giai đoạn này.
+- [x] Thiết bị gắn **1 phòng ban** trong một cơ sở; không hỗ trợ điều chuyển giữa phòng ban (ghi chú để
+      mở rộng sau). Học sinh báo sự cố chỉ cho thiết bị thuộc **phòng học của lớp mình** và chỉ thấy sự cố
+      do chính mình báo.
 
 ---
 

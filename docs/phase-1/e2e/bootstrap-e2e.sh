@@ -82,7 +82,8 @@ run_sql mems_people_db < db.sql; echo "   ok: db.sql"
 
 echo "== 2. migrations additive (53, 55–59) =="
 for f in 53_people_subject_category.sql 55_schedule_config.sql 56_people_specialty_category.sql \
-         57_people_class_subject_scheduling.sql 58_schedule_session_subject_id.sql 59_schedule_draft.sql; do
+         57_people_class_subject_scheduling.sql 58_schedule_session_subject_id.sql 59_schedule_draft.sql \
+         60_facility_issue_assignment.sql; do
   run_sql < "docs/phase-1/migrations/$f"; echo "   ok: $f"
 done
 
