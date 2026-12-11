@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Equipment, Room } from '../../features/facility/types';
+import type { Equipment, EquipmentHistoryEntry, Room } from '../../features/facility/types';
 import { MSG_S4 } from '../../features/sprint4/sprint4Messages';
 import { useAuthStore } from '../../stores/authStore';
 import RoomsPage from './RoomsPage';
@@ -26,6 +26,8 @@ vi.mock('../../features/facility/facilityApi', async (importOriginal) => {
     createEquipment: vi.fn(),
     updateEquipment: vi.fn(),
     deleteEquipment: vi.fn(),
+    restoreEquipment: vi.fn(),
+    fetchEquipmentHistory: vi.fn(),
   };
 });
 
@@ -39,7 +41,9 @@ const {
   createRoom,
   deleteRoom,
   fetchEquipment,
+  fetchEquipmentHistory,
   fetchRooms,
+  restoreEquipment,
   updateRoom,
 } = await import('../../features/facility/facilityApi');
 const { fetchRoomSuggestions, ScheduleApiError } = await import(
@@ -52,6 +56,8 @@ const mockCreateRoom = vi.mocked(createRoom);
 const mockUpdateRoom = vi.mocked(updateRoom);
 const mockDeleteRoom = vi.mocked(deleteRoom);
 const mockCreateEquipment = vi.mocked(createEquipment);
+const mockRestoreEquipment = vi.mocked(restoreEquipment);
+const mockHistory = vi.mocked(fetchEquipmentHistory);
 const mockSuggestions = vi.mocked(fetchRoomSuggestions);
 
 const ROOM: Room = {
@@ -125,6 +131,8 @@ beforeEach(() => {
   mockUpdateRoom.mockReset();
   mockDeleteRoom.mockReset();
   mockCreateEquipment.mockReset();
+  mockRestoreEquipment.mockReset();
+  mockHistory.mockReset();
   mockSuggestions.mockReset();
   notifySpies.success.mockReset();
   notifySpies.error.mockReset();
@@ -166,7 +174,12 @@ describe('RoomsPage — trạng thái danh sách', () => {
       await screen.findByRole('row', { name: /TS-001/ }),
     ).toBeInTheDocument();
     expect(mockFetchRooms).toHaveBeenCalledWith('d1');
-    expect(mockFetchEquipment).toHaveBeenCalledWith('d1');
+    expect(mockFetchEquipment).toHaveBeenCalledWith('d1', {
+      q: undefined,
+      status: undefined,
+      roomId: undefined,
+      includeDeleted: false,
+    });
   });
 
   it('hiện ngày mua theo định dạng dd/MM/yyyy', async () => {
@@ -226,7 +239,12 @@ describe('RoomsPage — trạng thái danh sách', () => {
     expect(await screen.findByRole('row', { name: /TS-001/ })).toBeInTheDocument();
     expect(screen.queryByText(MSG_S4.NO_PERMISSION)).toBeNull();
     expect(mockFetchRooms).toHaveBeenCalledWith('d1');
-    expect(mockFetchEquipment).toHaveBeenCalledWith('d1');
+    expect(mockFetchEquipment).toHaveBeenCalledWith('d1', {
+      q: undefined,
+      status: undefined,
+      roomId: undefined,
+      includeDeleted: false,
+    });
     expect(screen.queryByRole('button', { name: 'Thêm phòng' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Thêm thiết bị' })).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Thao tác' })).not.toBeInTheDocument();
@@ -441,6 +459,76 @@ describe('RoomsPage — room picker', () => {
     expect(
       screen.queryByText('Không kết nối được máy chủ. Vui lòng kiểm tra kết nối và thử lại.'),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('RoomsPage — thiết bị đã vô hiệu hoá và lịch sử', () => {
+  const DISABLED: Equipment = { ...EQUIPMENT, deletedAt: '2026-12-01T00:00:00Z' };
+  const UPDATE_PERMISSIONS = [...FULL_PERMISSIONS, 'facility.equipment.update'];
+
+  it('tab Đã vô hiệu hoá gửi includeDeleted và hiện nút Khôi phục thay cho Vô hiệu hoá', async () => {
+    mockFetchRooms.mockResolvedValue([ROOM]);
+    mockFetchEquipment.mockResolvedValue([DISABLED]);
+
+    renderPage(UPDATE_PERMISSIONS);
+    await screen.findByRole('row', { name: /TS-001/ });
+    await userEvent.click(screen.getByRole('radio', { name: 'Đã vô hiệu hoá' }));
+
+    await waitFor(() =>
+      expect(mockFetchEquipment).toHaveBeenLastCalledWith('d1', {
+        q: undefined,
+        status: undefined,
+        roomId: undefined,
+        includeDeleted: true,
+      }),
+    );
+    const row = await screen.findByRole('row', { name: /TS-001/ });
+    expect(
+      within(row).getByRole('button', { name: 'Khôi phục: Máy chiếu' }),
+    ).toBeInTheDocument();
+    expect(
+      within(row).queryByRole('button', { name: 'Vô hiệu hoá thiết bị' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('khôi phục thiết bị gọi restoreEquipment với departmentId + equipmentId', async () => {
+    mockFetchRooms.mockResolvedValue([ROOM]);
+    mockFetchEquipment.mockResolvedValue([DISABLED]);
+    mockRestoreEquipment.mockResolvedValue({ ...EQUIPMENT });
+
+    renderPage(UPDATE_PERMISSIONS);
+    await userEvent.click(await screen.findByRole('radio', { name: 'Đã vô hiệu hoá' }));
+    const row = await screen.findByRole('row', { name: /TS-001/ });
+    await userEvent.click(within(row).getByRole('button', { name: 'Khôi phục: Máy chiếu' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Khôi phục' }));
+
+    await waitFor(() => expect(mockRestoreEquipment).toHaveBeenCalledWith('d1', 'e1'));
+    expect(notifySpies.success).toHaveBeenCalledWith('Đã khôi phục thiết bị.');
+  });
+
+  it('mở Lịch sử: gọi fetchEquipmentHistory và hiện người thay đổi + lý do', async () => {
+    const history: EquipmentHistoryEntry[] = [
+      {
+        id: 'h1',
+        oldStatus: 'broken',
+        newStatus: 'in_use',
+        changedByName: 'Nguyễn Văn A',
+        reason: 'Đã xử lý sự cố',
+        changedAt: '2026-12-01T03:00:00Z',
+      },
+    ];
+    mockFetchRooms.mockResolvedValue([ROOM]);
+    mockFetchEquipment.mockResolvedValue([EQUIPMENT]);
+    mockHistory.mockResolvedValue(history);
+
+    renderPage(UPDATE_PERMISSIONS);
+    const row = await screen.findByRole('row', { name: /TS-001/ });
+    await userEvent.click(within(row).getByRole('button', { name: 'Lịch sử: Máy chiếu' }));
+
+    await waitFor(() => expect(mockHistory).toHaveBeenCalledWith('d1', 'e1'));
+    expect(await screen.findByText('Hỏng → Đang dùng')).toBeInTheDocument();
+    expect(screen.getByText('Nguyễn Văn A')).toBeInTheDocument();
+    expect(screen.getByText('Đã xử lý sự cố')).toBeInTheDocument();
   });
 });
 

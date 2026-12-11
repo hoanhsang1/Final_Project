@@ -7,6 +7,8 @@ import {
   Dialog,
   DialogHeader,
   HStack,
+  SegmentedControl,
+  SegmentedControlItem,
   Selector,
   pixel,
   proportional,
@@ -37,7 +39,9 @@ import {
   deleteRoom,
   facilityErrorMessage,
   fetchEquipment,
+  fetchEquipmentHistory,
   fetchRooms,
+  restoreEquipment,
   updateEquipment,
   updateRoom,
 } from '../../features/facility/facilityApi';
@@ -54,12 +58,13 @@ import {
 } from '../../features/facility/types';
 import type {
   Equipment,
+  EquipmentHistoryEntry,
   EquipmentPayload,
   Room,
   RoomPayload,
 } from '../../features/facility/types';
 import { fetchRoomSuggestions, scheduleErrorMessage } from '../../features/schedule/scheduleApi';
-import { formatDate } from '../../features/platform/format';
+import { formatDate, formatDateTime } from '../../features/platform/format';
 import DepartmentChooser from '../../components/DepartmentChooser/DepartmentChooser';
 import { useDepartmentScope } from '../../hooks/useDepartmentScope';
 import { useFormState } from '../../hooks/useFormState';
@@ -237,6 +242,15 @@ export default function RoomsPage() {
   const [editingEquipment, setEditingEquipment] = useState<Equipment | null>(null);
   const [equipmentFormError, setEquipmentFormError] = useState<string | null>(null);
   const [pendingDeleteEquipment, setPendingDeleteEquipment] = useState<Equipment | null>(null);
+  const [pendingRestoreEquipment, setPendingRestoreEquipment] = useState<Equipment | null>(null);
+  const [historyEquipment, setHistoryEquipment] = useState<Equipment | null>(null);
+
+  // Bộ lọc thiết bị: `view` tách "đang quản lý" khỏi "đã vô hiệu hoá".
+  const [equipmentView, setEquipmentView] = useState<'active' | 'deleted'>('active');
+  const [equipmentSearchInput, setEquipmentSearchInput] = useState('');
+  const [equipmentSearch, setEquipmentSearch] = useState('');
+  const [equipmentStatusFilter, setEquipmentStatusFilter] = useState('');
+  const [equipmentRoomFilter, setEquipmentRoomFilter] = useState('');
 
   const [pickerDate, setPickerDate] = useState('');
   const [pickerStartClock, setPickerStartClock] = useState('07:30');
@@ -294,9 +308,40 @@ export default function RoomsPage() {
   })();
 
   const equipmentQuery = useQuery({
-    queryKey: ['facility-equipment', departmentId],
-    queryFn: () => fetchEquipment(departmentId),
+    queryKey: [
+      'facility-equipment',
+      departmentId,
+      equipmentView,
+      equipmentSearch,
+      equipmentStatusFilter,
+      equipmentRoomFilter,
+    ],
+    queryFn: () =>
+      fetchEquipment(departmentId, {
+        q: equipmentSearch || undefined,
+        status: equipmentStatusFilter || undefined,
+        roomId: equipmentRoomFilter || undefined,
+        includeDeleted: equipmentView === 'deleted',
+      }),
     enabled: canViewEquipment && Boolean(departmentId),
+  });
+
+  const equipmentStatusOptions = [
+    { value: '', label: MSG_FACILITY.ALL_STATUSES },
+    ...EQUIPMENT_STATUS_OPTIONS,
+  ];
+  const equipmentRoomFilterOptions = [
+    { value: '', label: MSG_FACILITY.ALL_ROOMS },
+    ...(roomsQuery.data ?? []).map((room) => ({
+      value: room.id,
+      label: `${room.code} — ${room.name}`,
+    })),
+  ];
+
+  const historyQuery = useQuery({
+    queryKey: ['facility-equipment-history', departmentId, historyEquipment?.id],
+    queryFn: () => fetchEquipmentHistory(departmentId, historyEquipment?.id ?? ''),
+    enabled: Boolean(departmentId && historyEquipment),
   });
 
   /**
@@ -450,6 +495,19 @@ export default function RoomsPage() {
     },
   });
 
+  const restoreEquipmentMut = useMutation({
+    mutationFn: (id: string) => restoreEquipment(departmentId, id),
+    onSuccess: () => {
+      notify.success(MSG_FACILITY.RESTORED);
+      setPendingRestoreEquipment(null);
+      invalidateEquipment();
+    },
+    onError: (error) => {
+      notify.error(facilityErrorMessage(error));
+      setPendingRestoreEquipment(null);
+    },
+  });
+
   const handleRoomSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!roomForm.validate()) return;
@@ -584,31 +642,61 @@ export default function RoomsPage() {
     },
   ];
 
+  if (equipmentView === 'deleted') {
+    equipmentColumns.push({
+      key: 'deletedAt',
+      header: MSG_FACILITY.DISABLED_AT,
+      width: pixel(180),
+      renderCell: (row) => formatDateTime(row.deletedAt),
+    });
+  }
+
   if (canUpdateEquipment || canDeleteEquipment) {
     equipmentColumns.push({
       key: 'actions',
       header: MSG_FACILITY.ACTIONS,
-      width: pixel(180),
+      width: pixel(240),
       renderCell: (row) => (
         <HStack gap={2}>
-          {canUpdateEquipment ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              label={MSG_FACILITY.EDIT_EQUIPMENT}
-              aria-label={MSG_FACILITY.EDIT_EQUIPMENT}
-              onClick={() => openEditEquipment(row)}
-            />
-          ) : null}
-          {canDeleteEquipment ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              label={MSG_FACILITY.DELETE_EQUIPMENT}
-              aria-label={MSG_FACILITY.DELETE_EQUIPMENT}
-              onClick={() => setPendingDeleteEquipment(row)}
-            />
-          ) : null}
+          <Button
+            variant="ghost"
+            size="sm"
+            label={MSG_FACILITY.HISTORY}
+            aria-label={`${MSG_FACILITY.HISTORY}: ${row.name}`}
+            onClick={() => setHistoryEquipment(row)}
+          />
+          {row.deletedAt ? (
+            canUpdateEquipment ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                label={MSG_FACILITY.RESTORE_EQUIPMENT}
+                aria-label={`${MSG_FACILITY.RESTORE_EQUIPMENT}: ${row.name}`}
+                onClick={() => setPendingRestoreEquipment(row)}
+              />
+            ) : null
+          ) : (
+            <>
+              {canUpdateEquipment ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  label={MSG_FACILITY.EDIT_EQUIPMENT}
+                  aria-label={MSG_FACILITY.EDIT_EQUIPMENT}
+                  onClick={() => openEditEquipment(row)}
+                />
+              ) : null}
+              {canDeleteEquipment ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  label={MSG_FACILITY.DELETE_EQUIPMENT}
+                  aria-label={MSG_FACILITY.DELETE_EQUIPMENT}
+                  onClick={() => setPendingDeleteEquipment(row)}
+                />
+              ) : null}
+            </>
+          )}
         </HStack>
       ),
     });
@@ -617,6 +705,38 @@ export default function RoomsPage() {
   const saveRoomPending = createRoomMut.isPending || updateRoomMut.isPending;
   const saveEquipmentPending =
     createEquipmentMut.isPending || updateEquipmentMut.isPending;
+
+  type HistoryRow = EquipmentHistoryEntry & Record<string, unknown>;
+  const historyColumns: TableColumn<HistoryRow>[] = [
+    {
+      key: 'changedAt',
+      header: MSG_FACILITY.HISTORY_CHANGED_AT,
+      width: pixel(180),
+      renderCell: (row) => formatDateTime(row.changedAt),
+    },
+    {
+      key: 'change',
+      header: MSG_FACILITY.HISTORY_CHANGE,
+      width: pixel(220),
+      renderCell: (row) => {
+        const from = EQUIPMENT_STATUS_LABEL[row.oldStatus ?? ''] ?? row.oldStatus ?? '—';
+        const to = EQUIPMENT_STATUS_LABEL[row.newStatus ?? ''] ?? row.newStatus ?? '—';
+        return `${from} → ${to}`;
+      },
+    },
+    {
+      key: 'changedBy',
+      header: MSG_FACILITY.HISTORY_CHANGED_BY,
+      width: proportional(1, { minWidth: 160 }),
+      renderCell: (row) => row.changedByName || MSG_FACILITY.UNKNOWN_PERSON,
+    },
+    {
+      key: 'reason',
+      header: MSG_FACILITY.HISTORY_REASON,
+      width: proportional(2, { minWidth: 200 }),
+      renderCell: (row) => row.reason || '—',
+    },
+  ];
 
   return (
     <Stack direction="vertical" gap={4}>
@@ -722,6 +842,48 @@ export default function RoomsPage() {
                   />
                 ) : null}
               </HStack>
+              <SegmentedControl
+                value={equipmentView}
+                onChange={(value) => {
+                  setEquipmentView(value === 'deleted' ? 'deleted' : 'active');
+                  setEquipmentStatusFilter('');
+                  setEquipmentRoomFilter('');
+                }}
+                label={MSG_FACILITY.EQUIPMENT_SECTION}
+              >
+                <SegmentedControlItem value="active" label={MSG_FACILITY.SHOW_ACTIVE} />
+                <SegmentedControlItem value="deleted" label={MSG_FACILITY.SHOW_DISABLED} />
+              </SegmentedControl>
+              {equipmentView === 'active' ? (
+                <HStack gap={3} wrap="wrap" align="end">
+                  <TextInput
+                    label={MSG_FACILITY.SEARCH}
+                    placeholder={MSG_FACILITY.EQUIPMENT_SEARCH_PLACEHOLDER}
+                    description={MSG_FACILITY.EQUIPMENT_SEARCH_HINT}
+                    value={equipmentSearchInput}
+                    onChange={(value) => setEquipmentSearchInput(value)}
+                    containerStyle={{ flex: '1 1 240px', minWidth: 0 }}
+                  />
+                  <Selector
+                    label={MSG_FACILITY.FILTER_STATUS}
+                    options={equipmentStatusOptions}
+                    value={equipmentStatusFilter || undefined}
+                    onChange={(value) => setEquipmentStatusFilter(value ?? '')}
+                  />
+                  <Selector
+                    label={MSG_FACILITY.FILTER_ROOM}
+                    options={equipmentRoomFilterOptions}
+                    value={equipmentRoomFilter || undefined}
+                    onChange={(value) => setEquipmentRoomFilter(value ?? '')}
+                  />
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    label={MSG_FACILITY.SEARCH}
+                    onClick={() => setEquipmentSearch(equipmentSearchInput.trim())}
+                  />
+                </HStack>
+              ) : null}
               {equipmentQuery.isError ? (
                 <Banner
                   status="error"
@@ -749,9 +911,13 @@ export default function RoomsPage() {
                   textOverflow="truncate"
                   emptyState={
                     <EmptyState
-                      description={MSG_FACILITY.EMPTY_EQUIPMENT}
+                      description={
+                        equipmentView === 'deleted'
+                          ? MSG_FACILITY.EMPTY_DISABLED_EQUIPMENT
+                          : MSG_FACILITY.EMPTY_EQUIPMENT
+                      }
                       action={
-                        canCreateEquipment
+                        canCreateEquipment && equipmentView === 'active'
                           ? { label: MSG_FACILITY.ADD_EQUIPMENT, onClick: openCreateEquipment }
                           : undefined
                       }
@@ -1104,6 +1270,74 @@ export default function RoomsPage() {
           if (pendingDeleteEquipment) deleteEquipmentMut.mutate(pendingDeleteEquipment.id);
         }}
       />
+
+      <AlertDialog
+        isOpen={pendingRestoreEquipment !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingRestoreEquipment(null);
+        }}
+        title={MSG_FACILITY.RESTORE_CONFIRM_TITLE}
+        description={MSG_FACILITY.RESTORE_CONFIRM}
+        cancelLabel={MSG_FACILITY.CANCEL}
+        actionLabel={MSG_FACILITY.RESTORE_EQUIPMENT}
+        isActionLoading={restoreEquipmentMut.isPending}
+        onAction={() => {
+          if (pendingRestoreEquipment) restoreEquipmentMut.mutate(pendingRestoreEquipment.id);
+        }}
+      />
+
+      <Dialog
+        isOpen={historyEquipment !== null}
+        onOpenChange={(open) => {
+          if (!open) setHistoryEquipment(null);
+        }}
+        purpose="info"
+        width={900}
+      >
+        <DialogHeader
+          title={
+            historyEquipment
+              ? `${MSG_FACILITY.HISTORY_TITLE} — ${historyEquipment.name}`
+              : MSG_FACILITY.HISTORY_TITLE
+          }
+          onOpenChange={(open) => {
+            if (!open) setHistoryEquipment(null);
+          }}
+        />
+        {historyEquipment ? (
+          <div style={{ marginTop: 'var(--spacing-4)' }}>
+            {historyQuery.isError ? (
+              <Banner
+                status="error"
+                title={MSG_FACILITY.HISTORY_ERROR}
+                description={facilityErrorMessage(historyQuery.error)}
+                collapsible={false}
+                role="alert"
+                endContent={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    label={MSG_FACILITY.RETRY}
+                    onClick={() => historyQuery.refetch()}
+                  />
+                }
+              />
+            ) : historyQuery.isLoading ? (
+              <PageLoading />
+            ) : (
+              <Table<HistoryRow>
+                data={(historyQuery.data ?? []) as HistoryRow[]}
+                columns={historyColumns}
+                idKey="id"
+                textOverflow="truncate"
+                emptyState={
+                  <EmptyState description={MSG_FACILITY.HISTORY_EMPTY} compact />
+                }
+              />
+            )}
+          </div>
+        ) : null}
+      </Dialog>
     </Stack>
   );
 }

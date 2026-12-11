@@ -22,15 +22,28 @@ vi.mock('../../features/facility/facilityApi', async (importOriginal) => {
     fetchFacilityIssues: vi.fn(),
     reportFacilityIssue: vi.fn(),
     resolveFacilityIssue: vi.fn(),
+    fetchIssueAssignees: vi.fn(),
+    assignFacilityIssue: vi.fn(),
+    uploadIssuePhoto: vi.fn(),
   };
 });
 
-const { fetchEquipment, fetchFacilityIssues, reportFacilityIssue, resolveFacilityIssue } =
-  await import('../../features/facility/facilityApi');
+const {
+  fetchEquipment,
+  fetchFacilityIssues,
+  reportFacilityIssue,
+  resolveFacilityIssue,
+  fetchIssueAssignees,
+  assignFacilityIssue,
+  uploadIssuePhoto,
+} = await import('../../features/facility/facilityApi');
 const mockEquipment = vi.mocked(fetchEquipment);
 const mockFetch = vi.mocked(fetchFacilityIssues);
 const mockReport = vi.mocked(reportFacilityIssue);
 const mockResolve = vi.mocked(resolveFacilityIssue);
+const mockAssignees = vi.mocked(fetchIssueAssignees);
+const mockAssign = vi.mocked(assignFacilityIssue);
+const mockUpload = vi.mocked(uploadIssuePhoto);
 
 const ISSUE: FacilityIssue = {
   id: 'i1',
@@ -94,6 +107,9 @@ beforeEach(() => {
   mockFetch.mockReset();
   mockReport.mockReset();
   mockResolve.mockReset();
+  mockAssignees.mockReset();
+  mockAssign.mockReset();
+  mockUpload.mockReset();
   notifySpies.success.mockReset();
   notifySpies.error.mockReset();
 });
@@ -119,7 +135,11 @@ describe('FacilityIssuesPage — danh sách và lọc status', () => {
     const row = await screen.findByRole('row', { name: /Máy chiếu/ });
     expect(within(row).getByText('Máy chiếu không bật')).toBeInTheDocument();
     expect(within(row).getByText('Chờ xử lý')).toBeInTheDocument();
-    expect(mockFetch).toHaveBeenCalledWith({ departmentId: 'd1', status: undefined });
+    expect(mockFetch).toHaveBeenCalledWith({
+      departmentId: 'd1',
+      status: undefined,
+      assignee: undefined,
+    });
   });
 
   it('chọn trạng thái rồi bấm Tìm thì gửi status cho fetchFacilityIssues', async () => {
@@ -132,7 +152,11 @@ describe('FacilityIssuesPage — danh sách và lọc status', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Tìm' }));
 
     await waitFor(() =>
-      expect(mockFetch).toHaveBeenLastCalledWith({ departmentId: 'd1', status: 'open' }),
+      expect(mockFetch).toHaveBeenLastCalledWith({
+        departmentId: 'd1',
+        status: 'open',
+        assignee: undefined,
+      }),
     );
   });
 
@@ -167,7 +191,11 @@ describe('FacilityIssuesPage — danh sách và lọc status', () => {
     expect(screen.queryByText(MSG_S4.NO_PERMISSION)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Báo sự cố' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Đánh dấu đã xử lý' })).not.toBeInTheDocument();
-    expect(mockFetch).toHaveBeenCalledWith({ departmentId: 'd1', status: undefined });
+    expect(mockFetch).toHaveBeenCalledWith({
+      departmentId: 'd1',
+      status: undefined,
+      assignee: undefined,
+    });
   });
 });
 
@@ -226,6 +254,52 @@ describe('FacilityIssuesPage — báo cáo và xử lý', () => {
     const row = screen.getByRole('row', { name: /Máy chiếu/ });
     await userEvent.click(within(row).getByRole('button', { name: 'Đánh dấu đã xử lý' }));
     await waitFor(() => expect(mockResolve).toHaveBeenCalledWith('d1', 'i1'));
+  });
+});
+
+describe('FacilityIssuesPage — phân công và việc của tôi', () => {
+  it('chọn Việc của tôi thì gửi assignee=me', async () => {
+    mockFetch.mockResolvedValue([ISSUE]);
+
+    renderPage();
+    await screen.findByRole('row', { name: /Máy chiếu/ });
+    await userEvent.click(screen.getByRole('radio', { name: 'Việc của tôi' }));
+
+    await waitFor(() =>
+      expect(mockFetch).toHaveBeenLastCalledWith({
+        departmentId: 'd1',
+        status: undefined,
+        assignee: 'me',
+      }),
+    );
+  });
+
+  it('phân công: chọn người xử lý rồi gửi assignFacilityIssue với departmentId/issueId/userId', async () => {
+    mockFetch.mockResolvedValue([ISSUE]);
+    mockAssignees.mockResolvedValue([{ userId: 'u2', fullName: 'Nguyễn Văn B' }]);
+    mockAssign.mockResolvedValue({ ...ISSUE, assignedTo: 'u2', assignedByName: 'Nguyễn Văn B' });
+
+    renderPage();
+    const row = await screen.findByRole('row', { name: /Máy chiếu/ });
+    await userEvent.click(within(row).getByRole('button', { name: 'Phân công: Máy chiếu' }));
+
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(mockAssignees).toHaveBeenCalledWith('d1'));
+    await userEvent.click(await within(dialog).findByRole('combobox', { name: 'Người xử lý' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Nguyễn Văn B' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Phân công' }));
+
+    await waitFor(() => expect(mockAssign).toHaveBeenCalledWith('d1', 'i1', 'u2'));
+    expect(notifySpies.success).toHaveBeenCalledWith('Đã phân công người xử lý.');
+  });
+
+  it('không có quyền xử lý thì ẩn nút Phân công', async () => {
+    mockFetch.mockResolvedValue([ISSUE]);
+
+    renderPage(['facility.issue.report']);
+
+    const row = await screen.findByRole('row', { name: /Máy chiếu/ });
+    expect(within(row).queryByRole('button', { name: 'Phân công: Máy chiếu' })).not.toBeInTheDocument();
   });
 });
 

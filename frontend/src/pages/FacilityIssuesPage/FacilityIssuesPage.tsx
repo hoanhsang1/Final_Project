@@ -4,15 +4,18 @@ import {
   Button,
   Dialog,
   DialogHeader,
+  FileInput,
   HStack,
-  pixel,
-  proportional,
+  SegmentedControl,
+  SegmentedControlItem,
   Selector,
   Stack,
   Table,
   Text,
   TextInput,
   VStack,
+  pixel,
+  proportional,
 } from '@astryxdesign/core';
 import type { TableColumn } from '@astryxdesign/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -29,19 +32,19 @@ import {
   isOwnerRole,
 } from '../../features/auth/permissions';
 import {
+  assignFacilityIssue,
   facilityErrorMessage,
   fetchEquipment,
   fetchFacilityIssues,
+  fetchIssueAssignees,
   reportFacilityIssue,
   resolveFacilityIssue,
+  uploadIssuePhoto,
 } from '../../features/facility/facilityApi';
-import {
-  ISSUE_STATUS_LABEL,
-  MSG_FACILITY_ISSUES,
-} from '../../features/facility/facilityMessages';
+import { ISSUE_STATUS_LABEL, MSG_FACILITY_ISSUES } from '../../features/facility/facilityMessages';
 import { ISSUE_STATUSES } from '../../features/facility/types';
-import type { FacilityIssue } from '../../features/facility/types';
-import { formatDateTime } from '../../features/sprint4/labels';
+import type { FacilityIssue, IssueReportPayload } from '../../features/facility/types';
+import { formatDateTime } from '../../features/platform/format';
 import DepartmentChooser from '../../components/DepartmentChooser/DepartmentChooser';
 import { useDepartmentScope } from '../../hooks/useDepartmentScope';
 import { useFormState } from '../../hooks/useFormState';
@@ -60,7 +63,11 @@ const EMPTY_REPORT_FORM: ReportFormValues = {
   description: '',
 };
 
-/** Màn sự cố (`/co-so-vat-chat/su-co`) — lọc status, báo cáo, xử lý. */
+const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp';
+/** 5 MB — cùng ngưỡng với BE (`PhotoStorage`). */
+const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Màn sự cố (`/co-so-vat-chat/su-co`) — lọc, báo cáo, phân công, xử lý. */
 export default function FacilityIssuesPage() {
   const notify = useNotify();
   const queryClient = useQueryClient();
@@ -69,6 +76,7 @@ export default function FacilityIssuesPage() {
 
   const permissions = useAuthStore((s) => s.permissions);
   const backendRoles = useAuthStore((s) => s.backendRoles);
+  const userId = useAuthStore((s) => s.userId);
   const isOwner = isOwnerRole(backendRoles);
   // KHÔNG có `facility.issue.view` — dùng chung gate khu vực CSVC (đã gồm
   // OWNER/FACILITY_VIEW/MANAGE và alias report/resolve). FACILITY_READ chỉ cho đọc;
@@ -77,11 +85,20 @@ export default function FacilityIssuesPage() {
   const canReport = isOwner || hasAnyPermissionWithAliases(permissions, ['facility.issue.report']);
   const canResolve =
     isOwner || hasAnyPermissionWithAliases(permissions, ['facility.issue.resolve']);
+  // Người quản lý CSVC xử lý được cả việc đã phân công cho người khác (tránh tắc).
+  const canManageFacility =
+    isOwner || hasAnyPermissionWithAliases(permissions, ['facility.manage', 'FACILITY_MANAGE']);
 
   const [statusInput, setStatusInput] = useState('');
   const [status, setStatus] = useState('');
+  const [scope, setScope] = useState<'all' | 'mine'>('all');
   const [reportOpen, setReportOpen] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [assignTarget, setAssignTarget] = useState<FacilityIssue | null>(null);
+  const [assigneeId, setAssigneeId] = useState('');
+  const [assignError, setAssignError] = useState<string | null>(null);
 
   const reportForm = useFormState<ReportFormValues>(EMPTY_REPORT_FORM, {
     equipmentId: (value) =>
@@ -106,21 +123,45 @@ export default function FacilityIssuesPage() {
   }));
 
   const issuesQuery = useQuery({
-    queryKey: ['facility-issues', departmentId, status],
-    queryFn: () => fetchFacilityIssues({ departmentId, status: status || undefined }),
+    queryKey: ['facility-issues', departmentId, status, scope],
+    queryFn: () =>
+      fetchFacilityIssues({
+        departmentId,
+        status: status || undefined,
+        assignee: scope === 'mine' ? 'me' : undefined,
+      }),
     enabled: canView && Boolean(departmentId),
   });
+
+  const assigneesQuery = useQuery({
+    queryKey: ['facility-issue-assignees', departmentId],
+    queryFn: () => fetchIssueAssignees(departmentId),
+    enabled: canResolve && Boolean(departmentId) && assignTarget !== null,
+  });
+
+  const assigneeOptions = (assigneesQuery.data ?? []).map((person) => ({
+    value: person.userId,
+    label: person.fullName || MSG_FACILITY_ISSUES.UNKNOWN_PERSON,
+  }));
 
   const invalidateIssues = () => queryClient.invalidateQueries({ queryKey: ['facility-issues'] });
 
   const reportMut = useMutation({
-    mutationFn: (payload: {
-      equipmentId: string;
-      description: string;
-      photoUrl: string | null;
-    }) => reportFacilityIssue(departmentId, payload),
-    onSuccess: () => {
+    mutationFn: async ({ payload, file }: { payload: IssueReportPayload; file: File | null }) => {
+      const created = await reportFacilityIssue(departmentId, payload);
+      if (!file) return created;
+      try {
+        return await uploadIssuePhoto(departmentId, created.id, file);
+      } catch {
+        // Sự cố đã lưu; chỉ ảnh hỏng — báo riêng, không làm hỏng cả thao tác.
+        return created;
+      }
+    },
+    onSuccess: (created, variables) => {
       notify.success(MSG_FACILITY_ISSUES.REPORTED);
+      if (variables.file && !created.photoUrl) {
+        notify.error(MSG_FACILITY_ISSUES.PHOTO_UPLOAD_FAILED);
+      }
       closeReport();
       invalidateIssues();
     },
@@ -140,20 +181,66 @@ export default function FacilityIssuesPage() {
     onError: (error) => notify.error(facilityErrorMessage(error)),
   });
 
+  const assignMut = useMutation({
+    mutationFn: ({ issueId, personId }: { issueId: string; personId: string }) =>
+      assignFacilityIssue(departmentId, issueId, personId),
+    onSuccess: () => {
+      notify.success(MSG_FACILITY_ISSUES.ASSIGN_SAVED);
+      closeAssign();
+      invalidateIssues();
+    },
+    onError: (error) => {
+      const message = facilityErrorMessage(error);
+      setAssignError(message);
+      notify.error(message);
+    },
+  });
+
   function closeReport() {
     setReportOpen(false);
     setReportError(null);
+    setPhoto(null);
+    setPhotoError(null);
     reportForm.reset(EMPTY_REPORT_FORM);
   }
+
+  function closeAssign() {
+    setAssignTarget(null);
+    setAssigneeId('');
+    setAssignError(null);
+  }
+
+  const handlePhotoChange = (file: File | File[] | null) => {
+    if (Array.isArray(file)) {
+      setPhoto(file[0] ?? null);
+      return;
+    }
+    if (file && file.size > PHOTO_MAX_BYTES) {
+      setPhoto(null);
+      setPhotoError(MSG_FACILITY_ISSUES.PHOTO_TOO_LARGE);
+      return;
+    }
+    setPhotoError(null);
+    setPhoto(file);
+  };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!reportForm.validate()) return;
     reportMut.mutate({
-      equipmentId: reportForm.values.equipmentId.trim(),
-      description: reportForm.values.description.trim(),
-      photoUrl: null,
+      payload: {
+        equipmentId: reportForm.values.equipmentId.trim(),
+        description: reportForm.values.description.trim(),
+        photoUrl: null,
+      },
+      file: photo,
     });
+  };
+
+  const openAssign = (issue: FacilityIssue) => {
+    setAssignTarget(issue);
+    setAssigneeId(issue.assignedTo ?? '');
+    setAssignError(null);
   };
 
   const columns: TableColumn<IssueRow>[] = [
@@ -178,16 +265,46 @@ export default function FacilityIssuesPage() {
       ),
     },
     {
+      key: 'reportedBy',
+      header: MSG_FACILITY_ISSUES.REPORTED_BY,
+      width: pixel(170),
+      renderCell: (row) => row.reportedByName || MSG_FACILITY_ISSUES.UNKNOWN_PERSON,
+    },
+    {
+      key: 'assignedTo',
+      header: MSG_FACILITY_ISSUES.ASSIGNED_TO,
+      width: pixel(170),
+      renderCell: (row) => {
+        if (row.status === 'resolved') {
+          return row.resolvedByName || MSG_FACILITY_ISSUES.UNKNOWN_PERSON;
+        }
+        return row.assignedByName || MSG_FACILITY_ISSUES.UNASSIGNED;
+      },
+    },
+    {
       key: 'createdAt',
-      header: 'Ngày báo',
-      width: pixel(190),
+      header: MSG_FACILITY_ISSUES.REPORTED_AT,
+      width: pixel(170),
       renderCell: (row) => formatDateTime(row.createdAt),
     },
     {
       key: 'resolvedAt',
-      header: 'Ngày xử lý',
-      width: pixel(190),
+      header: MSG_FACILITY_ISSUES.RESOLVED_AT,
+      width: pixel(170),
       renderCell: (row) => formatDateTime(row.resolvedAt),
+    },
+    {
+      key: 'photo',
+      header: MSG_FACILITY_ISSUES.PHOTO,
+      width: pixel(120),
+      renderCell: (row) =>
+        row.photoUrl ? (
+          <a href={row.photoUrl} target="_blank" rel="noopener noreferrer">
+            {MSG_FACILITY_ISSUES.PHOTO_VIEW}
+          </a>
+        ) : (
+          '—'
+        ),
     },
   ];
 
@@ -195,19 +312,32 @@ export default function FacilityIssuesPage() {
     columns.push({
       key: 'actions',
       header: MSG_FACILITY_ISSUES.ACTIONS,
-      width: pixel(190),
-      renderCell: (row) => (
-        <HStack gap={2}>
-          <Button
-            variant="ghost"
-            size="sm"
-            label={MSG_FACILITY_ISSUES.RESOLVE}
-            aria-label={MSG_FACILITY_ISSUES.RESOLVE}
-            isDisabled={row.status === 'resolved' || resolveMut.isPending}
-            onClick={() => resolveMut.mutate(row.id)}
-          />
-        </HStack>
-      ),
+      width: pixel(250),
+      renderCell: (row) => {
+        const resolved = row.status === 'resolved';
+        const assignedToOther =
+          !resolved && !canManageFacility && Boolean(row.assignedTo) && row.assignedTo !== userId;
+        return (
+          <HStack gap={2}>
+            <Button
+              variant="ghost"
+              size="sm"
+              label={MSG_FACILITY_ISSUES.ASSIGN}
+              aria-label={`${MSG_FACILITY_ISSUES.ASSIGN}: ${row.equipmentName ?? ''}`}
+              isDisabled={resolved || assignMut.isPending}
+              onClick={() => openAssign(row)}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              label={MSG_FACILITY_ISSUES.RESOLVE}
+              aria-label={MSG_FACILITY_ISSUES.RESOLVE}
+              isDisabled={resolved || assignedToOther || resolveMut.isPending}
+              onClick={() => resolveMut.mutate(row.id)}
+            />
+          </HStack>
+        );
+      },
     });
   }
 
@@ -248,6 +378,8 @@ export default function FacilityIssuesPage() {
                 label={MSG_FACILITY_ISSUES.ADD}
                 onClick={() => {
                   setReportError(null);
+                  setPhoto(null);
+                  setPhotoError(null);
                   reportForm.reset(EMPTY_REPORT_FORM);
                   setReportOpen(true);
                 }}
@@ -271,41 +403,55 @@ export default function FacilityIssuesPage() {
             role="status"
           />
         )
-      ) : issuesQuery.isError ? (
-        <Banner
-          status="error"
-          title={MSG_FACILITY_ISSUES.LOAD_ERROR}
-          description={facilityErrorMessage(issuesQuery.error)}
-          collapsible={false}
-          role="alert"
-          endContent={
-            <Button
-              variant="secondary"
-              size="sm"
-              label={MSG_FACILITY_ISSUES.RETRY}
-              onClick={() => issuesQuery.refetch()}
-            />
-          }
-        />
-      ) : issuesQuery.isLoading ? (
-        <PageLoading />
       ) : (
-        <Table<IssueRow>
-          data={(issuesQuery.data ?? []) as IssueRow[]}
-          columns={columns}
-          idKey="id"
-          hasHover
-          textOverflow="truncate"
-          emptyState={
-            <EmptyState
-              description={MSG_FACILITY_ISSUES.EMPTY}
-              action={
-                canReport ? { label: MSG_FACILITY_ISSUES.ADD, onClick: () => setReportOpen(true) } : undefined
+        <>
+          <SegmentedControl
+            value={scope}
+            onChange={(value) => setScope(value === 'mine' ? 'mine' : 'all')}
+            label={MSG_FACILITY_ISSUES.STATUS}
+          >
+            <SegmentedControlItem value="all" label={MSG_FACILITY_ISSUES.ALL_WORK} />
+            <SegmentedControlItem value="mine" label={MSG_FACILITY_ISSUES.MY_WORK} />
+          </SegmentedControl>
+          {issuesQuery.isError ? (
+            <Banner
+              status="error"
+              title={MSG_FACILITY_ISSUES.LOAD_ERROR}
+              description={facilityErrorMessage(issuesQuery.error)}
+              collapsible={false}
+              role="alert"
+              endContent={
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  label={MSG_FACILITY_ISSUES.RETRY}
+                  onClick={() => issuesQuery.refetch()}
+                />
               }
-              compact
             />
-          }
-        />
+          ) : issuesQuery.isLoading ? (
+            <PageLoading />
+          ) : (
+            <Table<IssueRow>
+              data={(issuesQuery.data ?? []) as IssueRow[]}
+              columns={columns}
+              idKey="id"
+              hasHover
+              textOverflow="truncate"
+              emptyState={
+                <EmptyState
+                  description={MSG_FACILITY_ISSUES.EMPTY}
+                  action={
+                    canReport
+                      ? { label: MSG_FACILITY_ISSUES.ADD, onClick: () => setReportOpen(true) }
+                      : undefined
+                  }
+                  compact
+                />
+              }
+            />
+          )}
+        </>
       )}
 
       <Dialog
@@ -382,6 +528,17 @@ export default function FacilityIssuesPage() {
                     : undefined
                 }
               />
+              <FileInput
+                label={MSG_FACILITY_ISSUES.PHOTO_PICK}
+                description={MSG_FACILITY_ISSUES.PHOTO_HINT}
+                accept={PHOTO_ACCEPT}
+                maxSize={PHOTO_MAX_BYTES}
+                maxFiles={1}
+                value={photo}
+                onChange={handlePhotoChange}
+                isDisabled={reportMut.isPending}
+                status={photoError ? { type: 'error', message: photoError } : undefined}
+              />
               <HStack justify="end" gap={2}>
                 <Button
                   type="button"
@@ -400,6 +557,87 @@ export default function FacilityIssuesPage() {
               </HStack>
             </VStack>
           </form>
+        ) : null}
+      </Dialog>
+
+      <Dialog
+        isOpen={assignTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) closeAssign();
+        }}
+        purpose="form"
+        width={560}
+      >
+        <DialogHeader
+          title={MSG_FACILITY_ISSUES.ASSIGN_TITLE}
+          onOpenChange={(open) => {
+            if (!open) closeAssign();
+          }}
+        />
+        {assignTarget ? (
+          <VStack gap={4} style={{ marginTop: 'var(--spacing-4)' }}>
+            {assignError ? (
+              <Banner status="error" title={assignError} collapsible={false} role="alert" />
+            ) : null}
+            <Text type="supporting">{MSG_FACILITY_ISSUES.ASSIGN_HINT}</Text>
+            {assigneesQuery.isError ? (
+              <Banner
+                status="error"
+                title={MSG_FACILITY_ISSUES.ASSIGN_LOAD_ERROR}
+                description={facilityErrorMessage(assigneesQuery.error)}
+                collapsible={false}
+                role="alert"
+                endContent={
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    label={MSG_FACILITY_ISSUES.RETRY}
+                    onClick={() => assigneesQuery.refetch()}
+                  />
+                }
+              />
+            ) : assigneesQuery.isLoading ? (
+              <PageLoading />
+            ) : assigneeOptions.length === 0 ? (
+              <Banner
+                status="warning"
+                title={MSG_FACILITY_ISSUES.ASSIGN_NO_PEOPLE}
+                collapsible={false}
+                role="status"
+              />
+            ) : (
+              <Selector
+                label={MSG_FACILITY_ISSUES.ASSIGNED_TO}
+                options={assigneeOptions}
+                value={assigneeId || undefined}
+                onChange={(value) => setAssigneeId(value ?? '')}
+                isDisabled={assignMut.isPending}
+              />
+            )}
+            <HStack justify="end" gap={2}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                label={MSG_FACILITY_ISSUES.CANCEL}
+                onClick={closeAssign}
+              />
+              <Button
+                type="button"
+                variant="primary"
+                size="lg"
+                label={MSG_FACILITY_ISSUES.ASSIGN}
+                isDisabled={!assigneeId || assignMut.isPending}
+                isLoading={assignMut.isPending}
+                onClick={() => {
+                  if (assignTarget && assigneeId) {
+                    assignMut.mutate({ issueId: assignTarget.id, personId: assigneeId });
+                  }
+                }}
+              />
+            </HStack>
+          </VStack>
         ) : null}
       </Dialog>
     </Stack>
