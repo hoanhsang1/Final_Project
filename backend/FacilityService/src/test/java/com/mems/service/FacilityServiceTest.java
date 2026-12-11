@@ -1,7 +1,11 @@
 package com.mems.service;
 
+import com.mems.client.PeopleDirectoryClient;
+import com.mems.client.ScheduleLookupClient;
+import com.mems.dto.EquipmentHistoryResponse;
 import com.mems.dto.EquipmentRequest;
 import com.mems.dto.EquipmentResponse;
+import com.mems.dto.FacilityAssigneeResponse;
 import com.mems.dto.InternalRoomResponse;
 import com.mems.dto.IssueReportRequest;
 import com.mems.dto.IssueResponse;
@@ -18,17 +22,20 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.JdbcTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @JdbcTest
 class FacilityServiceTest {
@@ -37,11 +44,19 @@ class FacilityServiceTest {
 
     private FacilityService service;
     private OutboxEventRepository outbox;
+    private PeopleDirectoryClient people;
+    private ScheduleLookupClient schedules;
 
     @BeforeEach
     void setUp() {
         outbox = mock(OutboxEventRepository.class);
-        service = new FacilityService(jdbc, outbox);
+        people = mock(PeopleDirectoryClient.class);
+        schedules = mock(ScheduleLookupClient.class);
+        when(people.names(anyString(), anyCollection())).thenReturn(Map.of());
+        when(people.facilityResolvers(anyString(), anyString())).thenReturn(List.of());
+        when(people.studentClasses(anyString(), anyString())).thenReturn(List.of());
+        when(schedules.classRooms(anyString(), anyCollection())).thenReturn(List.of());
+        service = new FacilityService(jdbc, outbox, people, schedules);
     }
 
     private RoomResponse room(String code) {
@@ -225,5 +240,142 @@ class FacilityServiceTest {
         assertThat(service.internalRooms("org-1", "dept-1"))
             .extracting(InternalRoomResponse::code)
             .containsExactly("R1");
+    }
+
+    @Test
+    @DisplayName("Tìm/lọc thiết bị theo tên, mã, trạng thái và phòng")
+    void filtersEquipment() {
+        RoomResponse room = room("R1");
+        EquipmentResponse projector = service.createEquipment("org-1", "dept-1",
+            new EquipmentRequest("EQ-1", "Máy chiếu", "projector", room.id(), "in_use", null));
+        service.createEquipment("org-1", "dept-1",
+            new EquipmentRequest("EQ-2", "Quạt trần", "fan", room.id(), "broken", null));
+
+        assertThat(service.listEquipment("org-1", "dept-1", "máy", null, null, false))
+            .extracting(EquipmentResponse::assetCode).containsExactly("EQ-1");
+        assertThat(service.listEquipment("org-1", "dept-1", "eq-2", null, null, false))
+            .extracting(EquipmentResponse::name).containsExactly("Quạt trần");
+        assertThat(service.listEquipment("org-1", "dept-1", null, "broken", null, false))
+            .extracting(EquipmentResponse::assetCode).containsExactly("EQ-2");
+        assertThat(service.listEquipment("org-1", "dept-1", null, null, room.id(), false))
+            .extracting(EquipmentResponse::id).containsExactlyInAnyOrder(projector.id(),
+                service.listEquipment("org-1", "dept-1", "eq-2", null, null, false).get(0).id());
+    }
+
+    @Test
+    @DisplayName("Vô hiệu hoá ẩn thiết bị khỏi danh sách; includeDeleted + khôi phục hiện lại")
+    void disableAndRestoreEquipment() {
+        RoomResponse room = room("R1");
+        EquipmentResponse equipment = service.createEquipment("org-1", "dept-1",
+            new EquipmentRequest("EQ-1", "Máy chiếu", "projector", room.id(), "in_use", null));
+
+        service.deleteEquipment("org-1", "dept-1", equipment.id());
+
+        assertThat(service.listEquipment("org-1", "dept-1"))
+            .extracting(EquipmentResponse::id).doesNotContain(equipment.id());
+        assertThat(service.listEquipment("org-1", "dept-1", null, null, null, true))
+            .extracting(EquipmentResponse::id).contains(equipment.id());
+
+        EquipmentResponse restored = service.restoreEquipment("org-1", "dept-1", equipment.id(), "user-9");
+        assertThat(restored.deletedAt()).isNull();
+        assertThat(service.listEquipment("org-1", "dept-1"))
+            .extracting(EquipmentResponse::id).contains(equipment.id());
+    }
+
+    @Test
+    @DisplayName("Lịch sử trạng thái có người đổi, lý do tiếng Việt (kể cả dữ liệu cũ tiếng Anh)")
+    void equipmentHistoryShowsVietnameseReasonAndChangedBy() {
+        RoomResponse room = room("R1");
+        EquipmentResponse equipment = service.createEquipment("org-1", "dept-1",
+            new EquipmentRequest("EQ-1", "Máy chiếu", "projector", room.id(), "in_use", null));
+        service.updateEquipment("org-1", "dept-1", equipment.id(),
+            new EquipmentRequest("EQ-1", "Máy chiếu", "projector", room.id(), "maintenance", null),
+            "user-9");
+        jdbc.update("""
+            INSERT INTO equipment_status_log(id,equipment_id,changed_by,old_status,new_status,reason,changed_at)
+            VALUES ('log-old','%s','user-8','in_use','broken','Issue reported',CURRENT_TIMESTAMP)
+            """.formatted(equipment.id()));
+        when(people.names(eq("org-1"), anyCollection()))
+            .thenReturn(Map.of("user-9", "Nguyễn Văn A", "user-8", "Trần Thị B"));
+
+        List<EquipmentHistoryResponse> history =
+            service.equipmentHistory("org-1", "dept-1", equipment.id());
+
+        assertThat(history).hasSize(2);
+        assertThat(history).extracting(EquipmentHistoryResponse::reason)
+            .containsExactlyInAnyOrder("Cập nhật bởi quản lý cơ sở vật chất", "Báo sự cố");
+        assertThat(history).extracting(EquipmentHistoryResponse::changedByName)
+            .containsExactlyInAnyOrder("Nguyễn Văn A", "Trần Thị B");
+    }
+
+    @Test
+    @DisplayName("Chỉ người được phân công hoặc quản lý CSVC mới bấm xử lý được")
+    void onlyAssigneeOrManagerCanResolve() {
+        RoomResponse room = room("R1");
+        EquipmentResponse equipment = service.createEquipment("org-1", "dept-1",
+            new EquipmentRequest("EQ-1", "Máy chiếu", "projector", room.id(), "in_use", null));
+        IssueResponse issue = service.reportIssue("org-1", "dept-1", "user-1",
+            new IssueReportRequest(equipment.id(), "Hỏng", null));
+        when(people.facilityResolvers("org-1", "dept-1"))
+            .thenReturn(List.of(new FacilityAssigneeResponse("user-2", "Người xử lý")));
+
+        IssueResponse assigned = service.assignIssue("org-1", "dept-1", issue.id(), "user-2");
+        assertThat(assigned.assignedTo()).isEqualTo("user-2");
+
+        assertThatThrownBy(() -> service.resolveIssue("org-1", "dept-1", "user-3", issue.id(), false))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("NOT_ASSIGNED_TO_ISSUE"));
+
+        IssueResponse resolved = service.resolveIssue("org-1", "dept-1", "user-2", issue.id(), false);
+        assertThat(resolved.status()).isEqualTo("resolved");
+        assertThat(resolved.resolvedBy()).isEqualTo("user-2");
+    }
+
+    @Test
+    @DisplayName("Quản lý CSVC xử lý được sự cố đã phân công cho người khác")
+    void managerCanResolveSomeoneElsesIssue() {
+        RoomResponse room = room("R1");
+        EquipmentResponse equipment = service.createEquipment("org-1", "dept-1",
+            new EquipmentRequest("EQ-1", "Máy chiếu", "projector", room.id(), "in_use", null));
+        IssueResponse issue = service.reportIssue("org-1", "dept-1", "user-1",
+            new IssueReportRequest(equipment.id(), "Hỏng", null));
+        when(people.facilityResolvers("org-1", "dept-1"))
+            .thenReturn(List.of(new FacilityAssigneeResponse("user-2", "Người xử lý")));
+        service.assignIssue("org-1", "dept-1", issue.id(), "user-2");
+
+        IssueResponse resolved = service.resolveIssue("org-1", "dept-1", "manager-9", issue.id(), true);
+        assertThat(resolved.status()).isEqualTo("resolved");
+        assertThat(resolved.resolvedBy()).isEqualTo("manager-9");
+    }
+
+    @Test
+    @DisplayName("Học sinh chỉ thấy phòng/thiết bị của lớp mình và sự cố do mình báo")
+    void studentSeesOnlyOwnClassRoomsAndIssues() {
+        RoomResponse room = room("R1");
+        RoomResponse otherRoom = room("R2");
+        EquipmentResponse equipment = service.createEquipment("org-1", "dept-1",
+            new EquipmentRequest("EQ-1", "Máy chiếu", "projector", room.id(), "in_use", null));
+        EquipmentResponse otherEquipment = service.createEquipment("org-1", "dept-1",
+            new EquipmentRequest("EQ-2", "Quạt", "fan", otherRoom.id(), "in_use", null));
+        when(people.studentClasses("org-1", "student-1")).thenReturn(List.of("class-1"));
+        when(schedules.classRooms("org-1", List.of("class-1"))).thenReturn(List.of(room.id()));
+
+        assertThat(service.myRooms("org-1", "student-1"))
+            .extracting(RoomResponse::id).containsExactly(room.id());
+        assertThat(service.myEquipment("org-1", "student-1", null))
+            .extracting(EquipmentResponse::id).containsExactly(equipment.id());
+        assertThatThrownBy(() -> service.myEquipment("org-1", "student-1", otherRoom.id()))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("FORBIDDEN"));
+        assertThatThrownBy(() -> service.reportMyIssue("org-1", "student-1",
+            new IssueReportRequest(otherEquipment.id(), "Hỏng", null)))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("EQUIPMENT_NOT_FOUND"));
+
+        IssueResponse issue = service.reportMyIssue("org-1", "student-1",
+            new IssueReportRequest(equipment.id(), "Không lên nguồn", null));
+        assertThat(service.myIssues("org-1", "student-1"))
+            .extracting(IssueResponse::id).contains(issue.id());
+        assertThat(service.myIssues("org-1", "student-2")).isEmpty();
     }
 }

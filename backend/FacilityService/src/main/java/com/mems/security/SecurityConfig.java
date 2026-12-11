@@ -30,7 +30,9 @@ public class SecurityConfig {
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/internal/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
+                .requestMatchers("/facility-files/**").permitAll()
                 .requestMatchers("/departments/*/facilities", "/departments/*/facilities/**").authenticated()
+                .requestMatchers("/my/facility-issues", "/my/facility-issues/**").authenticated()
                 .requestMatchers("/outbox/**").authenticated()
                 .anyRequest().denyAll())
             .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(jwt -> {

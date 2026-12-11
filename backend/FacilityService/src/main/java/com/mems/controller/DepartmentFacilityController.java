@@ -4,11 +4,13 @@ import com.mems.dto.*;
 import com.mems.security.Actor;
 import com.mems.security.OrganizationModuleGuard;
 import com.mems.service.FacilityService;
+import com.mems.service.PhotoStorage;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Set;
@@ -34,14 +36,17 @@ public class DepartmentFacilityController {
         Set.of("facility.issue.resolve", "facility.issue.report", "facility.equipment.view", "facility.manage");
     private static final Set<String> ISSUE_REPORT = Set.of("facility.issue.report", "facility.manage");
     private static final Set<String> ISSUE_RESOLVE = Set.of("facility.issue.resolve", "facility.manage");
+    private static final Set<String> FACILITY_MANAGE = Set.of("facility.manage");
 
     private final FacilityService facilities;
+    private final PhotoStorage photos;
     private final Actor actor;
     private final OrganizationModuleGuard modules;
 
-    public DepartmentFacilityController(FacilityService facilities, Actor actor,
+    public DepartmentFacilityController(FacilityService facilities, PhotoStorage photos, Actor actor,
                                        OrganizationModuleGuard modules) {
         this.facilities = facilities;
+        this.photos = photos;
         this.actor = actor;
         this.modules = modules;
     }
@@ -88,9 +93,13 @@ public class DepartmentFacilityController {
     // -------------------------------------------------------------- equipment
 
     @GetMapping("/equipment")
-    public List<EquipmentResponse> equipment(@PathVariable String departmentId) {
+    public List<EquipmentResponse> equipment(@PathVariable String departmentId,
+                                             @RequestParam(required = false) String q,
+                                             @RequestParam(required = false) String status,
+                                             @RequestParam(required = false) String roomId,
+                                             @RequestParam(defaultValue = "false") boolean includeDeleted) {
         authorizeRead(EQUIPMENT_VIEW, departmentId);
-        return facilities.listEquipment(actor.orgId(), departmentId);
+        return facilities.listEquipment(actor.orgId(), departmentId, q, status, roomId, includeDeleted);
     }
 
     @PostMapping("/equipment")
@@ -117,13 +126,31 @@ public class DepartmentFacilityController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Khôi phục thiết bị đã vô hiệu hoá (BR-04: dữ liệu đã phát sinh không xoá cứng). */
+    @PostMapping("/equipment/{equipmentId}/restore")
+    public EquipmentResponse restoreEquipment(@PathVariable String departmentId,
+                                              @PathVariable String equipmentId) {
+        authorize(EQUIPMENT_UPDATE, departmentId);
+        return facilities.restoreEquipment(actor.orgId(), departmentId, equipmentId, actor.userId());
+    }
+
+    /** Lịch sử trạng thái: ai đổi, từ đâu sang đâu, khi nào, vì sao. */
+    @GetMapping("/equipment/{equipmentId}/history")
+    public List<EquipmentHistoryResponse> equipmentHistory(@PathVariable String departmentId,
+                                                           @PathVariable String equipmentId) {
+        authorizeRead(EQUIPMENT_VIEW, departmentId);
+        return facilities.equipmentHistory(actor.orgId(), departmentId, equipmentId);
+    }
+
     // ----------------------------------------------------------------- issues
 
     @GetMapping("/issues")
     public List<IssueResponse> issues(@PathVariable String departmentId,
-                                      @RequestParam(required = false) String status) {
+                                      @RequestParam(required = false) String status,
+                                      @RequestParam(required = false) String assignee) {
         authorizeRead(ISSUE_VIEW, departmentId);
-        return facilities.listIssues(actor.orgId(), departmentId, status);
+        String assignedTo = "me".equals(assignee) ? actor.userId() : assignee;
+        return facilities.listIssues(actor.orgId(), departmentId, status, assignedTo);
     }
 
     @PostMapping("/issues")
@@ -134,10 +161,34 @@ public class DepartmentFacilityController {
             .body(facilities.reportIssue(actor.orgId(), departmentId, actor.userId(), request));
     }
 
+    /** Người có quyền xử lý sự cố trong phòng ban, dùng cho ô chọn "phân công". */
+    @GetMapping("/issue-assignees")
+    public List<FacilityAssigneeResponse> issueAssignees(@PathVariable String departmentId) {
+        authorizeRead(ISSUE_RESOLVE, departmentId);
+        return facilities.issueAssignees(actor.orgId(), departmentId);
+    }
+
+    @PostMapping("/issues/{issueId}/assign")
+    public IssueResponse assignIssue(@PathVariable String departmentId, @PathVariable String issueId,
+                                     @Valid @RequestBody AssignIssueRequest request) {
+        authorize(ISSUE_RESOLVE, departmentId);
+        return facilities.assignIssue(actor.orgId(), departmentId, issueId, request.userId());
+    }
+
     @PostMapping("/issues/{issueId}/resolve")
     public IssueResponse resolveIssue(@PathVariable String departmentId, @PathVariable String issueId) {
         authorize(ISSUE_RESOLVE, departmentId);
-        return facilities.resolveIssue(actor.orgId(), departmentId, actor.userId(), issueId);
+        boolean canManage = actor.hasAnyPermissionIn(FACILITY_MANAGE, departmentId);
+        return facilities.resolveIssue(actor.orgId(), departmentId, actor.userId(), issueId, canManage);
+    }
+
+    /** Tải 1 ảnh cho sự cố (JPG/PNG/WEBP ≤ 5 MB). */
+    @PostMapping("/issues/{issueId}/photo")
+    public IssueResponse uploadPhoto(@PathVariable String departmentId, @PathVariable String issueId,
+                                     @RequestParam("file") MultipartFile file) {
+        authorize(ISSUE_REPORT, departmentId);
+        String url = photos.save(file);
+        return facilities.attachPhoto(actor.orgId(), departmentId, issueId, url);
     }
 
     private void authorize(Set<String> codes, String departmentId) {

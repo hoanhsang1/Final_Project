@@ -17,7 +17,16 @@ public enum ErrorCode {
     EQUIPMENT_NOT_FOUND(4105, HttpStatus.NOT_FOUND, "Equipment not found"),
     ISSUE_NOT_FOUND(4106, HttpStatus.NOT_FOUND, "Facility issue not found"),
     ISSUE_ALREADY_RESOLVED(4107, HttpStatus.CONFLICT, "Facility issue is already resolved"),
-    INVALID_ROOM_TYPE(4108, HttpStatus.BAD_REQUEST, "Invalid room type");
+    INVALID_ROOM_TYPE(4108, HttpStatus.BAD_REQUEST, "Invalid room type"),
+    ASSIGNEE_NOT_FOUND(4109, HttpStatus.NOT_FOUND, "Selected assignee cannot resolve facility issues"),
+    NOT_ASSIGNED_TO_ISSUE(4110, HttpStatus.FORBIDDEN,
+        "Only the assigned person or a facility manager can resolve this issue"),
+    INVALID_PHOTO_TYPE(4111, HttpStatus.BAD_REQUEST,
+        "Photo must be a JPG, PNG or WEBP image"),
+    PHOTO_TOO_LARGE(4112, HttpStatus.BAD_REQUEST, "Photo must not exceed 5 MB"),
+    PHOTO_NOT_FOUND(4113, HttpStatus.NOT_FOUND, "Photo not found"),
+    PEOPLE_UNAVAILABLE(4114, HttpStatus.SERVICE_UNAVAILABLE, "People service is unavailable"),
+    SCHEDULE_UNAVAILABLE(4115, HttpStatus.SERVICE_UNAVAILABLE, "Schedule service is unavailable");
 
     private final int code;
     private final HttpStatus status;

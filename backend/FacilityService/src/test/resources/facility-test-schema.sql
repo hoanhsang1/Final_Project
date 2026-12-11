@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS equipment (
 );
 CREATE TABLE IF NOT EXISTS incident_report (
  id VARCHAR(36) PRIMARY KEY,org_id VARCHAR(36),equipment_id VARCHAR(36),reported_by VARCHAR(36),
+ assigned_to VARCHAR(36),assigned_at TIMESTAMP,resolved_by VARCHAR(36),
  description VARCHAR(2000),photo_url VARCHAR(500),status VARCHAR(20),
  resolved_at TIMESTAMP,created_at TIMESTAMP,updated_at TIMESTAMP
 );

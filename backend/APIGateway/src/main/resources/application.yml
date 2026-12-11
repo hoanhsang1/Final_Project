@@ -221,3 +221,18 @@ spring:
             - Path=/api/departments/*/facilities/**,/api/departments/*/facilities
           filters:
             - StripPrefix=1
+
+        - id: facility-student-api
+          uri: ${FACILITY_SERVICE_URL:http://localhost:8084}
+          predicates:
+            - Path=/api/my/facility-issues/**,/api/my/facility-issues
+          filters:
+            - StripPrefix=1
+
+        # Ảnh sự cố công khai theo tên UUID; gateway chỉ chuyển tiếp, service tự chặn tên lạ.
+        - id: facility-files
+          uri: ${FACILITY_SERVICE_URL:http://localhost:8084}
+          predicates:
+            - Path=/api/facility-files/**
+          filters:
+            - StripPrefix=1
