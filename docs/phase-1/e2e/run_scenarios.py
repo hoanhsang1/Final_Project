@@ -30,7 +30,8 @@ R1, R2, R3, R4, R5, R6, R7 = (
 S_TOAN, S_VAN, S_LY, S_ANH, S_TIN, S_SU = (
     f"eeeeeeee-5555-4555-8555-00000000000{i}" for i in range(1, 7))
 T1, T2, T3, T4 = (f"eeeeeeee-aaaa-4aaa-8aaa-aaaaaaaaaa{i}" for i in (11, 12, 13, 14))
-SEED_SESSIONS = [f"eeeeeeee-1234-4abc-9def-00000000000{i}" for i in range(1, 6)]
+# 1..5: 3 buoi 10O + 2 buoi 10D; 6: buoi 10A trong R2 (cho man hoc sinh bao su co).
+SEED_SESSIONS = [f"eeeeeeee-1234-4abc-9def-00000000000{i}" for i in range(1, 7)]
 
 
 def env_val(key):
@@ -160,7 +161,7 @@ def t1(tok):
     # seed-e2e.sql nạp 8 account e2e_*: 1 owner + 4 GV + 1 HS + owner org2 + e2e_giao_vu.
     expected = {"identity.org": 2, "identity.account": 8, "people.teacher": 4, "people.student": 95,
                 "people.class": 10, "people.class_subject": 12, "people.class_student": 95,
-                "facility.classroom": 7, "schedule.time_slot": 6, "schedule.session": 5}
+                "facility.classroom": 7, "schedule.time_slot": 6, "schedule.session": 6}
     got = {}
     for row in sql("""
         SELECT 'identity.org', COUNT(*) FROM mems_e2e_identity_db.organization WHERE id LIKE 'eeeeeeee-0000-4000-8000-%'
@@ -181,8 +182,10 @@ def t1(tok):
 
 def t2(tok):
     st, d = draft(tok, [CA], "2026-11-30", "2026-12-13", "t02-draft-10A.json")
-    ok = st == 201 and d["totalItems"] == 6 and d["unscheduledCount"] == 0 and d["exceptionCount"] == 0
-    check("T2", "nhap 10A du 6 buoi, khong loi", ok,
+    # 10A đã có 1 buổi Toán trong seed (phòng R2, cho màn học sinh báo sự cố)
+    # nên kế hoạch chỉ cần sinh thêm 5 buổi: 1 Toán + 2 Văn + 2 Lý.
+    ok = st == 201 and d["totalItems"] == 5 and d["unscheduledCount"] == 0 and d["exceptionCount"] == 0
+    check("T2", "nhap 10A sinh 5 buoi moi (1 buoi Toan da co trong seed)", ok,
           f"status={st} items={d.get('totalItems')} unsched={d.get('unscheduledCount')} exc={d.get('exceptionCount')}")
     items = items_of(tok, d)
     bad = conflicts(items)
@@ -190,7 +193,7 @@ def t2(tok):
     per = {}
     for it in items:
         per[it["subjectName"]] = per.get(it["subjectName"], 0) + 1
-    check("T2", "3 mon x 2 tuan", per == {"Toan": 2, "Van": 2, "Ly": 2}, f"per_subject={per}")
+    check("T2", "1 Toan (da co 1) + 2 Van + 2 Ly", per == {"Toan": 1, "Van": 2, "Ly": 2}, f"per_subject={per}")
     return d
 
 
@@ -274,11 +277,12 @@ def t14(tok):
 def t3(tok, owner, d_a):
     st, conf = api("POST", f"/api/departments/{DEPT}/schedules/drafts/{d_a['id']}/confirm", owner)
     save("t03-confirm-10A.json", {"status": st, "body": conf})
-    check("T3", "xac nhan nhap 10A tao 6 buoi", st == 200 and conf["created"] == 6 and not conf["failed"],
+    check("T3", "xac nhan nhap 10A tao 5 buoi moi", st == 200 and conf["created"] == 5 and not conf["failed"],
           f"status={st} created={conf.get('created')} failed={conf.get('failed')}")
     n = int(one(f"SELECT COUNT(*) FROM mems_e2e_schedule_db.session WHERE class_id='{CA}' "
                 "AND deleted_at IS NULL AND status<>'cancelled'"))
-    check("T3", "DB co dung 6 buoi cua 10A", n == 6, f"sessions={n}")
+    # 5 buoi vua tao + 1 buoi co san trong seed (phong R2) = 6.
+    check("T3", "DB co dung 6 buoi cua 10A (5 moi + 1 seed)", n == 6, f"sessions={n}")
 
     st, lst = api("GET", f"/api/departments/{DEPT}/schedules?classId={CA}", owner)
     save("t03-list-10A.json", {"status": st, "body": lst})
@@ -289,7 +293,7 @@ def t3(tok, owner, d_a):
     st, mine = api("GET", "/api/schedules/me", tt)
     save("t03-me-teacher1.json", {"status": st, "body": mine})
     own = [s for s in mine if s.get("teacherId") == T1] if isinstance(mine, list) else []
-    check("T3", "GV1 thay 2 buoi cua minh (/schedules/me)", st == 200 and len(own) == 2,
+    check("T3", "GV1 thay 1 buoi Toan moi (/schedules/me)", st == 200 and len(own) == 1,
           f"status={st} teacher_rows={len(own)}")
 
     ts = login("e2e_student")

@@ -294,6 +294,12 @@ INSERT INTO mems_e2e_facility_db.computer_room(classroom_id,machine_count,spec_d
  (@r7,40,'E2E lab 2','Eclipse, MySQL')
 ON DUPLICATE KEY UPDATE machine_count=VALUES(machine_count);
 
+-- Thiet bi trong R2 (phong cua lop 10A). Can cho luong hoc sinh bao su co:
+-- hoc sinh chi thay thiet bi trong phong hoc cua lop minh.
+INSERT INTO mems_e2e_facility_db.equipment(id,org_id,room_id,asset_code,name,equipment_type,status,department_id) VALUES
+ ('eeeeeeee-6666-4666-8666-0000000000e1',@org1,@r2,'R2-TB1','Quat tran phong R2','fan','in_use',@dept1)
+ON DUPLICATE KEY UPDATE room_id=VALUES(room_id), name=VALUES(name), status='in_use', deleted_at=NULL;
+
 -- =====================================================================
 -- 4) SCHEDULE - tiet hoc, lop mirror, buoi hoc co san
 -- =====================================================================
@@ -315,6 +321,7 @@ ON DUPLICATE KEY UPDATE start_time=VALUES(start_time), end_time=VALUES(end_time)
 
 -- Lop mirror (Schedule) cho cac lop co buoi hoc that truoc khi dung API
 INSERT INTO mems_e2e_schedule_db.class(id,org_id,code,name,subject,max_size,start_date,end_date,status) VALUES
+ (@cA,@org1,'10A','Lop 10A','Toan',40,'2026-11-30','2027-01-31','ongoing'),
  (@cD,@org1,'10D','Lop 10D','Su',40,'2026-11-30','2027-01-31','ongoing'),
  (@cO,@org1,'10O','Lop 10O',NULL,40,'2026-11-24','2027-01-31','ongoing')
 ON DUPLICATE KEY UPDATE name=VALUES(name), status='ongoing';
@@ -325,6 +332,12 @@ INSERT INTO mems_e2e_schedule_db.session(id,class_id,department_id,teacher_id,ro
  ('eeeeeeee-1234-4abc-9def-000000000002',@cO,@dept1,@t4,@r1,'2026-12-03 09:15:00','2026-12-03 10:45:00','scheduled','Giao vien 4','R1',NULL,NULL),
  ('eeeeeeee-1234-4abc-9def-000000000003',@cO,@dept1,@t4,@r1,'2026-12-03 10:55:00','2026-12-03 12:25:00','scheduled','Giao vien 4','R1',NULL,NULL)
 ON DUPLICATE KEY UPDATE start_time=VALUES(start_time), end_time=VALUES(end_time), status='scheduled';
+
+-- Buoi hoc that co san cua 10A trong R2 (2027-01-04): de man hoc sinh bao su co
+-- co phong va thiet bi. Ngay nay khong trung lich 10O/10D o tren.
+INSERT INTO mems_e2e_schedule_db.session(id,class_id,department_id,teacher_id,room_id,start_time,end_time,status,teacher_name,room_code,subject_name,subject_id) VALUES
+ ('eeeeeeee-1234-4abc-9def-000000000006',@cA,@dept1,@t4,@r2,'2027-01-04 07:30:00','2027-01-04 09:00:00','scheduled','Giao vien 4','R2','Toan',@sTOAN)
+ON DUPLICATE KEY UPDATE start_time=VALUES(start_time), end_time=VALUES(end_time), room_id=VALUES(room_id), status='scheduled';
 
 -- Buoi hoc that co san cua 10D (mon Su): du 2/2 -> T14 khong sinh yeu cau moi
 INSERT INTO mems_e2e_schedule_db.session(id,class_id,department_id,teacher_id,room_id,start_time,end_time,status,teacher_name,room_code,subject_name,subject_id) VALUES

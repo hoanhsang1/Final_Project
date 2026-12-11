@@ -40,7 +40,7 @@ Mật khẩu tất cả: **`Sample@123456`** (lấy đúng hash của `sample_ow
 
 | Lớp | Môn / kế hoạch | Dùng để test |
 |---|---|---|
-| 10A | Toán 2, Văn 2, Lý 2 | T2/T3: tạo nháp 6 buổi, xác nhận, xem lịch |
+| 10A | Toán 2, Văn 2, Lý 2 | T2/T3: tạo nháp **5 buổi mới** (đã có 1 buổi Toán trong seed), xác nhận, xem lịch; lớp có **6 buổi** |
 | 10B | Toán 2, Anh 1 | T4: Anh báo "Không có giáo viên đủ điều kiện", Toán vẫn xếp |
 | 10C | Sử 1 | T6/T7/T8/T9/T12 |
 | 10D | Sử 2 — **đã có 2 buổi thật** | T14: không sinh yêu cầu mới; BE trả 400 "không còn buổi cần xếp" — **PASS 07/12** |
@@ -96,7 +96,9 @@ VITE_API_TARGET=http://127.0.0.1:9080 npm run dev
 
 `bootstrap-e2e.sh` xoá 8 schema (live + e2e) rồi dựng lại từ đầu: DDL `01…05` + `db.sql`, migration
 53/55–59, clone `mems_e2e_*`, bù bảng/cột còn thiếu, seed + fixture. Chạy xong phải thấy
-2 org / 9 account / 10 lớp / 95 HS / 12 `class_subject` / 7 phòng / 6 tiết / 5 buổi.
+2 org / 9 account / 10 lớp / 95 HS / 12 `class_subject` / 7 phòng / 6 tiết / 6 buổi
+(5 buổi cho 10O + 10D, 1 buổi cho 10A trong phòng R2 để học sinh báo sự cố) /
+1 thiết bị trong R2.
 
 Mở `http://localhost:5173`, đăng nhập `e2e_owner` / `Sample@123456`.
 
@@ -121,7 +123,7 @@ bash docs/phase-1/e2e/bootstrap-e2e.sh
 
 ### 3.4 Gợi ý kịch bản test tay
 
-1. Đăng nhập `e2e_owner` → tạo nháp cho **10A** → thấy 6 buổi, không trùng → **Xác nhận** → mở màn Lịch thấy 6 buổi.
+1. Đăng nhập `e2e_owner` → tạo nháp cho **10A** → thấy **5 buổi mới** (seed đã có 1 buổi Toán), không trùng → **Xác nhận** → mở màn Lịch thấy **6 buổi**.
 2. Đăng nhập `e2e_teacher1` → `/lich-cua-toi` thấy 2 buổi Toán của 10A.
 3. Đăng nhập `e2e_student` → `/lich-cua-toi` thấy 6 buổi lớp 10A.
 4. Tạo nháp **10B** → panel "Chưa xếp được" báo môn Anh thiếu GV.
@@ -297,8 +299,8 @@ WHERE class_id=@c10a
 
 **Lưu ý khi reset:** `bootstrap-e2e.sh` dựng lại schema từ `seed-e2e.sql` + `e2e-fixtures.sql`,
 tức là mất liên kết curriculum này. **Nhưng đoạn SQL trên không còn bắt buộc:** đo lại 07/12 trên
-DB vừa dựng lại từ một lệnh (không áp SQL curriculum) — T2 tạo nháp 10A vẫn **201, 6 buổi,
-0 unscheduled**, T14 cũng PASS. Chỉ chạy lại SQL trên nếu cần đúng `totalItems=2, unscheduled=2`
+DB vừa dựng lại từ một lệnh (không áp SQL curriculum) — T2 tạo nháp 10A vẫn **201, 5 buổi mới
+(seed đã có 1 buổi Toán), 0 unscheduled**, T14 cũng PASS. Chỉ chạy lại SQL trên nếu cần đúng `totalItems=2, unscheduled=2`
 như mô tả cũ.
 
 ---

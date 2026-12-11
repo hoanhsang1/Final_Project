@@ -16,7 +16,7 @@
 #   5-6. Bù bảng/cột mà DDL trong repo còn thiếu so với code BE (lấy từ
 #        backend/*/src/test/resources/*-test-schema.sql).
 #   7-9. Tài khoản nguồn live, copy role/permission, tạo position + seed + fixture.
-#   10. In bảng đếm để đối chiếu baseline T1 (10 lớp / 95 HS / 5 buổi).
+#   10. In bảng đếm để đối chiếu baseline T1 (10 lớp / 95 HS / 6 buổi).
 #
 # Vì sao KHÔNG áp migration 51/52: BE nhánh này đọc schema curriculum CŨ trong `db.sql`
 # (Revision-3 chưa adopt, `curriculum` bỏ `major_code` → PeopleService chết), và MySQL 8.0
