@@ -32,7 +32,7 @@ describe('getAcademicMenu groups', () => {
 
     expect([...new Set(menu.map((item) => item.group))]).toEqual(['Cá nhân']);
     expect(menu.map((item) => item.key)).toEqual([
-      'trang-ca-nhan', 'ho-so-cua-toi', 'lop-cua-toi', 'quyen-cua-toi',
+      'trang-ca-nhan', 'ho-so-cua-toi', 'lop-cua-toi', 'bao-su-co', 'quyen-cua-toi',
     ]);
   });
 

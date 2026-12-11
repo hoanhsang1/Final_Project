@@ -13,6 +13,7 @@ import {
 } from '../auth/permissions';
 import { MSG_AUTO } from '../schedule/autoScheduleMessages';
 import { MSG_SCHEDULE } from '../schedule/scheduleMessages';
+import { MSG_MY_FACILITY } from '../facility/facilityMessages';
 import { MSG_S4, MSG_SELF, MSG_STUDENT } from './sprint4Messages';
 
 type SvgChild = readonly [tag: 'rect' | 'path' | 'circle', props: Record<string, string | number>];
@@ -188,6 +189,17 @@ export function getAcademicMenu(
       path: '/dao-tao/hoc-sinh/lop-cua-toi',
       exact: false,
       icon: createElement(ClassIcon),
+      group: ACADEMIC_MENU_GROUPS.self,
+    });
+  }
+  // Học sinh báo sự cố thiết bị trong phòng học của lớp mình.
+  if (isStudent) {
+    items.push({
+      key: 'bao-su-co',
+      label: MSG_MY_FACILITY.TITLE,
+      path: '/dao-tao/bao-su-co',
+      exact: true,
+      icon: createElement(ImpactsIcon),
       group: ACADEMIC_MENU_GROUPS.self,
     });
   }
@@ -396,6 +408,9 @@ export function activeAcademicMenuKey(pathname: string): string | null {
   }
 
   if (pathname === '/dao-tao/quyen-cua-toi') return 'quyen-cua-toi';
+  if (pathname === '/dao-tao/bao-su-co' || pathname.startsWith('/dao-tao/bao-su-co/')) {
+    return 'bao-su-co';
+  }
   if (pathname.startsWith('/dao-tao/duyet-yeu-cau')) return 'duyet-yeu-cau';
   if (pathname === '/dao-tao/cau-hinh-lich') return 'cau-hinh-lich';
   // `/dao-tao/lich-nhap` phải nhận diện TRƯỚC prefix `/dao-tao/lich`.

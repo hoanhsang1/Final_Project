@@ -14,6 +14,7 @@ import { landingPathFor } from './features/auth/landing';
 import { isOwnerRole, canViewTeachers } from './features/auth/permissions';
 import { getAcademicMenu } from './features/sprint4/academicMenu';
 import { MSG_SELF } from './features/sprint4/sprint4Messages';
+import { MSG_MY_FACILITY } from './features/facility/facilityMessages';
 import OwnerConsoleLayout from './components/OwnerConsoleLayout/OwnerConsoleLayout';
 import OwnerGuard from './components/OwnerGuard/OwnerGuard';
 import SessionWatcher from './components/SessionWatcher/SessionWatcher';
@@ -88,6 +89,9 @@ const ImpactsPage = lazy(() => import('./pages/ImpactsPage/ImpactsPage'));
 const MySchedulePage = lazy(() => import('./pages/MySchedulePage/MySchedulePage'));
 const RoomsPage = lazy(() => import('./pages/RoomsPage/RoomsPage'));
 const FacilityIssuesPage = lazy(() => import('./pages/FacilityIssuesPage/FacilityIssuesPage'));
+const MyFacilityIssuesPage = lazy(
+  () => import('./pages/MyFacilityIssuesPage/MyFacilityIssuesPage'),
+);
 const SelfHomePage = lazy(() => import('./pages/SelfHomePage/SelfHomePage'));
 const TeacherSelfPage = lazy(() => import('./pages/TeacherSelfPage/TeacherSelfPage'));
 const TeacherMyClassesPage = lazy(
@@ -467,6 +471,12 @@ export const routes: RouteObject[] = [
             path: 'lich-cua-toi',
             element: <MySchedulePage />,
             handle: { title: 'Lịch cá nhân' },
+          },
+          {
+            // Học sinh báo sự cố thiết bị trong phòng học của lớp mình.
+            path: 'bao-su-co',
+            element: <MyFacilityIssuesPage />,
+            handle: { title: MSG_MY_FACILITY.TITLE },
           },
         ],
       },
