@@ -164,46 +164,51 @@ export default function MyFacilityIssuesPage() {
     {
       key: 'equipmentName',
       header: MSG_MY_FACILITY.EQUIPMENT,
-      // Bề rộng pixel (tổng 1128) để bảng vừa khung ở khổ 1440, giống bảng Sự cố thiết bị.
-      width: pixel(130),
+      // Tổng bề rộng cột ~655 px để bảng vừa khung cả ở khổ 768 (736 px)
+      // và 1024 (712 px), không phải cuộn ngang.
+      width: pixel(96),
       renderCell: (row) => row.equipmentName || '—',
     },
     {
       key: 'description',
       header: MSG_MY_FACILITY.DESCRIPTION,
-      width: pixel(268),
+      width: pixel(150),
       renderCell: (row) => row.description,
     },
     {
       key: 'status',
       header: MSG_MY_FACILITY.STATUS,
-      width: pixel(130),
+      width: pixel(110),
       renderCell: (row) => (
         <Badge variant="neutral" label={ISSUE_STATUS_LABEL[row.status] ?? row.status ?? '—'} />
       ),
     },
     {
-      key: 'createdAt',
-      header: MSG_MY_FACILITY.SENT_AT,
-      width: pixel(170),
-      renderCell: (row) => formatDateTime(row.createdAt),
-    },
-    {
-      key: 'resolvedAt',
-      header: MSG_MY_FACILITY.RESOLVED_AT,
-      width: pixel(170),
-      renderCell: (row) => formatDateTime(row.resolvedAt),
+      // Gộp 2 cột ngày vào 1 cột để bảng vừa khung, giống bảng Sự cố thiết bị.
+      key: 'time',
+      header: MSG_MY_FACILITY.TIME,
+      width: pixel(140),
+      renderCell: (row) => (
+        <VStack gap={0}>
+          <Text type="supporting">
+            {`${MSG_MY_FACILITY.TIME_REPORTED}: ${formatDateTime(row.createdAt)}`}
+          </Text>
+          <Text type="supporting">
+            {`${MSG_MY_FACILITY.TIME_RESOLVED}: ${formatDateTime(row.resolvedAt)}`}
+          </Text>
+        </VStack>
+      ),
     },
     {
       key: 'resolvedBy',
       header: MSG_MY_FACILITY.RESOLVED_BY,
-      width: pixel(170),
+      width: pixel(105),
       renderCell: (row) => row.resolvedByName || MSG_MY_FACILITY.NOT_RESOLVED_YET,
     },
     {
       key: 'photo',
-      header: MSG_MY_FACILITY.PHOTO_VIEW,
-      width: pixel(90),
+      header: MSG_MY_FACILITY.PHOTO_COL,
+      width: pixel(54),
       renderCell: (row) =>
         row.photoUrl ? (
           <a href={row.photoUrl} target="_blank" rel="noopener noreferrer">
