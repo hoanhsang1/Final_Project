@@ -71,6 +71,9 @@ export const MSG_FACILITY = {
   EMPTY_DISABLED_EQUIPMENT: 'Chưa có thiết bị nào bị vô hiệu hoá.',
   DISABLED_AT: 'Ngày vô hiệu hoá',
   RESTORE_EQUIPMENT: 'Khôi phục',
+  // Nhãn ngắn cho ô "Thao tác" của bảng thiết bị (ô hẹp, 3 nút); aria-label vẫn dùng nhãn đủ.
+  ACTIONS_EDIT_SHORT: 'Sửa',
+  ACTIONS_DISABLE_SHORT: 'Vô hiệu hoá',
   RESTORED: 'Đã khôi phục thiết bị.',
   RESTORE_CONFIRM_TITLE: 'Khôi phục thiết bị?',
   RESTORE_CONFIRM: 'Thiết bị sẽ trở lại danh sách đang quản lý.',

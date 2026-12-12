@@ -190,6 +190,29 @@ thật, schema tạm, không đụng dữ liệu thật):
   khởi động với `Unknown column 'allowed_scopes' in 'field list'`. Cài mới hiện phải dùng `db.sql`
   (62 bảng) hoặc clone cấu trúc từ schema e2e (`mysqldump --no-data mems_e2e_identity_db`).
 
+## B14. Sự cố thiết bị: BE trả tên người báo/người xử lý = null (phát hiện 12/12/2026)
+
+`IssueResponse` có `reportedByName`, `assignedByName`, `resolvedByName` (xem
+`backend/FacilityService/src/main/java/com/mems/dto/IssueResponse.java`), nhưng khi người báo là
+**học sinh** thì BE trả `reportedByName: null` và `resolvedByName: null`. Cùng bản ghi đó,
+người xử lý là nhân viên CSVC lại có tên.
+
+Đo trên stack thật ngày 12/12/2026 (`GET /api/departments/{id}/facilities/issues`, tài khoản
+`owner_5e0928`, DB e2e):
+
+```json
+{"reportedBy": "e0c96338-…", "reportedByName": null,
+ "assignedTo": "5249c9ed-…", "assignedByName": "Nguyen Van CSVC",
+ "resolvedBy": "e0c96338-…", "resolvedByName": null}
+```
+
+- Nguyên nhân (đoán theo kết quả, **cần BE xác nhận**): bước tra tên chỉ phủ tài khoản có hồ sơ
+  nhân viên trong PeopleService, không tra `people.student` và tài khoản OWNER.
+- Hệ quả ở FE: màn **Sự cố thiết bị** và **Lịch sử thiết bị** hiện "Chưa rõ tên" ở cột Người báo /
+  Người xử lý. FE giữ nguyên fallback vì contract cho phép null, không tự đoán tên.
+- Đề nghị: mở rộng tra tên cho mọi `account.id` (học sinh, giáo viên, owner), hoặc trả thêm
+  `reportedByLabel` đã format. Ảnh kiểm: `ui-issues.png` (12/12/2026 08:32, cột Người báo).
+
 ## Ghi chú cho BE
 
 - Đã **có** và FE đang dùng được: `/users/me/approval-capabilities`,

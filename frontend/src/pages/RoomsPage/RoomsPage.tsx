@@ -575,7 +575,8 @@ export default function RoomsPage() {
     roomColumns.push({
       key: 'actions',
       header: MSG_FACILITY.ACTIONS,
-      width: pixel(180),
+      // 280: đủ chỗ cho "Sửa phòng" + "Vô hiệu hoá phòng" (ô hẹp hơn thì nhãn bị cắt).
+      width: pixel(280),
       renderCell: (row) => (
         <HStack gap={2}>
           {canUpdateRoom ? (
@@ -605,31 +606,31 @@ export default function RoomsPage() {
     {
       key: 'assetCode',
       header: MSG_FACILITY.ASSET_CODE,
-      width: pixel(140),
+      width: pixel(130),
       renderCell: (row) => row.assetCode,
     },
     {
       key: 'name',
       header: MSG_FACILITY.EQUIPMENT_NAME,
-      width: proportional(1, { minWidth: 140 }),
+      width: proportional(1, { minWidth: 130 }),
       renderCell: (row) => row.name,
     },
     {
       key: 'equipmentType',
       header: MSG_FACILITY.EQUIPMENT_TYPE,
-      width: pixel(150),
+      width: pixel(120),
       renderCell: (row) => row.equipmentType || '—',
     },
     {
       key: 'room',
       header: MSG_FACILITY.ROOM_ID,
-      width: pixel(140),
+      width: pixel(120),
       renderCell: (row) => row.roomName || 'Phòng chưa đặt tên',
     },
     {
       key: 'status',
       header: MSG_FACILITY.EQUIPMENT_STATUS,
-      width: pixel(150),
+      width: pixel(165),
       renderCell: (row) => (
         <Badge variant="neutral" label={EQUIPMENT_STATUS_LABEL[row.status] ?? row.status ?? '—'} />
       ),
@@ -637,7 +638,7 @@ export default function RoomsPage() {
     {
       key: 'purchaseDate',
       header: MSG_FACILITY.PURCHASE_DATE,
-      width: pixel(180),
+      width: pixel(140),
       renderCell: (row) => formatDate(row.purchaseDate),
     },
   ];
@@ -646,7 +647,7 @@ export default function RoomsPage() {
     equipmentColumns.push({
       key: 'deletedAt',
       header: MSG_FACILITY.DISABLED_AT,
-      width: pixel(180),
+      width: pixel(160),
       renderCell: (row) => formatDateTime(row.deletedAt),
     });
   }
@@ -655,7 +656,8 @@ export default function RoomsPage() {
     equipmentColumns.push({
       key: 'actions',
       header: MSG_FACILITY.ACTIONS,
-      width: pixel(240),
+      // 320: đủ chỗ cho "Lịch sử" + "Sửa thiết bị" + "Vô hiệu hoá"; tổng bảng vẫn vừa khung 1128.
+      width: pixel(320),
       renderCell: (row) => (
         <HStack gap={2}>
           <Button
@@ -681,7 +683,7 @@ export default function RoomsPage() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  label={MSG_FACILITY.EDIT_EQUIPMENT}
+                  label={MSG_FACILITY.ACTIONS_EDIT_SHORT}
                   aria-label={MSG_FACILITY.EDIT_EQUIPMENT}
                   onClick={() => openEditEquipment(row)}
                 />
@@ -690,7 +692,7 @@ export default function RoomsPage() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  label={MSG_FACILITY.DELETE_EQUIPMENT}
+                  label={MSG_FACILITY.ACTIONS_DISABLE_SHORT}
                   aria-label={MSG_FACILITY.DELETE_EQUIPMENT}
                   onClick={() => setPendingDeleteEquipment(row)}
                 />
