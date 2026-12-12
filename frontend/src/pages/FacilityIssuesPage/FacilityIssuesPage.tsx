@@ -312,7 +312,8 @@ export default function FacilityIssuesPage() {
     columns.push({
       key: 'actions',
       header: MSG_FACILITY_ISSUES.ACTIONS,
-      width: pixel(250),
+      // 300: đủ chỗ cho "Phân công" + "Đánh dấu đã xử lý" (250 làm nhãn bị cắt).
+      width: pixel(300),
       renderCell: (row) => {
         const resolved = row.status === 'resolved';
         const assignedToOther =
