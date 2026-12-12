@@ -442,7 +442,9 @@ export default function FacilityIssuesPage() {
               idKey="id"
               hasHover
               density="compact"
-              textOverflow="truncate"
+              // `wrap`: mô tả sự cố dài xuống dòng thay vì bị cắt "…". Bề rộng cột
+              // đặt bằng pixel nên bảng vẫn vừa khung 1128 ở khổ 1440.
+              textOverflow="wrap"
               emptyState={
                 <EmptyState
                   description={MSG_FACILITY_ISSUES.EMPTY}
