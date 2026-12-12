@@ -809,24 +809,27 @@ export default function RoomsPage() {
               ) : roomsQuery.isLoading ? (
                 <PageLoading />
               ) : (
-                <Table<RoomRow>
-                  data={(roomsQuery.data ?? []) as RoomRow[]}
-                  columns={roomColumns}
-                  idKey="id"
-                  hasHover
-                  textOverflow="truncate"
-                  emptyState={
-                    <EmptyState
-                      description={MSG_FACILITY.EMPTY_ROOM}
-                      action={
-                        canCreateRoom
-                          ? { label: MSG_FACILITY.ADD_ROOM, onClick: openCreateRoom }
-                          : undefined
-                      }
-                      compact
-                    />
-                  }
-                />
+                // Bọc bảng để màn hẹp (1024/768) cuộn ngang thay vì bị cắt mép phải.
+                <div style={{ overflowX: 'auto' }}>
+                  <Table<RoomRow>
+                    data={(roomsQuery.data ?? []) as RoomRow[]}
+                    columns={roomColumns}
+                    idKey="id"
+                    hasHover
+                    textOverflow="truncate"
+                    emptyState={
+                      <EmptyState
+                        description={MSG_FACILITY.EMPTY_ROOM}
+                        action={
+                          canCreateRoom
+                            ? { label: MSG_FACILITY.ADD_ROOM, onClick: openCreateRoom }
+                            : undefined
+                        }
+                        compact
+                      />
+                    }
+                  />
+                </div>
               )}
             </Stack>
           ) : null}
@@ -905,28 +908,31 @@ export default function RoomsPage() {
               ) : equipmentQuery.isLoading ? (
                 <PageLoading />
               ) : (
-                <Table<EquipmentRow>
-                  data={(equipmentQuery.data ?? []) as EquipmentRow[]}
-                  columns={equipmentColumns}
-                  idKey="id"
-                  hasHover
-                  textOverflow="truncate"
-                  emptyState={
-                    <EmptyState
-                      description={
-                        equipmentView === 'deleted'
-                          ? MSG_FACILITY.EMPTY_DISABLED_EQUIPMENT
-                          : MSG_FACILITY.EMPTY_EQUIPMENT
-                      }
-                      action={
-                        canCreateEquipment && equipmentView === 'active'
-                          ? { label: MSG_FACILITY.ADD_EQUIPMENT, onClick: openCreateEquipment }
-                          : undefined
-                      }
-                      compact
-                    />
-                  }
-                />
+                // Bọc bảng để màn hẹp (1024/768) cuộn ngang thay vì bị cắt mép phải.
+                <div style={{ overflowX: 'auto' }}>
+                  <Table<EquipmentRow>
+                    data={(equipmentQuery.data ?? []) as EquipmentRow[]}
+                    columns={equipmentColumns}
+                    idKey="id"
+                    hasHover
+                    textOverflow="truncate"
+                    emptyState={
+                      <EmptyState
+                        description={
+                          equipmentView === 'deleted'
+                            ? MSG_FACILITY.EMPTY_DISABLED_EQUIPMENT
+                            : MSG_FACILITY.EMPTY_EQUIPMENT
+                        }
+                        action={
+                          canCreateEquipment && equipmentView === 'active'
+                            ? { label: MSG_FACILITY.ADD_EQUIPMENT, onClick: openCreateEquipment }
+                            : undefined
+                        }
+                        compact
+                      />
+                    }
+                  />
+                </div>
               )}
             </Stack>
           ) : null}
