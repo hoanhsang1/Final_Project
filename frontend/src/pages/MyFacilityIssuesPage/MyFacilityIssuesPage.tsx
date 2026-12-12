@@ -11,7 +11,6 @@ import {
   TextInput,
   VStack,
   pixel,
-  proportional,
 } from '@astryxdesign/core';
 import type { TableColumn } from '@astryxdesign/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -165,19 +164,20 @@ export default function MyFacilityIssuesPage() {
     {
       key: 'equipmentName',
       header: MSG_MY_FACILITY.EQUIPMENT,
-      width: proportional(1, { minWidth: 160 }),
+      // Bề rộng pixel (tổng 1128) để bảng vừa khung ở khổ 1440, giống bảng Sự cố thiết bị.
+      width: pixel(130),
       renderCell: (row) => row.equipmentName || '—',
     },
     {
       key: 'description',
       header: MSG_MY_FACILITY.DESCRIPTION,
-      width: proportional(2, { minWidth: 220 }),
+      width: pixel(268),
       renderCell: (row) => row.description,
     },
     {
       key: 'status',
       header: MSG_MY_FACILITY.STATUS,
-      width: pixel(150),
+      width: pixel(130),
       renderCell: (row) => (
         <Badge variant="neutral" label={ISSUE_STATUS_LABEL[row.status] ?? row.status ?? '—'} />
       ),
@@ -203,7 +203,7 @@ export default function MyFacilityIssuesPage() {
     {
       key: 'photo',
       header: MSG_MY_FACILITY.PHOTO_VIEW,
-      width: pixel(120),
+      width: pixel(90),
       renderCell: (row) =>
         row.photoUrl ? (
           <a href={row.photoUrl} target="_blank" rel="noopener noreferrer">
@@ -370,7 +370,8 @@ export default function MyFacilityIssuesPage() {
             columns={columns}
             idKey="id"
             hasHover
-            textOverflow="truncate"
+            // `wrap`: mô tả dài xuống dòng thay vì bị cắt "…".
+            textOverflow="wrap"
             emptyState={
               <EmptyState description={MSG_MY_FACILITY.EMPTY_ISSUES} compact />
             }
