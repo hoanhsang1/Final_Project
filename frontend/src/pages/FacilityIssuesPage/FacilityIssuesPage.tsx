@@ -15,7 +15,6 @@ import {
   TextInput,
   VStack,
   pixel,
-  proportional,
 } from '@astryxdesign/core';
 import type { TableColumn } from '@astryxdesign/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -247,19 +246,19 @@ export default function FacilityIssuesPage() {
     {
       key: 'equipmentName',
       header: MSG_FACILITY_ISSUES.EQUIPMENT,
-      width: proportional(1, { minWidth: 160 }),
+      width: pixel(114),
       renderCell: (row) => row.equipmentName || 'Thiết bị chưa đặt tên',
     },
     {
       key: 'description',
       header: MSG_FACILITY_ISSUES.DESCRIPTION,
-      width: proportional(2, { minWidth: 220 }),
+      width: pixel(202),
       renderCell: (row) => row.description,
     },
     {
       key: 'status',
       header: MSG_FACILITY_ISSUES.STATUS,
-      width: pixel(150),
+      width: pixel(86),
       renderCell: (row) => (
         <Badge variant="neutral" label={ISSUE_STATUS_LABEL[row.status] ?? row.status ?? '—'} />
       ),
@@ -267,13 +266,13 @@ export default function FacilityIssuesPage() {
     {
       key: 'reportedBy',
       header: MSG_FACILITY_ISSUES.REPORTED_BY,
-      width: pixel(170),
+      width: pixel(96),
       renderCell: (row) => row.reportedByName || MSG_FACILITY_ISSUES.UNKNOWN_PERSON,
     },
     {
       key: 'assignedTo',
       header: MSG_FACILITY_ISSUES.ASSIGNED_TO,
-      width: pixel(170),
+      width: pixel(96),
       renderCell: (row) => {
         if (row.status === 'resolved') {
           return row.resolvedByName || MSG_FACILITY_ISSUES.UNKNOWN_PERSON;
@@ -282,21 +281,25 @@ export default function FacilityIssuesPage() {
       },
     },
     {
-      key: 'createdAt',
-      header: MSG_FACILITY_ISSUES.REPORTED_AT,
-      width: pixel(170),
-      renderCell: (row) => formatDateTime(row.createdAt),
-    },
-    {
-      key: 'resolvedAt',
-      header: MSG_FACILITY_ISSUES.RESOLVED_AT,
-      width: pixel(170),
-      renderCell: (row) => formatDateTime(row.resolvedAt),
+      // Gộp 2 cột ngày vào 1 cột để bảng vừa khung 1128 ở khổ 1440 (không phải cuộn ngang).
+      key: 'time',
+      header: MSG_FACILITY_ISSUES.TIME,
+      width: pixel(180),
+      renderCell: (row) => (
+        <VStack gap={0}>
+          <Text type="supporting">
+            {`${MSG_FACILITY_ISSUES.TIME_REPORTED}: ${formatDateTime(row.createdAt)}`}
+          </Text>
+          <Text type="supporting">
+            {`${MSG_FACILITY_ISSUES.TIME_RESOLVED}: ${formatDateTime(row.resolvedAt)}`}
+          </Text>
+        </VStack>
+      ),
     },
     {
       key: 'photo',
       header: MSG_FACILITY_ISSUES.PHOTO,
-      width: pixel(120),
+      width: pixel(68),
       renderCell: (row) =>
         row.photoUrl ? (
           <a href={row.photoUrl} target="_blank" rel="noopener noreferrer">
@@ -312,8 +315,8 @@ export default function FacilityIssuesPage() {
     columns.push({
       key: 'actions',
       header: MSG_FACILITY_ISSUES.ACTIONS,
-      // 300: đủ chỗ cho "Phân công" + "Đánh dấu đã xử lý" (250 làm nhãn bị cắt).
-      width: pixel(300),
+      // 280: đủ chỗ cho "Phân công" + "Đánh dấu đã xử lý" khi bảng dùng density compact.
+      width: pixel(280),
       renderCell: (row) => {
         const resolved = row.status === 'resolved';
         const assignedToOther =
@@ -438,6 +441,7 @@ export default function FacilityIssuesPage() {
               columns={columns}
               idKey="id"
               hasHover
+              density="compact"
               textOverflow="truncate"
               emptyState={
                 <EmptyState
