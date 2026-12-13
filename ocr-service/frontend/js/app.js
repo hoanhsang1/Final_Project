@@ -66,7 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const res = await fetch('/api/v1/health');
             if (res.ok) {
                 const data = await res.json();
-                if (data.use_gpu) {
+                if (data.device === 'gpu' || data.cuda_available) {
                     gpuStatusBadge.textContent = '🟢 GPU Active';
                     gpuStatusBadge.style.color = '#10b981';
                 } else {
@@ -213,10 +213,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Update Stats
         statPages.textContent = data.total_pages;
-        statBlocks.textContent = data.pages.reduce((acc, p) => acc + (p.blocks ? p.blocks.length : 0), 0);
+        const pageList = data.results || [];
+        statBlocks.textContent = pageList.reduce((acc, p) => acc + (p.blocks ? p.blocks.length : 0), 0);
         
         let allScores = [];
-        data.pages.forEach(p => {
+        pageList.forEach(p => {
             if (p.blocks) {
                 p.blocks.forEach(b => {
                     if (typeof b.confidence === 'number') allScores.push(b.confidence);
@@ -237,14 +238,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function renderPage(index) {
-        if (!ocrResultData || !ocrResultData.pages || !ocrResultData.pages[index]) return;
+        const pageList = (ocrResultData && ocrResultData.results) ? ocrResultData.results : [];
+        if (!pageList[index]) return;
         currentPageIndex = index;
-        const page = ocrResultData.pages[currentPageIndex];
+        const page = pageList[currentPageIndex];
 
         // Pagination buttons
-        pageIndicator.textContent = `Trang ${currentPageIndex + 1} / ${ocrResultData.pages.length}`;
+        pageIndicator.textContent = `Trang ${currentPageIndex + 1} / ${pageList.length}`;
         prevPageBtn.disabled = currentPageIndex === 0;
-        nextPageBtn.disabled = currentPageIndex === ocrResultData.pages.length - 1;
+        nextPageBtn.disabled = currentPageIndex === pageList.length - 1;
 
         // Text tab
         textOutput.value = page.full_text || '';
@@ -303,7 +305,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     nextPageBtn.addEventListener('click', () => {
-        if (ocrResultData && currentPageIndex < ocrResultData.pages.length - 1) {
+        const pageList = (ocrResultData && ocrResultData.results) ? ocrResultData.results : [];
+        if (currentPageIndex < pageList.length - 1) {
             renderPage(currentPageIndex + 1);
         }
     });
@@ -349,8 +352,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Canvas Mouse Interaction for Tooltip
     ocrCanvas.addEventListener('mousemove', (e) => {
-        if (!ocrResultData || !ocrResultData.pages) return;
-        const page = ocrResultData.pages[currentPageIndex];
+        const pageList = (ocrResultData && ocrResultData.results) ? ocrResultData.results : [];
+        const page = pageList[currentPageIndex];
         if (!page || !page.blocks) return;
 
         const rect = ocrCanvas.getBoundingClientRect();
@@ -391,8 +394,9 @@ document.addEventListener('DOMContentLoaded', () => {
         boxTooltip.style.display = 'none';
         if (hoveredBlock) {
             hoveredBlock = null;
-            if (ocrResultData && ocrResultData.pages) {
-                drawCanvas(ocrResultData.pages[currentPageIndex]);
+            const pageList = (ocrResultData && ocrResultData.results) ? ocrResultData.results : [];
+            if (pageList[currentPageIndex]) {
+                drawCanvas(pageList[currentPageIndex]);
             }
         }
     });
