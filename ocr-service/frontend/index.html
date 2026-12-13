@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ thống OCR - PaddleOCR v6</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-content">
+                <div class="header-brand">
+                    <div class="brand-icon">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="9" y1="9" x2="15" y2="9"></line>
+                            <line x1="9" y1="13" x2="15" y2="13"></line>
+                            <line x1="9" y1="17" x2="11" y2="17"></line>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1>Hệ thống Nhận diện Ký tự Quang học (OCR)</h1>
+                        <p class="header-subtitle">Nhận diện văn bản in tự động với PaddleOCR v6 (PP-OCRv6) • Hỗ trợ PDF & Hình ảnh</p>
+                    </div>
+                </div>
+                <div class="header-badges">
+                    <div id="deviceBadge" class="badge badge-cpu">
+                        <span class="badge-dot"></span>
+                        <span id="deviceText">Đang kết nối...</span>
+                    </div>
+                    <a href="/docs" target="_blank" class="badge badge-link">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                            <polyline points="15 3 21 3 21 9"></polyline>
+                            <line x1="10" y1="14" x2="21" y2="3"></line>
+                        </svg>
+                        Swagger API Docs
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-layout">
+            <!-- Left Panel: Input & Visual Preview -->
+            <section class="panel panel-left">
+                <!-- Dropzone -->
+                <div class="card upload-card">
+                    <div id="dropzone" class="dropzone">
+                        <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png,.webp" class="file-input">
+                        <div class="dropzone-content">
+                            <div class="upload-icon">
+                                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="17 8 12 3 7 8"></polyline>
+                                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                                </svg>
+                            </div>
+                            <p class="upload-title">Kéo thả file vào đây hoặc <span class="browse-link">chọn từ máy tính</span></p>
+                            <p class="upload-hint">Định dạng hỗ trợ: <strong>PDF, JPG, PNG, WebP</strong> (tối đa 25MB)</p>
+                        </div>
+                    </div>
+
+                    <!-- File Info Bar -->
+                    <div id="fileInfoBar" class="file-info-bar hidden">
+                        <div class="file-details">
+                            <span class="file-badge" id="fileTypeBadge">PDF</span>
+                            <div class="file-text-meta">
+                                <span id="fileName" class="file-name">tai_lieu.pdf</span>
+                                <span id="fileSize" class="file-size">1.2 MB</span>
+                            </div>
+                        </div>
+                        <button id="btnRemoveFile" class="btn-icon" title="Hủy chọn file">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="6"></line>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <!-- Configuration Options -->
+                    <div class="ocr-options-grid">
+                        <div class="form-group">
+                            <label for="langSelect" class="form-label">Ngôn ngữ nhận diện:</label>
+                            <select id="langSelect" class="form-select">
+                                <option value="vi" selected>Tiếng Việt (vi)</option>
+                                <option value="en">Tiếng Anh (en)</option>
+                                <option value="ch">Tiếng Trung (ch)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="pageRangeInput" class="form-label">Dải trang PDF (tùy chọn):</label>
+                            <input type="text" id="pageRangeInput" placeholder="Vd: 1-3 hoặc để trống" class="form-input">
+                        </div>
+                    </div>
+
+                    <div class="options-checkboxes">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="chkDet" checked>
+                            <span>Phát hiện vị trí chữ (Detection)</span>
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="chkRec" checked>
+                            <span>Nhận diện ký tự (Recognition)</span>
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="chkCls" checked>
+                            <span>Tự động xoay hướng văn bản nghiêng/ngược</span>
+                        </label>
+                    </div>
+
+                    <!-- Action Button -->
+                    <button id="btnSubmit" class="btn-primary" disabled>
+                        <span class="btn-text">Bắt đầu nhận diện OCR</span>
+                        <span class="btn-loader hidden"></span>
+                    </button>
+                </div>
+
+                <!-- Visual Canvas Preview -->
+                <div class="card preview-card">
+                    <div class="card-header">
+                        <h2>Xem trước trực quan & Bounding Box</h2>
+                        <div class="preview-actions">
+                            <label class="checkbox-label small">
+                                <input type="checkbox" id="chkShowBoxes" checked>
+                                <span>Hiện khung chữ</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Pagination Controls -->
+                    <div id="paginationBar" class="pagination-bar hidden">
+                        <button id="btnPrevPage" class="btn-pagination" disabled>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                            Trang trước
+                        </button>
+                        <span id="pageIndicator" class="page-indicator">Trang 1 / 1</span>
+                        <button id="btnNextPage" class="btn-pagination" disabled>
+                            Trang sau
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                        </button>
+                    </div>
+
+                    <!-- Canvas Wrapper -->
+                    <div class="canvas-viewport" id="canvasViewport">
+                        <div id="canvasEmptyState" class="canvas-empty">
+                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                <polyline points="21 15 16 10 5 21"></polyline>
+                            </svg>
+                            <p>Tải lên tài liệu và bấm "Bắt đầu nhận diện" để hiển thị bản vẽ bounding box.</p>
+                        </div>
+                        <div class="canvas-container relative">
+                            <canvas id="ocrCanvas"></canvas>
+                            <div id="boxTooltip" class="box-tooltip hidden"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Panel: Text, JSON & Blocks Viewers -->
+            <section class="panel panel-right">
+                <div class="card results-card">
+                    <!-- Metrics Bar -->
+                    <div class="metrics-bar">
+                        <div class="metric-item">
+                            <span class="metric-label">Thời gian xử lý:</span>
+                            <span id="metricTime" class="metric-value">-- ms</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Tổng khối chữ:</span>
+                            <span id="metricBlocks" class="metric-value">0</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Tổng số trang:</span>
+                            <span id="metricPages" class="metric-value">0</span>
+                        </div>
+                    </div>
+
+                    <!-- Tabs Header -->
+                    <div class="tabs-header">
+                        <button class="tab-btn active" data-tab="tabText">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                            Văn bản trích xuất
+                        </button>
+                        <button class="tab-btn" data-tab="tabJson">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+                            Dữ liệu JSON
+                        </button>
+                        <button class="tab-btn" data-tab="tabBlocks">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                            Danh sách khối chữ
+                        </button>
+                    </div>
+
+                    <!-- Tab 1: Plain Text -->
+                    <div id="tabText" class="tab-content active">
+                        <div class="tab-actions">
+                            <button id="btnCopyText" class="btn-action">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                                Sao chép văn bản
+                            </button>
+                        </div>
+                        <textarea id="txtFullText" class="text-output" readonly placeholder="Kết quả văn bản sau khi nhận diện sẽ hiển thị tại đây..."></textarea>
+                    </div>
+
+                    <!-- Tab 2: JSON Output -->
+                    <div id="tabJson" class="tab-content">
+                        <div class="tab-actions">
+                            <button id="btnCopyJson" class="btn-action">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                                Sao chép JSON
+                            </button>
+                            <button id="btnDownloadJson" class="btn-action">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                Tải file JSON
+                            </button>
+                        </div>
+                        <pre id="jsonOutput" class="json-output"><code>// Dữ liệu JSON chuẩn sẽ xuất hiện ở đây</code></pre>
+                    </div>
+
+                    <!-- Tab 3: Detailed Blocks Table -->
+                    <div id="tabBlocks" class="tab-content">
+                        <div class="blocks-table-container">
+                            <table class="blocks-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 50px;">ID</th>
+                                        <th>Nội dung văn bản</th>
+                                        <th style="width: 100px;">Độ tin cậy</th>
+                                        <th style="width: 160px;">Tọa độ Bounding Box</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="blocksTableBody">
+                                    <tr>
+                                        <td colspan="4" class="empty-cell">Chưa có dữ liệu</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
