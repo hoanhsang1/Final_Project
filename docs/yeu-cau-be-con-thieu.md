@@ -22,6 +22,7 @@
 | B11 | `GET /schedule-config/time-slots` đòi `schedule.config` (quyền ghi) | Trung bình | Giáo vụ có `schedule.view` vẫn nhận 403 khi mở màn Cấu hình tiết học |
 | B13 | Khung giờ DB ↔ app phải khớp (**đã chốt 05/12 ở cấu hình + code**); `01_identity_db.sql` lỗi thời | Trung bình (chặn cài mới) | Phần lệch 7 giờ đã khắc phục 05/12 (0 giây, xem mục B13); còn lại: cài mới từ file SQL root thì IdentityService không khởi động |
 | B15 | `GET /api/v1/accounts` trả 1 dòng cho mỗi role → nhân dòng, cắt trang sai | Trung bình | Màn Quản lý tài khoản: FE phải gom đủ trang + lọc trùng `id` + tự cắt trang; tổng số và số trang lệch nếu BE không sửa |
+| B16 | `/api/students` join `class_student`, `/api/teachers` đếm trên join `department_member` → có thể nhân dòng và lệch tổng | Trung bình | Màn Học sinh / Giáo viên: chưa lệch hôm nay (14/12) nhưng sẽ lệch khi 1 học sinh ở 2 lớp hoặc 1 người ở 2 phòng ban |
 
 ---
 
@@ -320,6 +321,125 @@ query key như các màn khác) và gỡ `TODO(BE)`.
 
 **Trung bình.** Số đếm sai và phân trang sai ở màn Quản lý tài khoản; FE đã có cách chống lỗi nên
 không chặn dùng, nhưng dữ liệu lớn thì FE tải thừa và tốn bộ nhớ.
+
+## B16. `/api/students` và `/api/teachers` dễ nhân dòng khi join bảng nhiều-nhiều (phát hiện 14/12/2026)
+
+Hai endpoint danh sách join bảng nhiều-nhiều mà không gom về một dòng/đối tượng. Hôm nay dữ liệu
+e2e chưa có trường hợp trùng nên số hiển thị vẫn khớp; khi có dữ liệu thật thì sẽ lệch giống B15.
+
+### Số đo hôm nay (14/12/2026, DB e2e `mems_e2e_*`)
+
+`/api/students` — tài khoản `e2e_giao_vu`:
+
+```text
+size=20: total = 107 | đi hết 6 trang, đếm được 107 id khác nhau | KHỚP
+size=100 (BE chặn tối đa 100): 2 trang, tổng id thật 107 | KHỚP
+Giao diện: "107 học sinh", 6 trang; trang cuối 7 dòng, aria-rowindex 101–107
+DB: student 107 dòng, class_student 98 dòng, số học sinh ở từ 2 lớp = 0
+```
+
+`/api/teachers`:
+
+```text
+e2e_giao_vu (STAFF): HTTP 403 — lỗi B12, FE đã chuyển sang /teachers/assignable
+e2e_owner: total = 0, items rỗng (= danh sách rỗng, không lệch số)
+DB: teacher_profile 4 dòng, staff_profile 5 dòng, số người ở từ 2 phòng ban = 0
+```
+
+`/api/classes` (đo để đối chiếu): `total = 12`, 12 `id` khác nhau, 1 trang — khớp.
+
+### 1. `/api/students` — join `class_student`
+
+`backend/PeopleService/src/main/java/com/mems/repository/StudentRepository.java`, hàm `list`:
+
+- `countSql` dùng `COUNT(DISTINCT s.id)` — đếm theo học sinh.
+- `querySql` `LEFT JOIN class_student cs ON cs.student_id = s.id AND cs.org_id = s.org_id` mà
+  **không** gom nhóm, nên mỗi lượt ghi danh thành 1 dòng: học sinh ở 2 lớp → 2 dòng cùng `id`.
+- `LIMIT ? OFFSET ?` đặt trên tập đã ghép, nên phân trang cắt theo số dòng ghép: trang có thể ít
+  dòng hơn `size`, và một học sinh có thể nằm ở 2 trang.
+
+Khi nào xảy ra: học sinh chuyển lớp hoặc được ghi danh thêm lớp (màn chi tiết lớp có
+`PUT /api/classes/{id}/students/{studentId}`).
+
+Hệ quả ở FE: bảng Học sinh hiện trùng dòng, React báo trùng `key`, nhãn "N học sinh" và số trang
+lệch so với danh sách người dùng thấy.
+
+### 2. `/api/teachers` — join `department_member`
+
+`backend/PeopleService/src/main/java/com/mems/repository/TeacherRepository.java`, hàm `list`:
+
+- `total` dùng `COUNT(*)` trên `teacher_profile JOIN staff_profile JOIN department_member dm`.
+- `querySql` dùng đúng bộ join đó, không gom nhóm, nên một giáo viên thuộc 2 phòng ban thành 2 dòng.
+- Vì cả hai câu cùng join, `total` bằng số dòng đã nhân — tức tổng cũng bị **thổi lên**, không chỉ
+  nhân dòng như `/api/students`.
+
+Khi nào xảy ra: giáo viên kiêm phòng ban, hoặc được thêm vào phòng ban thứ hai ở màn Phòng ban.
+
+### Cách sửa gợi ý
+
+`/api/students` — trả 1 dòng/học sinh, danh sách lớp gom vào một cột:
+
+```sql
+SELECT s.id, s.student_code, s.full_name, s.email, s.phone, s.status,
+       s.account_username, s.account_created_at,
+       cls.class_ids, cls.class_names,
+       s.created_by, s.created_at, s.updated_at
+FROM student s
+LEFT JOIN (
+  SELECT cs.student_id,
+         GROUP_CONCAT(DISTINCT cs.class_id) AS class_ids,
+         GROUP_CONCAT(DISTINCT sc.name) AS class_names
+  FROM class_student cs
+  JOIN school_class sc ON sc.id = cs.class_id AND sc.deleted_at IS NULL
+  GROUP BY cs.student_id
+) cls ON cls.student_id = s.id
+WHERE …
+ORDER BY s.student_code ASC
+LIMIT ? OFFSET ?
+```
+
+- Lọc theo lớp đổi sang `EXISTS`: `AND EXISTS (SELECT 1 FROM class_student cs
+  WHERE cs.student_id = s.id AND cs.class_id = ?)`.
+- Đếm bằng `COUNT(*)` trên đúng tập `FROM student s` (bỏ `DISTINCT`).
+- Nếu FE còn cần đúng một lớp/1 dòng (cột `class_name`), chọn lớp chính bằng luật rõ ràng
+  (ví dụ lớp mới nhất) thay vì để join nhân dòng.
+
+`/api/teachers` — gom phòng ban về một dòng:
+
+```sql
+SELECT sp.user_id, sp.staff_code, sp.full_name, sp.email, sp.phone,
+       GROUP_CONCAT(DISTINCT dm.department_id) AS department_ids,
+       tp.contract_type, tp.teaching_status,
+       (SELECT COUNT(*) FROM school_class sc
+        WHERE sc.teacher_id = sp.user_id AND sc.org_id = sp.org_id
+          AND sc.deleted_at IS NULL
+          AND sc.status IN ('CHUA_BAT_DAU', 'DANG_DIEN_RA')) AS class_count
+FROM teacher_profile tp
+JOIN staff_profile sp ON sp.user_id = tp.user_id AND sp.org_id = tp.org_id
+LEFT JOIN department_member dm ON dm.user_id = sp.user_id AND dm.org_id = sp.org_id
+WHERE …
+GROUP BY sp.user_id, sp.staff_code, sp.full_name, sp.email, sp.phone,
+         tp.contract_type, tp.teaching_status
+ORDER BY sp.staff_code ASC
+LIMIT ? OFFSET ?
+```
+
+- Đếm `COUNT(DISTINCT sp.user_id)` trên cùng tập, hoặc bọc subquery rồi `COUNT(*)`.
+- Lọc phòng ban đổi sang `EXISTS (SELECT 1 FROM department_member dm2
+  WHERE dm2.user_id = sp.user_id AND dm2.org_id = sp.org_id AND dm2.department_id = ?)`.
+- Trả `department_ids` (mảng) thay vì `department_id` đơn, hoặc giữ `department_id` là phòng ban
+  chính và thêm `department_ids`; báo FE để sửa type nếu đổi shape.
+
+### Liên quan
+
+- Cùng nguyên nhân với **B15** (`/api/v1/accounts`). Sửa xong cả ba thì FE mới bỏ được các đoạn
+  chống lỗi phía client.
+- `/api/classes` đã gom `GROUP BY c.id` và đếm trên `school_class` nên không bị; giữ nguyên.
+
+### Mức ưu tiên
+
+**Trung bình.** Hôm nay chưa lệch trên DB e2e, nhưng dữ liệu thật sẽ có học sinh chuyển lớp và
+người kiêm phòng ban; lúc đó bảng trùng dòng và số tổng sai ở hai màn chính của khu vực Đào tạo.
 
 ## Ghi chú cho BE
 
