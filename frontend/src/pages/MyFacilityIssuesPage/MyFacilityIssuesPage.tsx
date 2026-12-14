@@ -11,6 +11,7 @@ import {
   TextInput,
   VStack,
   pixel,
+  proportional,
 } from '@astryxdesign/core';
 import type { TableColumn } from '@astryxdesign/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -172,7 +173,9 @@ export default function MyFacilityIssuesPage() {
     {
       key: 'description',
       header: MSG_MY_FACILITY.DESCRIPTION,
-      width: pixel(150),
+      // `proportional` (sàn 150 px): cột này nhận hết bề rộng dư khi khung rộng,
+      // các cột khác giữ nguyên bề rộng đã đặt.
+      width: proportional(1, { minWidth: 150 }),
       renderCell: (row) => row.description,
     },
     {

@@ -291,7 +291,17 @@ export async function fetchAccounts(
     const { data } = await apiClient.get<PageResponse<AccountItem>>('/api/v1/accounts', {
       params: buildPageParams(query),
     });
-    return data;
+    // BE hiện trả MỘT dòng cho MỖI role của tài khoản (tài khoản có 2 role → 2
+    // dòng cùng `id`), làm bảng hiện trùng dòng và React báo trùng key. Giữ
+    // dòng đầu của mỗi `id` để mỗi tài khoản chỉ hiện đúng một lần.
+    // TODO(BE): sửa `/api/v1/accounts` trả 1 dòng/tài khoản rồi bỏ đoạn này.
+    const seen = new Set<string>();
+    const items = (data.items ?? []).filter((item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+    return { ...data, items };
   } catch (error) {
     throw toAdminError(error);
   }

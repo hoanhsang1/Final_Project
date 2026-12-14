@@ -177,6 +177,20 @@
   padding-inline: var(--spacing-2);
 }
 
+/* ---------- Màn hẹp ---------- */
+
+/*
+ * Dưới 480px, tên khu vực trên header bị cắt còn "MEMS D…" vì tên sản phẩm
+ * không co lại. Trang con đã có H1 riêng nên ẩn tên khu vực ở đây cho header
+ * gọn, thay vì để chuỗi bị cắt giữa từ.
+ */
+@media (max-width: 479px) {
+  .mems-console__header-divider,
+  .mems-console__context {
+    display: none;
+  }
+}
+
 /* ---------- Desktop ---------- */
 
 @media (min-width: 1024px) {

@@ -8,6 +8,8 @@ import {
 } from '../../features/notifications/notificationApi';
 import type { NotificationItem } from '../../features/notifications/types';
 import { formatDateTime } from '../../features/platform/format';
+import { isSuperAdminRole } from '../../features/auth/permissions';
+import { useAuthStore } from '../../stores/authStore';
 import './NotificationBell.css';
 
 function BellIcon() {
@@ -37,9 +39,12 @@ export default function NotificationBell() {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const queryClient = useQueryClient();
 
+  // SUPER_ADMIN không thuộc tổ chức nào → `/api/notifications` trả 403.
+  const isSuperAdmin = useAuthStore((s) => isSuperAdminRole(s.backendRoles));
   const notificationsQuery = useQuery({
     queryKey: ['notifications'],
     queryFn: fetchNotifications,
+    enabled: !isSuperAdmin,
   });
 
   const markReadMutation = useMutation({

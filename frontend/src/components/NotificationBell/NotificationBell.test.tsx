@@ -16,8 +16,9 @@ vi.mock('../../features/notifications/notificationApi', () => ({
 }));
 
 vi.mock('../../stores/authStore', () => ({
-  useAuthStore: (selector: (s: { isAuthenticated: boolean }) => unknown) =>
-    selector({ isAuthenticated: true }),
+  // `backendRoles: []` — tài khoản có tổ chức, nên chuông vẫn gọi API.
+  useAuthStore: (selector: (s: { isAuthenticated: boolean; backendRoles: string[] }) => unknown) =>
+    selector({ isAuthenticated: true, backendRoles: [] }),
 }));
 
 function renderBell() {

@@ -7,6 +7,17 @@ export function isOwnerRole(backendRoles: string[]): boolean {
   return backendRoles.includes('OWNER') || backendRoles.includes('ORG_OWNER');
 }
 
+/**
+ * Tài khoản quản trị hệ thống — không thuộc tổ chức nào (JWT không có `orgId`).
+ *
+ * BE trả 403 `ORGANIZATION_REQUIRED` cho `/api/v1/modules/status` và
+ * `/api/notifications` khi tài khoản không có tổ chức, nên FE không được gọi
+ * hai endpoint này với SUPER_ADMIN.
+ */
+export function isSuperAdminRole(backendRoles: string[] | null | undefined): boolean {
+  return backendRoles?.includes('SUPER_ADMIN') ?? false;
+}
+
 export function hasPermission(permissions: string[], perm: string): boolean {
   return permissions.includes(perm);
 }
