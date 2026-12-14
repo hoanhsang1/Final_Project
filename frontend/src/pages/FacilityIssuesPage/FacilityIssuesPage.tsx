@@ -13,7 +13,6 @@ import {
   Stack,
   Table,
   Text,
-  Tooltip,
   TextInput,
   VStack,
   pixel,
@@ -369,26 +368,26 @@ export default function FacilityIssuesPage() {
           !resolved && !canManageFacility && Boolean(row.assignedTo) && row.assignedTo !== userId;
         return (
           <HStack gap={1}>
-            <Tooltip content={MSG_FACILITY_ISSUES.ASSIGN}>
-              <IconButton
-                variant="ghost"
-                size="sm"
-                icon={<AssignIcon />}
-                label={`${MSG_FACILITY_ISSUES.ASSIGN}: ${row.equipmentName ?? ''}`}
-                isDisabled={resolved || assignMut.isPending}
-                onClick={() => openAssign(row)}
-              />
-            </Tooltip>
-            <Tooltip content={MSG_FACILITY_ISSUES.RESOLVE}>
-              <IconButton
-                variant="ghost"
-                size="sm"
-                icon={<ResolveIcon />}
-                label={MSG_FACILITY_ISSUES.RESOLVE}
-                isDisabled={resolved || assignedToOther || resolveMut.isPending}
-                onClick={() => resolveMut.mutate(row.id)}
-              />
-            </Tooltip>
+            <IconButton
+              variant="ghost"
+              size="sm"
+              icon={<AssignIcon />}
+              label={`${MSG_FACILITY_ISSUES.ASSIGN}: ${row.equipmentName ?? ''}`}
+              // `tooltip` là prop sẵn có của Button/IconButton (Astryx tự gắn
+              // trigger vào chính nút) — hiện khi rê chuột hoặc focus.
+              tooltip={MSG_FACILITY_ISSUES.ASSIGN}
+              isDisabled={resolved || assignMut.isPending}
+              onClick={() => openAssign(row)}
+            />
+            <IconButton
+              variant="ghost"
+              size="sm"
+              icon={<ResolveIcon />}
+              label={MSG_FACILITY_ISSUES.RESOLVE}
+              tooltip={MSG_FACILITY_ISSUES.RESOLVE}
+              isDisabled={resolved || assignedToOther || resolveMut.isPending}
+              onClick={() => resolveMut.mutate(row.id)}
+            />
           </HStack>
         );
       },
