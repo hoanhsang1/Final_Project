@@ -21,6 +21,7 @@
 | B9 | Báo cáo / dashboard (SRS EP-14) | Thấp (ngoài phase 1) | Chưa có màn, đúng chủ trương defer D1 |
 | B11 | `GET /schedule-config/time-slots` đòi `schedule.config` (quyền ghi) | Trung bình | Giáo vụ có `schedule.view` vẫn nhận 403 khi mở màn Cấu hình tiết học |
 | B13 | Khung giờ DB ↔ app phải khớp (**đã chốt 05/12 ở cấu hình + code**); `01_identity_db.sql` lỗi thời | Trung bình (chặn cài mới) | Phần lệch 7 giờ đã khắc phục 05/12 (0 giây, xem mục B13); còn lại: cài mới từ file SQL root thì IdentityService không khởi động |
+| B15 | `GET /api/v1/accounts` trả 1 dòng cho mỗi role → nhân dòng, cắt trang sai | Trung bình | Màn Quản lý tài khoản: FE phải gom đủ trang + lọc trùng `id` + tự cắt trang; tổng số và số trang lệch nếu BE không sửa |
 
 ---
 
@@ -212,6 +213,113 @@ người xử lý là nhân viên CSVC lại có tên.
   Người xử lý. FE giữ nguyên fallback vì contract cho phép null, không tự đoán tên.
 - Đề nghị: mở rộng tra tên cho mọi `account.id` (học sinh, giáo viên, owner), hoặc trả thêm
   `reportedByLabel` đã format. Ảnh kiểm: `ui-issues.png` (12/12/2026 08:32, cột Người báo).
+
+## B15. `GET /api/v1/accounts` trả 1 dòng cho mỗi role → nhân dòng và cắt trang sai (phát hiện 14/12/2026)
+
+### Hiện tượng
+
+Tài khoản có nhiều role bị trả thành nhiều dòng cùng `id`. Vì `LIMIT`/`OFFSET` đặt trên tập
+đã ghép role, phân trang cắt theo số dòng ghép chứ không theo số tài khoản:
+
+- Một trang có thể trả **nhiều hơn `size`** dòng (khi trang đó chứa tài khoản nhiều role).
+- Một trang có thể có **ít hơn `size`** dòng, và **cùng một tài khoản nằm ở 2 trang** khác nhau.
+
+Đo trên stack thật ngày 14/12/2026 (`GET /api/v1/accounts?page=1&size=20&sort=username,asc`,
+tài khoản `e2e_adm1`, DB e2e):
+
+```text
+total = 13 | số dòng trả về = 15
+dòng trùng role: e2e_giao_vu:STAFF, e2e2_staff:STAFF
+```
+
+`total` = 13 là **đúng** (nhờ `COUNT(DISTINCT a.id)`), nhưng `items` có 15 dòng và phép cắt trang
+dùng 15 dòng đó. Với `size=10`: trang 1 trả 10 dòng nhưng chỉ 9 tài khoản (`e2e_giao_vu` lặp),
+trang 2 trả 5 dòng với 4 tài khoản (`e2e2_staff` lặp) — tức 13 tài khoản bị chia thành
+9 + 4 chứ không phải 10 + 3.
+
+### Nguyên nhân trong code BE
+
+`backend/IdentityService/src/main/java/com/mems/service/AccountService.java`, hàm `getAccounts`:
+
+- `querySql` `LEFT JOIN account_role ar ON ar.account_id = a.id` rồi `LEFT JOIN role r`, chọn
+  `COALESCE(r.code, 'STAFF') AS role`, và `LIMIT ? OFFSET ?` trên kết quả đã ghép → 1 dòng/role.
+- `countSql` dùng `COUNT(DISTINCT a.id)` → đếm theo tài khoản. Hai câu SQL đếm trên hai tập khác
+  nhau, nên `total` và `items` lệch nhau.
+- Lọc `role` cũng dựa vào join đó (`AND r.code = ?`), nên cùng một tài khoản vẫn sinh nhiều dòng.
+
+### Cách tái hiện
+
+```bash
+TOKEN=$(curl -s -X POST http://127.0.0.1:9080/api/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"e2e_adm1","password":"E2eAdmin@123456"}' | jq -r .accessToken)
+
+# total 13 nhưng items 15 dòng, 2 id lặp
+curl -s -H "Authorization: Bearer $TOKEN" \
+  'http://127.0.0.1:9080/api/v1/accounts?page=1&size=20&sort=username,asc'
+
+# size=10: trang 1 chỉ có 8 tài khoản khác nhau; một tài khoản xuất hiện ở cả 2 trang
+curl -s -H "Authorization: Bearer $TOKEN" \
+  'http://127.0.0.1:9080/api/v1/accounts?page=1&size=10&sort=username,asc'
+```
+
+Muốn thấy rõ hơn: thêm 1 role thứ hai cho một tài khoản bất kỳ (`INSERT INTO account_role`)
+rồi gọi lại — số dòng trong trang tăng, `total` không đổi.
+
+### Ảnh hưởng ở FE và cách FE đang chống lỗi
+
+- Trước 14/12: bảng hiện trùng dòng và React báo trùng `key` ở màn `/quan-tri/tai-khoan`.
+- Từ 14/12 (`commit 9bf11ef`): `fetchAccounts`
+  (`frontend/src/features/admin/adminApi.ts`) gom đủ các trang (mỗi lượt 200 dòng), bỏ dòng trùng
+  theo `id`, trả về toàn bộ tài khoản; `AccountsPage` tự cắt trang. Tổng số và số trang khi đó
+  khớp danh sách, nhưng FE phải tải nhiều lượt và mất phân trang phía server.
+- Trong code FE có ghi `TODO(BE)` đúng chỗ này.
+
+### Cách sửa gợi ý
+
+1. Gom role về một dòng/tài khoản bằng subquery, ví dụ:
+
+   ```sql
+   SELECT a.id, a.username, a.email, a.username AS full_name,
+          a.org_id AS organization_id, o.name AS organization_name,
+          COALESCE(SUBSTRING_INDEX(rs.roles, ',', 1), 'STAFF') AS role,
+          COALESCE(rs.roles, 'STAFF') AS roles,
+          a.status, a.created_at, a.last_login_at
+   FROM account a
+   LEFT JOIN organization o ON o.id = a.org_id
+   LEFT JOIN (
+     SELECT ar.account_id, GROUP_CONCAT(DISTINCT r.code ORDER BY r.code) AS roles
+     FROM account_role ar JOIN role r ON r.id = ar.role_id
+     GROUP BY ar.account_id
+   ) rs ON rs.account_id = a.id
+   ORDER BY a.username ASC
+   LIMIT ? OFFSET ?
+   ```
+
+2. Lọc role bằng `EXISTS`/`IN` chứ không join trực tiếp, để không nhân dòng:
+
+   ```sql
+   AND EXISTS (SELECT 1 FROM account_role ar2 JOIN role r2 ON r2.id = ar2.role_id
+               WHERE ar2.account_id = a.id AND r2.code = ?)
+   ```
+
+3. Đếm bằng `COUNT(*)` trên đúng tập `FROM account a LEFT JOIN organization o` (không cần
+   `DISTINCT`), để `total` và `items` cùng một nguồn và cùng bộ lọc.
+4. Trả thêm `roles` là danh sách role (chuỗi CSV hoặc mảng tuỳ quy ước của BE); `role` giữ là
+   role chính để không phá FE cũ. Nếu đổi shape, báo FE để sửa `AccountItem` trong
+   `frontend/src/features/admin/types.ts`.
+5. Soát luôn `getAccount` (chi tiết tài khoản): cũng join `account_role` nên chỉ trả role đầu tiên.
+   Nên trả đủ danh sách role.
+
+### Sau khi BE sửa
+
+FE bỏ đoạn gom trang trong `fetchAccounts`, trả lại phân trang phía server (`page`/`size` trong
+query key như các màn khác) và gỡ `TODO(BE)`.
+
+### Mức ưu tiên
+
+**Trung bình.** Số đếm sai và phân trang sai ở màn Quản lý tài khoản; FE đã có cách chống lỗi nên
+không chặn dùng, nhưng dữ liệu lớn thì FE tải thừa và tốn bộ nhớ.
 
 ## Ghi chú cho BE
 
