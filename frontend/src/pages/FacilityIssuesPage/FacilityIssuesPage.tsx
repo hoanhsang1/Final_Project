@@ -6,12 +6,14 @@ import {
   DialogHeader,
   FileInput,
   HStack,
+  IconButton,
   SegmentedControl,
   SegmentedControlItem,
   Selector,
   Stack,
   Table,
   Text,
+  Tooltip,
   TextInput,
   VStack,
   pixel,
@@ -65,6 +67,47 @@ const EMPTY_REPORT_FORM: ReportFormValues = {
 const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp';
 /** 5 MB — cùng ngưỡng với BE (`PhotoStorage`). */
 const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Icon cho 2 nút trong ô "Thao tác" (ô hẹp — nhãn đầy đủ nằm ở `label`/`aria-label`). */
+function AssignIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width="1em"
+      height="1em"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="6" cy="5" r="2.5" />
+      <path d="M1.5 13.5c0-2.2 2-3.5 4.5-3.5s4.5 1.3 4.5 3.5" />
+      <path d="M12.5 5.5v4M10.5 7.5h4" />
+    </svg>
+  );
+}
+
+function ResolveIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width="1em"
+      height="1em"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M3 8.5l3 3 7-7" />
+    </svg>
+  );
+}
 
 /** Màn sự cố (`/co-so-vat-chat/su-co`) — lọc, báo cáo, phân công, xử lý. */
 export default function FacilityIssuesPage() {
@@ -244,21 +287,23 @@ export default function FacilityIssuesPage() {
 
   const columns: TableColumn<IssueRow>[] = [
     {
+      // Tổng bề rộng cột = 712 px để bảng vừa khung ở khổ 1024 (712 px)
+      // và 768 (736 px), không phải cuộn ngang — giống bảng "Sự cố của tôi".
       key: 'equipmentName',
       header: MSG_FACILITY_ISSUES.EQUIPMENT,
-      width: pixel(114),
+      width: pixel(74),
       renderCell: (row) => row.equipmentName || 'Thiết bị chưa đặt tên',
     },
     {
       key: 'description',
       header: MSG_FACILITY_ISSUES.DESCRIPTION,
-      width: pixel(202),
+      width: pixel(100),
       renderCell: (row) => row.description,
     },
     {
       key: 'status',
       header: MSG_FACILITY_ISSUES.STATUS,
-      width: pixel(86),
+      width: pixel(96),
       renderCell: (row) => (
         <Badge variant="neutral" label={ISSUE_STATUS_LABEL[row.status] ?? row.status ?? '—'} />
       ),
@@ -266,7 +311,7 @@ export default function FacilityIssuesPage() {
     {
       key: 'reportedBy',
       header: MSG_FACILITY_ISSUES.REPORTED_BY,
-      width: pixel(96),
+      width: pixel(86),
       renderCell: (row) => row.reportedByName || MSG_FACILITY_ISSUES.UNKNOWN_PERSON,
     },
     {
@@ -284,7 +329,7 @@ export default function FacilityIssuesPage() {
       // Gộp 2 cột ngày vào 1 cột để bảng vừa khung 1128 ở khổ 1440 (không phải cuộn ngang).
       key: 'time',
       header: MSG_FACILITY_ISSUES.TIME,
-      width: pixel(180),
+      width: pixel(128),
       renderCell: (row) => (
         <VStack gap={0}>
           <Text type="supporting">
@@ -299,7 +344,7 @@ export default function FacilityIssuesPage() {
     {
       key: 'photo',
       header: MSG_FACILITY_ISSUES.PHOTO,
-      width: pixel(68),
+      width: pixel(46),
       renderCell: (row) =>
         row.photoUrl ? (
           <a href={row.photoUrl} target="_blank" rel="noopener noreferrer">
@@ -315,30 +360,35 @@ export default function FacilityIssuesPage() {
     columns.push({
       key: 'actions',
       header: MSG_FACILITY_ISSUES.ACTIONS,
-      // 280: đủ chỗ cho "Phân công" + "Đánh dấu đã xử lý" khi bảng dùng density compact.
-      width: pixel(280),
+      // 86: đủ chỗ cho 2 nút icon (Phân công + Đánh dấu đã xử lý). Nhãn đầy đủ
+      // vẫn là tên truy cập của nút, nên trình đọc màn hình và test không đổi.
+      width: pixel(86),
       renderCell: (row) => {
         const resolved = row.status === 'resolved';
         const assignedToOther =
           !resolved && !canManageFacility && Boolean(row.assignedTo) && row.assignedTo !== userId;
         return (
-          <HStack gap={2}>
-            <Button
-              variant="ghost"
-              size="sm"
-              label={MSG_FACILITY_ISSUES.ASSIGN}
-              aria-label={`${MSG_FACILITY_ISSUES.ASSIGN}: ${row.equipmentName ?? ''}`}
-              isDisabled={resolved || assignMut.isPending}
-              onClick={() => openAssign(row)}
-            />
-            <Button
-              variant="ghost"
-              size="sm"
-              label={MSG_FACILITY_ISSUES.RESOLVE}
-              aria-label={MSG_FACILITY_ISSUES.RESOLVE}
-              isDisabled={resolved || assignedToOther || resolveMut.isPending}
-              onClick={() => resolveMut.mutate(row.id)}
-            />
+          <HStack gap={1}>
+            <Tooltip content={MSG_FACILITY_ISSUES.ASSIGN}>
+              <IconButton
+                variant="ghost"
+                size="sm"
+                icon={<AssignIcon />}
+                label={`${MSG_FACILITY_ISSUES.ASSIGN}: ${row.equipmentName ?? ''}`}
+                isDisabled={resolved || assignMut.isPending}
+                onClick={() => openAssign(row)}
+              />
+            </Tooltip>
+            <Tooltip content={MSG_FACILITY_ISSUES.RESOLVE}>
+              <IconButton
+                variant="ghost"
+                size="sm"
+                icon={<ResolveIcon />}
+                label={MSG_FACILITY_ISSUES.RESOLVE}
+                isDisabled={resolved || assignedToOther || resolveMut.isPending}
+                onClick={() => resolveMut.mutate(row.id)}
+              />
+            </Tooltip>
           </HStack>
         );
       },
