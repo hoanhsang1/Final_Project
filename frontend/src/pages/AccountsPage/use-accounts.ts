@@ -34,11 +34,14 @@ export function useAccountsPage() {
     ? (statusParam.split(',') as AccountStatus[])
     : undefined;
 
-  const query = { page, size, keyword, status, organizationId, role, sort };
+  // Chỉ gửi bộ lọc lên BE: `fetchAccounts` gom đủ trang và lọc trùng theo `id`,
+  // còn phân trang do màn hình tự cắt trên danh sách đó → `page`/`size` không
+  // nằm trong query key (đổi trang không gọi lại API).
+  const filters = { keyword, status, organizationId, role, sort };
 
   const result = useQuery({
-    queryKey: adminKeys.accounts(query),
-    queryFn: () => fetchAccounts(query),
+    queryKey: adminKeys.accounts(filters),
+    queryFn: () => fetchAccounts(filters),
     // Endpoint CHƯA có ở BE (`D-24`) → không retry để tránh gọi 404 hai lần.
     retry: false,
   });

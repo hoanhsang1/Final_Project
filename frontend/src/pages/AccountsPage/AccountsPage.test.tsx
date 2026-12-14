@@ -42,7 +42,7 @@ vi.mock('./use-accounts', () => ({
   PAGE_SIZE_OPTIONS: [20],
   useAccountsPage: () => ({
     result: {
-      data: { items: [], total: 0, page: 1, size: 20 },
+      data: [],
       isPending: false,
       isError: false,
       isFetching: false,

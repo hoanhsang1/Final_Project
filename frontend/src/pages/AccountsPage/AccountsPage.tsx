@@ -148,12 +148,14 @@ export default function AccountsPage() {
     },
   });
 
-  // Server là nguồn sự thật cho phân trang (§3): dùng số BE trả về để nhãn
-  // `aria-rowindex` và số trang khớp dữ liệu đang hiện.
-  const currentPage = result.data?.page ?? page;
-  const pageSize = result.data?.size ?? size;
-  const total = result.data?.total ?? 0;
-  const rows = (result.data?.items ?? []) as AccountRow[];
+  // `fetchAccounts` đã gom đủ trang và lọc trùng theo `id` → cắt trang ngay ở
+  // FE để tổng số và số trang khớp đúng số tài khoản người dùng thấy.
+  const allRows = (result.data ?? []) as AccountRow[];
+  const pageSize = size;
+  const total = allRows.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const rows = allRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const pagination = useTablePagination<AccountRow>({
     page: currentPage,

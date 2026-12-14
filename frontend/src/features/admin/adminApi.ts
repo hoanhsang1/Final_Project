@@ -283,28 +283,59 @@ export async function fetchAuditLogs(
   }
 }
 
-/** Danh sách tài khoản — `GET /api/v1/accounts` (`D-24`). */
+/** Số dòng mỗi lượt tải khi gom đủ danh sách tài khoản. */
+const ACCOUNT_FETCH_CHUNK = 200;
+
+/** Chặn an toàn: tối đa 50 lượt tải (10.000 dòng đã ghép role). */
+const ACCOUNT_FETCH_MAX_PAGES = 50;
+
+/**
+ * Danh sách tài khoản — `GET /api/v1/accounts` (`D-24`).
+ *
+ * BE ghép `account_role` nên trả MỘT dòng cho MỖI role (tài khoản có 2 role →
+ * 2 dòng cùng `id`), và `LIMIT`/`OFFSET` đếm trên số dòng đã ghép đó. Vì thế
+ * một trang có thể ít dòng hơn `size` và một tài khoản có thể rơi vào 2 trang.
+ *
+ * FE gom đủ các trang, lọc trùng theo `id`, rồi trả về **toàn bộ** tài khoản
+ * khớp bộ lọc để màn hình tự cắt trang. Nhờ vậy tổng số và số trang hiển thị
+ * luôn khớp đúng danh sách người dùng thấy. `query.page` / `query.size` bị bỏ
+ * qua (không gửi lên BE).
+ *
+ * TODO(BE): sửa endpoint trả 1 dòng/tài khoản (kèm phân trang đúng) rồi bỏ
+ * phần gom trang ở đây.
+ */
 export async function fetchAccounts(
-  query: AccountListQuery = {},
-): Promise<PageResponse<AccountItem>> {
+  query: Omit<AccountListQuery, 'page' | 'size'> = {},
+): Promise<AccountItem[]> {
+  // Bỏ dòng trùng role ngay khi nhận: giữ dòng đầu của mỗi `id`. `Map` giữ
+  // nguyên thứ tự BE đã sắp xếp.
+  const byId = new Map<string, AccountItem>();
+  let total = 0;
+  let pageNo = 1;
   try {
-    const { data } = await apiClient.get<PageResponse<AccountItem>>('/api/v1/accounts', {
-      params: buildPageParams(query),
-    });
-    // BE hiện trả MỘT dòng cho MỖI role của tài khoản (tài khoản có 2 role → 2
-    // dòng cùng `id`), làm bảng hiện trùng dòng và React báo trùng key. Giữ
-    // dòng đầu của mỗi `id` để mỗi tài khoản chỉ hiện đúng một lần.
-    // TODO(BE): sửa `/api/v1/accounts` trả 1 dòng/tài khoản rồi bỏ đoạn này.
-    const seen = new Set<string>();
-    const items = (data.items ?? []).filter((item) => {
-      if (seen.has(item.id)) return false;
-      seen.add(item.id);
-      return true;
-    });
-    return { ...data, items };
+    do {
+      const { data } = await apiClient.get<PageResponse<AccountItem>>('/api/v1/accounts', {
+        params: { ...buildPageParams(query), page: pageNo, size: ACCOUNT_FETCH_CHUNK },
+      });
+      total = data.total ?? 0;
+      const items = data.items ?? [];
+      for (const item of items) {
+        if (!byId.has(item.id)) {
+          byId.set(item.id, item);
+        }
+      }
+      // Trang rỗng → dừng, tránh gọi lặp vô hạn.
+      if (items.length === 0) {
+        break;
+      }
+      pageNo += 1;
+      // `total` của BE là số tài khoản KHÁC NHAU → so với số `id` đã gom.
+    } while (byId.size < total && pageNo <= ACCOUNT_FETCH_MAX_PAGES);
   } catch (error) {
     throw toAdminError(error);
   }
+
+  return [...byId.values()];
 }
 
 /** Chi tiết tài khoản — `GET /api/v1/accounts/{id}` (`D-24b`). */
