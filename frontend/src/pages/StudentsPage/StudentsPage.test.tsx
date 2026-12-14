@@ -19,7 +19,7 @@ vi.mock('../../features/sprint4/sprint4Api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../features/sprint4/sprint4Api')>();
   return {
     ...actual,
-    fetchStudents: vi.fn(),
+    fetchAllStudents: vi.fn(),
     createStudent: vi.fn(),
     updateStudent: vi.fn(),
     deleteStudent: vi.fn(),
@@ -34,13 +34,13 @@ const {
   createStudent,
   deleteStudent,
   fetchClasses,
-  fetchStudents,
+  fetchAllStudents,
   Sprint4ApiError,
   transferStudent,
   updateStudent,
 } = await import('../../features/sprint4/sprint4Api');
 
-const mockFetch = vi.mocked(fetchStudents);
+const mockFetch = vi.mocked(fetchAllStudents);
 const mockCreate = vi.mocked(createStudent);
 const mockUpdate = vi.mocked(updateStudent);
 const mockDelete = vi.mocked(deleteStudent);
@@ -81,8 +81,12 @@ const HS_02: StudentListItem = {
   accountCreatedAt: null,
 };
 
-function paged(items: StudentListItem[], overrides: Record<string, number> = {}) {
-  return { items, total: items.length, page: 1, size: 20, pages: 1, ...overrides };
+/**
+ * `fetchAllStudents` trả TOÀN BỘ học sinh đã lọc trùng `id`; trang tự cắt trang
+ * trên danh sách này nên mock chỉ cần trả mảng.
+ */
+function list(items: StudentListItem[]) {
+  return items;
 }
 
 function renderPage() {
@@ -145,7 +149,7 @@ describe('StudentsPage — 5 trạng thái', () => {
   });
 
   it('success: hiện mã học sinh (liên kết tới hồ sơ), họ tên, nhãn trạng thái và tổng số', async () => {
-    mockFetch.mockResolvedValue(paged([HS_01, HS_02]));
+    mockFetch.mockResolvedValue(list([HS_01, HS_02]));
 
     renderPage();
 
@@ -162,7 +166,7 @@ describe('StudentsPage — 5 trạng thái', () => {
   });
 
   it('success: học sinh chưa có lớp hiện câu thay thế, không để ô trống', async () => {
-    mockFetch.mockResolvedValue(paged([HS_02]));
+    mockFetch.mockResolvedValue(list([HS_02]));
 
     renderPage();
 
@@ -170,7 +174,7 @@ describe('StudentsPage — 5 trạng thái', () => {
   });
 
   it('empty: danh sách rỗng thì nêu việc cần làm', async () => {
-    mockFetch.mockResolvedValue(paged([]));
+    mockFetch.mockResolvedValue(list([]));
 
     renderPage();
 
@@ -179,7 +183,7 @@ describe('StudentsPage — 5 trạng thái', () => {
 
   it('error: hiện cảnh báo kèm nút "Thử lại", bấm thì gọi lại API', async () => {
     mockFetch.mockRejectedValueOnce(new Error('network'));
-    mockFetch.mockResolvedValueOnce(paged([HS_01]));
+    mockFetch.mockResolvedValueOnce(list([HS_01]));
 
     renderPage();
 
@@ -210,7 +214,7 @@ describe('StudentsPage — quyền sửa', () => {
       backendRoles: [],
       permissions: ['STUDENT_VIEW', 'STUDENT_EDIT'],
     });
-    mockFetch.mockResolvedValue(paged([HS_01]));
+    mockFetch.mockResolvedValue(list([HS_01]));
 
     renderPage();
 
@@ -228,7 +232,7 @@ describe('StudentsPage — quyền sửa', () => {
     // OWNER đi qua nhánh `isOwnerRole` của canViewStudents/canEditStudents —
     // nhánh này không được phủ bởi các fixture chỉ dùng STUDENT_* ở trên.
     useAuthStore.setState({ backendRoles: ['OWNER'], permissions: [] });
-    mockFetch.mockResolvedValue(paged([HS_01]));
+    mockFetch.mockResolvedValue(list([HS_01]));
 
     renderPage();
 
@@ -244,7 +248,7 @@ describe('StudentsPage — quyền sửa', () => {
   });
 
   it('chỉ STUDENT_VIEW: ẩn cả nút tạo lẫn cột "Thao tác"', async () => {
-    mockFetch.mockResolvedValue(paged([HS_01]));
+    mockFetch.mockResolvedValue(list([HS_01]));
 
     renderPage();
 
@@ -256,7 +260,7 @@ describe('StudentsPage — quyền sửa', () => {
 
 describe('StudentsPage — lọc', () => {
   it('gõ từ khoá rồi Enter thì gửi q và quay về trang 1', async () => {
-    mockFetch.mockResolvedValue(paged([HS_01]));
+    mockFetch.mockResolvedValue(list([HS_01]));
 
     renderPage();
     await screen.findByRole('link', { name: 'HS001' });
@@ -265,17 +269,12 @@ describe('StudentsPage — lọc', () => {
     await userEvent.type(search, 'HS001{Enter}');
 
     await waitFor(() =>
-      expect(mockFetch).toHaveBeenLastCalledWith({
-        page: 1,
-        size: 20,
-        q: 'HS001',
-        status: undefined,
-      }),
+      expect(mockFetch).toHaveBeenLastCalledWith({ q: 'HS001', status: undefined }),
     );
   });
 
   it('chọn trạng thái thì gửi đúng tham số status', async () => {
-    mockFetch.mockResolvedValue(paged([HS_01]));
+    mockFetch.mockResolvedValue(list([HS_01]));
 
     renderPage();
     await screen.findByRole('link', { name: 'HS001' });
@@ -284,12 +283,7 @@ describe('StudentsPage — lọc', () => {
     await userEvent.click(await screen.findByRole('option', { name: 'Đang học' }));
 
     await waitFor(() =>
-      expect(mockFetch).toHaveBeenLastCalledWith({
-        page: 1,
-        size: 20,
-        q: undefined,
-        status: 'active',
-      }),
+      expect(mockFetch).toHaveBeenLastCalledWith({ q: undefined, status: 'active' }),
     );
   });
 });
@@ -303,7 +297,7 @@ describe('StudentsPage — tạo/sửa/xoá', () => {
   });
 
   it('bỏ trống họ tên thì hiện lỗi trong dialog, không gọi API', async () => {
-    mockFetch.mockResolvedValue(paged([]));
+    mockFetch.mockResolvedValue(list([]));
 
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Thêm học sinh' }));
@@ -316,7 +310,7 @@ describe('StudentsPage — tạo/sửa/xoá', () => {
   });
 
   it('submit hợp lệ thì payload tạo không có studentCode, báo toast và vô hiệu cache', async () => {
-    mockFetch.mockResolvedValue(paged([]));
+    mockFetch.mockResolvedValue(list([]));
     mockCreate.mockResolvedValue(HS_01);
 
     const { invalidateQueriesSpy } = renderPage();
@@ -333,7 +327,7 @@ describe('StudentsPage — tạo/sửa/xoá', () => {
   });
 
   it('sửa hồ sơ thì gọi updateStudent đúng id và payload không có studentCode', async () => {
-    mockFetch.mockResolvedValue(paged([HS_01]));
+    mockFetch.mockResolvedValue(list([HS_01]));
     mockUpdate.mockResolvedValue({ ...HS_01, fullName: 'Nguyễn Văn Bình' });
 
     renderPage();
@@ -354,7 +348,7 @@ describe('StudentsPage — tạo/sửa/xoá', () => {
   });
 
   it('bấm Vô hiệu hoá rồi Huỷ thì không gọi API', async () => {
-    mockFetch.mockResolvedValue(paged([HS_01]));
+    mockFetch.mockResolvedValue(list([HS_01]));
 
     renderPage();
     await screen.findByRole('link', { name: 'HS001' });
@@ -366,7 +360,7 @@ describe('StudentsPage — tạo/sửa/xoá', () => {
   });
 
   it('bấm Vô hiệu hoá rồi Xác nhận thì gọi API đúng 1 lần, báo toast và vô hiệu cache', async () => {
-    mockFetch.mockResolvedValue(paged([HS_01]));
+    mockFetch.mockResolvedValue(list([HS_01]));
     mockDelete.mockResolvedValue(undefined);
 
     const { invalidateQueriesSpy } = renderPage();
@@ -417,7 +411,7 @@ describe('StudentsPage — ghi danh / chuyển lớp (D3)', () => {
   });
 
   it('học sinh chưa có lớp: chọn lớp rồi gọi addStudentToClass', async () => {
-    mockFetch.mockResolvedValue(paged([HS_02]));
+    mockFetch.mockResolvedValue(list([HS_02]));
     mockAddToClass.mockResolvedValue(undefined);
 
     const { invalidateQueriesSpy } = renderPage();
@@ -437,7 +431,7 @@ describe('StudentsPage — ghi danh / chuyển lớp (D3)', () => {
   });
 
   it('học sinh đã có lớp: chọn lớp khác thì gọi transferStudent', async () => {
-    mockFetch.mockResolvedValue(paged([HS_01]));
+    mockFetch.mockResolvedValue(list([HS_01]));
     mockTransfer.mockResolvedValue(undefined);
 
     renderPage();
@@ -453,7 +447,7 @@ describe('StudentsPage — ghi danh / chuyển lớp (D3)', () => {
   });
 
   it('chọn đúng lớp hiện tại thì báo lỗi, không gọi API', async () => {
-    mockFetch.mockResolvedValue(paged([HS_01]));
+    mockFetch.mockResolvedValue(list([HS_01]));
 
     renderPage();
     await screen.findByRole('link', { name: 'HS001' });
@@ -472,7 +466,7 @@ describe('StudentsPage — ghi danh / chuyển lớp (D3)', () => {
   });
 
   it('BE báo học sinh đã thuộc lớp khác thì hiện lỗi trong dialog', async () => {
-    mockFetch.mockResolvedValue(paged([HS_02]));
+    mockFetch.mockResolvedValue(list([HS_02]));
     mockAddToClass.mockRejectedValue(
       new Sprint4ApiError(409, 'STUDENT_ALREADY_IN_CLASS', 'Học sinh đã thuộc lớp khác.'),
     );

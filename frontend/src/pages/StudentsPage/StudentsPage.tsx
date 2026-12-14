@@ -38,8 +38,8 @@ import {
   addStudentToClass,
   createStudent,
   deleteStudent,
+  fetchAllStudents,
   fetchClasses,
-  fetchStudents,
   sprint4ErrorMessage,
   transferStudent,
   updateStudent,
@@ -205,12 +205,13 @@ export default function StudentsPage() {
     },
   });
 
+  // Chỉ gửi bộ lọc lên BE: `fetchAllStudents` gom đủ trang và lọc trùng `id`,
+  // còn phân trang do màn hình tự cắt trên danh sách đó → `page`/`size` không
+  // nằm trong query key (đổi trang không gọi lại API).
   const listQuery = useQuery({
-    queryKey: ['students', { page, size, keyword, status }],
+    queryKey: ['students', { keyword, status }],
     queryFn: () =>
-      fetchStudents({
-        page,
-        size,
+      fetchAllStudents({
         q: keyword || undefined,
         status,
       }),
@@ -308,12 +309,14 @@ export default function StudentsPage() {
     },
   });
 
-  // Server là nguồn sự thật cho phân trang: dùng số BE trả về để nhãn
-  // `aria-rowindex` và số trang khớp dữ liệu đang hiện.
-  const currentPage = listQuery.data?.page ?? page;
-  const pageSize = listQuery.data?.size ?? size;
-  const total = listQuery.data?.total ?? 0;
-  const rows = (listQuery.data?.items ?? []) as StudentRow[];
+  // `fetchAllStudents` đã gom đủ trang + lọc trùng `id` (B16) → cắt trang ngay
+  // ở FE để tổng số và số trang khớp đúng số học sinh người dùng thấy.
+  const allRows = (listQuery.data ?? []) as StudentRow[];
+  const pageSize = size;
+  const total = allRows.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const rows = allRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const pagination = useTablePagination<StudentRow>({
     page: currentPage,

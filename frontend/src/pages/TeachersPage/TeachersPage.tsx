@@ -40,10 +40,10 @@ import {
 import {
   createSpecialty,
   createTeacher,
+  fetchAllTeachers,
   fetchDepartments,
   fetchPositions,
   fetchSpecialties,
-  fetchTeachers,
   sprint4ErrorMessage,
 } from '../../features/sprint4/sprint4Api';
 import type {
@@ -188,12 +188,13 @@ export default function TeachersPage() {
     { name: (value) => (value.trim() ? undefined : 'Nhập tên chuyên môn') },
   );
 
+  // Chỉ gửi bộ lọc lên BE: `fetchAllTeachers` gom đủ trang và lọc trùng `userId`,
+  // còn phân trang do màn hình tự cắt trên danh sách đó → `page`/`size` không
+  // nằm trong query key (đổi trang không gọi lại API).
   const listQuery = useQuery({
-    queryKey: ['teachers', { page, size, keyword, specialtyId, teachingStatus }],
+    queryKey: ['teachers', { keyword, specialtyId, teachingStatus }],
     queryFn: () =>
-      fetchTeachers({
-        page,
-        size,
+      fetchAllTeachers({
         q: keyword || undefined,
         specialtyId,
         teachingStatus,
@@ -261,12 +262,14 @@ export default function TeachersPage() {
     label: d.name,
   }));
 
-  // Server là nguồn sự thật cho phân trang (§3): dùng số BE trả về để nhãn
-  // `aria-rowindex` và số trang khớp dữ liệu đang hiện.
-  const currentPage = listQuery.data?.page ?? page;
-  const pageSize = listQuery.data?.size ?? size;
-  const total = listQuery.data?.total ?? 0;
-  const rows = (listQuery.data?.items ?? []) as TeacherRow[];
+  // `fetchAllTeachers` đã gom đủ trang + lọc trùng `userId` (B16) → cắt trang
+  // ngay ở FE để tổng số và số trang khớp đúng số giáo viên người dùng thấy.
+  const allRows = (listQuery.data ?? []) as TeacherRow[];
+  const pageSize = size;
+  const total = allRows.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const rows = allRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const pagination = useTablePagination<TeacherRow>({
     page: currentPage,

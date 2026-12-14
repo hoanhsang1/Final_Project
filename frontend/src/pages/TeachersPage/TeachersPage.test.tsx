@@ -16,7 +16,7 @@ vi.mock('../../features/sprint4/sprint4Api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../features/sprint4/sprint4Api')>();
   return {
     ...actual,
-    fetchTeachers: vi.fn(),
+    fetchAllTeachers: vi.fn(),
     createTeacher: vi.fn(),
     fetchSpecialties: vi.fn(),
     createSpecialty: vi.fn(),
@@ -31,10 +31,10 @@ const {
   fetchDepartments,
   fetchPositions,
   fetchSpecialties,
-  fetchTeachers,
+  fetchAllTeachers,
 } = await import('../../features/sprint4/sprint4Api');
 
-const mockList = vi.mocked(fetchTeachers);
+const mockList = vi.mocked(fetchAllTeachers);
 const mockCreate = vi.mocked(createTeacher);
 const mockSpecialties = vi.mocked(fetchSpecialties);
 const mockCreateSpecialty = vi.mocked(createSpecialty);
@@ -75,8 +75,12 @@ const SPECIALTIES: Specialty[] = [{ id: 's1', name: 'Toán' }];
 const POSITIONS: PositionOption[] = [{ id: 'p1', name: 'Giáo viên', profileType: 'TEACHER' }];
 const DEPARTMENTS: DepartmentOption[] = [{ id: 'd1', name: 'Tổ Tự nhiên' }];
 
-function paged(items: TeacherListItem[], overrides: Record<string, number> = {}) {
-  return { items, total: items.length, page: 1, size: 20, pages: 1, ...overrides };
+/**
+ * `fetchAllTeachers` trả TOÀN BỘ giáo viên đã lọc trùng `userId`; trang tự cắt
+ * trang trên danh sách này nên mock chỉ cần trả mảng.
+ */
+function list(items: TeacherListItem[]) {
+  return items;
 }
 
 function renderPage() {
@@ -138,7 +142,7 @@ describe('TeachersPage — 5 trạng thái', () => {
   });
 
   it('success: họ tên là liên kết tới chi tiết, có nhãn trạng thái dạy và tổng số giáo viên', async () => {
-    mockList.mockResolvedValue(paged([GV_01, GV_02]));
+    mockList.mockResolvedValue(list([GV_01, GV_02]));
 
     renderPage();
 
@@ -156,7 +160,7 @@ describe('TeachersPage — 5 trạng thái', () => {
   });
 
   it('success: giáo viên chưa có lớp hiện câu thay thế, không để ô trống', async () => {
-    mockList.mockResolvedValue(paged([GV_02]));
+    mockList.mockResolvedValue(list([GV_02]));
 
     renderPage();
 
@@ -164,7 +168,7 @@ describe('TeachersPage — 5 trạng thái', () => {
   });
 
   it('empty: danh sách rỗng thì nêu việc cần làm', async () => {
-    mockList.mockResolvedValue(paged([]));
+    mockList.mockResolvedValue(list([]));
 
     renderPage();
 
@@ -173,7 +177,7 @@ describe('TeachersPage — 5 trạng thái', () => {
 
   it('error: hiện cảnh báo kèm nút "Thử lại", bấm thì gọi lại API', async () => {
     mockList.mockRejectedValueOnce(new Error('network'));
-    mockList.mockResolvedValueOnce(paged([GV_01]));
+    mockList.mockResolvedValueOnce(list([GV_01]));
 
     renderPage();
 
@@ -201,7 +205,7 @@ describe('TeachersPage — 5 trạng thái', () => {
 describe('TeachersPage — quyền sửa', () => {
   it('PEOPLE_EDIT: hiện nút tạo, cột "Thao tác" và liên kết sửa', async () => {
     useAuthStore.setState({ backendRoles: [], permissions: ['PEOPLE_EDIT'] });
-    mockList.mockResolvedValue(paged([GV_01]));
+    mockList.mockResolvedValue(list([GV_01]));
 
     renderPage();
 
@@ -217,7 +221,7 @@ describe('TeachersPage — quyền sửa', () => {
   });
 
   it('chỉ PEOPLE_VIEW: ẩn cả nút tạo lẫn cột "Thao tác"', async () => {
-    mockList.mockResolvedValue(paged([GV_01]));
+    mockList.mockResolvedValue(list([GV_01]));
 
     renderPage();
 
@@ -229,7 +233,7 @@ describe('TeachersPage — quyền sửa', () => {
 
 describe('TeachersPage — lọc', () => {
   it('gõ từ khoá rồi bấm "Tìm" thì gửi q và quay về trang 1', async () => {
-    mockList.mockResolvedValue(paged([GV_01]));
+    mockList.mockResolvedValue(list([GV_01]));
 
     renderPage();
     await screen.findByRole('link', { name: 'Nguyễn Văn An' });
@@ -240,8 +244,6 @@ describe('TeachersPage — lọc', () => {
 
     await waitFor(() =>
       expect(mockList).toHaveBeenLastCalledWith({
-        page: 1,
-        size: 20,
         q: 'GV001',
         specialtyId: undefined,
         teachingStatus: undefined,
@@ -250,7 +252,7 @@ describe('TeachersPage — lọc', () => {
   });
 
   it('chọn trạng thái dạy thì gửi đúng tham số teachingStatus', async () => {
-    mockList.mockResolvedValue(paged([GV_01]));
+    mockList.mockResolvedValue(list([GV_01]));
 
     renderPage();
     await screen.findByRole('link', { name: 'Nguyễn Văn An' });
@@ -260,8 +262,6 @@ describe('TeachersPage — lọc', () => {
 
     await waitFor(() =>
       expect(mockList).toHaveBeenLastCalledWith({
-        page: 1,
-        size: 20,
         q: undefined,
         specialtyId: undefined,
         teachingStatus: 'DANG_DAY',
@@ -269,7 +269,7 @@ describe('TeachersPage — lọc', () => {
     );
   });
   it('lọc không khớp: hiện thông điệp riêng và nút Xoá bộ lọc', async () => {
-    mockList.mockResolvedValueOnce(paged([GV_01])).mockResolvedValue(paged([]));
+    mockList.mockResolvedValueOnce(list([GV_01])).mockResolvedValue(list([]));
 
     renderPage();
     await screen.findByRole('link', { name: 'Nguyễn Văn An' });
@@ -291,7 +291,7 @@ describe('TeachersPage — lọc', () => {
       screen.getByText('Không có giáo viên nào khớp bộ lọc.', { selector: '[role="status"]' }),
     ).toBeInTheDocument();
 
-    mockList.mockResolvedValue(paged([GV_01]));
+    mockList.mockResolvedValue(list([GV_01]));
     await user.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }));
     expect(await screen.findByRole('link', { name: 'Nguyễn Văn An' })).toBeInTheDocument();
   });
@@ -303,7 +303,7 @@ describe('TeachersPage — tạo giáo viên', () => {
   });
 
   it('gửi form rỗng thì hiện lỗi từng trường và không gọi API', async () => {
-    mockList.mockResolvedValue(paged([]));
+    mockList.mockResolvedValue(list([]));
 
     renderPage();
     const [createButton] = await screen.findAllByRole('button', { name: 'Thêm giáo viên' });
@@ -317,7 +317,7 @@ describe('TeachersPage — tạo giáo viên', () => {
   });
 
   it('tạo thành công thì hiện dialog mật khẩu tạm chỉ một lần', async () => {
-    mockList.mockResolvedValue(paged([]));
+    mockList.mockResolvedValue(list([]));
     mockCreate.mockResolvedValue({
       userId: 't9',
       staffCode: 'GV009',

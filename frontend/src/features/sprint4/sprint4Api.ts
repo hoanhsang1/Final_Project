@@ -212,6 +212,56 @@ function normalizePaged<T>(input: unknown): PagedResponse<T> {
   };
 }
 
+/** Số dòng mỗi lượt tải khi gom đủ danh sách (BE chặn tối đa 100 với học sinh). */
+const GATHER_CHUNK_SIZE = 100;
+
+/** Chặn an toàn: tối đa 100 lượt tải (10.000 dòng đã ghép). */
+const GATHER_MAX_PAGES = 100;
+
+/**
+ * Gom đủ các trang của một endpoint danh sách rồi **lọc trùng** theo `idOf`.
+ *
+ * Vì sao cần: `/api/students` join `class_student` và `/api/teachers` join
+ * `department_member` (xem `docs/yeu-cau-be-con-thieu.md` mục B16), nên một đối
+ * tượng có thể thành nhiều dòng và `LIMIT`/`OFFSET` của BE đếm trên số dòng đã
+ * ghép. Gom đủ trang + lọc trùng ở đây thì tổng số và số trang FE hiển thị luôn
+ * khớp danh sách người dùng thấy.
+ *
+ * `total` của BE là số đối tượng khác nhau (học sinh) hoặc số dòng đã ghép
+ * (giáo viên) → chỉ dùng để dừng sớm; vòng lặp luôn dừng ở trang rỗng và có
+ * chặn trên `GATHER_MAX_PAGES` nên không gọi lặp vô hạn.
+ *
+ * TODO(BE): sửa 2 endpoint trả 1 dòng/đối tượng rồi bỏ phần gom trang ở đây.
+ */
+async function gatherAllPages<T>(
+  path: string,
+  query: object,
+  idOf: (item: T) => string,
+): Promise<T[]> {
+  // `Map` giữ nguyên thứ tự BE đã sắp xếp; giữ dòng ĐẦU của mỗi `id`.
+  const byId = new Map<string, T>();
+  let total = 0;
+  let pageNo = 1;
+  do {
+    const paged = normalizePaged<T>(
+      await request<unknown>(() =>
+        apiClient.get(path, { params: { ...query, page: pageNo, size: GATHER_CHUNK_SIZE } }),
+      ),
+    );
+    total = paged.total;
+    // Trang rỗng → dừng, tránh gọi lặp vô hạn.
+    if (paged.items.length === 0) break;
+    for (const item of paged.items) {
+      const key = idOf(item);
+      if (!byId.has(key)) {
+        byId.set(key, item);
+      }
+    }
+    pageNo += 1;
+  } while (byId.size < total && pageNo <= GATHER_MAX_PAGES);
+  return [...byId.values()];
+}
+
 /**
  * Chuẩn hoá 2 tab lịch sử về đúng shape đặc tả (`at`, `actorId`).
  *
@@ -263,6 +313,17 @@ export interface TeacherListQuery {
 
 export const fetchTeachers = (query: TeacherListQuery = {}) =>
   request(() => apiClient.get('/api/teachers', { params: query })).then(normalizePaged<TeacherListItem>);
+
+/** Bộ lọc danh sách giáo viên — `page`/`size` do màn hình tự cắt trang. */
+export type TeacherFilterQuery = Omit<TeacherListQuery, 'page' | 'size'>;
+
+/**
+ * Toàn bộ giáo viên khớp bộ lọc — gom đủ trang `/api/teachers` rồi lọc trùng
+ * `userId` (một người ở 2 phòng ban hiện 2 dòng — B16). Màn Giáo viên tự cắt
+ * trang trên danh sách này.
+ */
+export const fetchAllTeachers = (query: TeacherFilterQuery = {}) =>
+  gatherAllPages<TeacherListItem>('/api/teachers', query, (item) => item.userId);
 
 export const fetchTeacherDetail = (userId: string) =>
   request(() => apiClient.get<TeacherDetail>(`/api/teachers/${userId}`)).then(normalizeTeacherDetail);
@@ -418,6 +479,17 @@ export const fetchStudents = (query: StudentListQuery) =>
   request(() => apiClient.get('/api/students', { params: query })).then(
     normalizePaged<StudentListItem>,
   );
+
+/** Bộ lọc danh sách học sinh — `page`/`size` do màn hình tự cắt trang. */
+export type StudentFilterQuery = Omit<StudentListQuery, 'page' | 'size'>;
+
+/**
+ * Toàn bộ học sinh khớp bộ lọc — gom đủ trang `/api/students` rồi lọc trùng
+ * `id` (một học sinh ở 2 lớp hiện 2 dòng — B16). Màn Học sinh tự cắt trang trên
+ * danh sách này.
+ */
+export const fetchAllStudents = (query: StudentFilterQuery = {}) =>
+  gatherAllPages<StudentListItem>('/api/students', query, (item) => item.id);
 
 export const fetchStudent = (id: string) =>
   request(() => apiClient.get<StudentApiResponse>(`/api/students/${id}`)).then(toStudentListItem);
