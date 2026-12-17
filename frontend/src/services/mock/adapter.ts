@@ -402,20 +402,6 @@ export const mockAdapter: AxiosAdapter = async (config) => {
     return respond(config, null, 204)
   }
 
-  if (method === 'post' && path === '/api/v1/auth/register') {
-    return respond(
-      config,
-      {
-        organizationId: `org-${Date.now()}`,
-        accountId: `acc-${Date.now()}`,
-        organizationStatus: 'PENDING',
-        accountStatus: 'PENDING',
-        requestedModules: body<{ modules?: string[] }>(config).modules ?? [],
-      },
-      201,
-    )
-  }
-
   // ------------------------------------------------------------ module catalog
   if (method === 'get' && path === '/api/v1/modules') {
     return respond(

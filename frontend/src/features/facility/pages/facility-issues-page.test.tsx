@@ -104,7 +104,7 @@ describe('FacilityIssuesPage — báo cáo và xử lý sự cố', () => {
 
     expect(await screen.findByText('Bóng đèn chiếu bị cháy')).toBeInTheDocument()
     expect(screen.getByText('Máy chiếu')).toBeInTheDocument()
-    expect(screen.getByText('Chờ xử lý')).toBeInTheDocument()
+    expect(screen.getByText('Mới báo / Chờ xử lý')).toBeInTheDocument()
   })
 
   it('chặn gửi báo cáo khi chưa chọn thiết bị', async () => {

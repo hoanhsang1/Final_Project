@@ -55,10 +55,9 @@ public class SecurityConfig {
                     "/api/v1/modules"
                 ).permitAll()
 
-                // Dang ky cong khai
+                // Dang nhap & quan ly token cong khai (da go bo tu dang ky to chuc)
                 .requestMatchers(
                     HttpMethod.POST,
-                    "/api/v1/auth/register",
                     "/api/v1/auth/login",
                     "/api/v1/auth/refresh",
                     "/api/v1/auth/logout"

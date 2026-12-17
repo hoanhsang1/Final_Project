@@ -78,23 +78,6 @@ export interface DelegationInput {
   reason?: string
 }
 
-export interface GeneralManager {
-  userId: string
-  username: string
-  fullName: string | null
-  departmentId: string | null
-  departmentName: string | null
-  appointedAt: string
-}
-
-export interface GeneralManagerCandidate {
-  userId: string
-  username: string
-  fullName: string | null
-  departmentId: string | null
-  departmentName: string | null
-}
-
 export interface PermissionDefinition {
   code: string
   description: string

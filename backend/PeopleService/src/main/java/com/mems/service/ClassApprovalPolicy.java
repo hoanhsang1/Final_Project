@@ -19,8 +19,8 @@ import java.util.TreeSet;
  * {@value #MODULE_CODE} của tổ chức. Muốn đổi người duyệt, chỉ sửa
  * {@link #responsibleHeadIds(String)}.</p>
  *
- * <p>Escalation (kế hoạch v2 §1.5): nếu không có trưởng phòng nào được tìm thấy,
- * một Tổng quản lý đang hoạt động cũng có thể duyệt.</p>
+ * <p>Escalation: nếu không có trưởng phòng nào được tìm thấy,
+ * người được ủy quyền {@code class.approve_close} hoặc {@code OWNER} có thể duyệt.</p>
  */
 @Service
 public class ClassApprovalPolicy {
@@ -58,7 +58,7 @@ public class ClassApprovalPolicy {
         if (eligibleHeads.contains(actorId)) return true;
         // A head exists but this actor is not that head: do not skip the first level.
         if (!eligibleHeads.isEmpty()) return false;
-        return isActiveGeneralManager(orgId, actorId);
+        return hasClassCloseDelegation(orgId, actorId);
     }
 
     public void requireApprover(String orgId) {
@@ -111,33 +111,11 @@ public class ClassApprovalPolicy {
     }
 
     /**
-     * Returns true if the user is an active Tổng quản lý WITH a valid delegation
-     * from the Owner that includes {@code class.approve_close} permission
-     * (kế hoạch v2 §1.5 — escalation requires both appointment AND explicit delegation).
-     *
-     * <p>Per GeneralManagerService: a Tổng quản lý has NO inherent rights; rights
-     * only come from Owner delegation. An appointed GM without a delegation covering
-     * {@code class.approve_close} cannot approve class lifecycle changes.</p>
-     *
-     * <p>This method does NOT fire if any responsible head exists (the caller short-circuits).
-     * Self-approval is blocked separately by {@link #requireApproverNotSelf}.</p>
+     * Returns true if the user holds an active delegation from the Owner
+     * that includes {@code class.approve_close} permission.
      */
-    public boolean isActiveGeneralManager(String orgId, String userId) {
+    public boolean hasClassCloseDelegation(String orgId, String userId) {
         Timestamp now = Timestamp.from(Instant.now());
-        // 1. User must hold an active Tổng quản lý position assignment.
-        Integer gmCount = jdbc.queryForObject("""
-            SELECT COUNT(*)
-            FROM assignment a
-            JOIN `position` p ON p.id=a.position_id AND p.org_id=a.org_id
-            WHERE a.org_id=? AND a.user_id=? AND a.status='ACTIVE'
-              AND p.deleted_at IS NULL AND p.scope='ORGANIZATION'
-              AND (p.system_code='GENERAL_MANAGER' OR p.name=?)
-              AND a.effective_from<=? AND (a.effective_to IS NULL OR a.effective_to>=?)
-            """, Integer.class, orgId, userId,
-            com.mems.service.GeneralManagerService.GENERAL_MANAGER_POSITION_NAME, now, now);
-        if (gmCount == null || gmCount == 0) return false;
-
-        // 2. User must have an active delegation that includes class.approve_close.
         Integer delegationCount = jdbc.queryForObject("""
             SELECT COUNT(*)
             FROM delegation d

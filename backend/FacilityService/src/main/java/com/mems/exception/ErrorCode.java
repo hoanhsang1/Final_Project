@@ -17,7 +17,29 @@ public enum ErrorCode {
     EQUIPMENT_NOT_FOUND(4105, HttpStatus.NOT_FOUND, "Equipment not found"),
     ISSUE_NOT_FOUND(4106, HttpStatus.NOT_FOUND, "Facility issue not found"),
     ISSUE_ALREADY_RESOLVED(4107, HttpStatus.CONFLICT, "Facility issue is already resolved"),
-    INVALID_ROOM_TYPE(4108, HttpStatus.BAD_REQUEST, "Invalid room type");
+    INVALID_ROOM_TYPE(4108, HttpStatus.BAD_REQUEST, "Invalid room type"),
+    FACILITY_HEAD_REQUIRED(4109, HttpStatus.FORBIDDEN, "Only the facility head can perform this action"),
+    SERIAL_REQUIRED(4110, HttpStatus.BAD_REQUEST, "Serial number is required for computers"),
+    SERIAL_DUPLICATE(4111, HttpStatus.CONFLICT, "Serial number already exists in this organization"),
+    COMPONENT_NOT_FOUND(4112, HttpStatus.NOT_FOUND, "Computer component not found"),
+    COMPONENT_NOT_IN_STOCK(4113, HttpStatus.CONFLICT, "Component is not available in stock"),
+    STOCK_ITEM_NOT_FOUND(4114, HttpStatus.NOT_FOUND, "Stock item not found"),
+    STOCK_ITEM_CODE_DUPLICATE(4115, HttpStatus.CONFLICT, "Stock item code already exists"),
+    COMPUTER_NOT_FOUND(4116, HttpStatus.NOT_FOUND, "Computer not found"),
+    QUANTITY_INVALID(4117, HttpStatus.BAD_REQUEST, "Quantity must be greater than zero"),
+    PEOPLE_UNAVAILABLE(4118, HttpStatus.SERVICE_UNAVAILABLE, "People service is unavailable"),
+    REPAIR_NOT_FOUND(4119, HttpStatus.NOT_FOUND, "Repair record not found"),
+    INVALID_INCIDENT_STATUS(4120, HttpStatus.CONFLICT, "Incident status does not allow this operation"),
+    NOT_ASSIGNED_REPAIRER(4121, HttpStatus.FORBIDDEN, "Only the assigned repairer can perform this action"),
+    INVALID_REPAIRER(4122, HttpStatus.BAD_REQUEST, "Selected user is not an eligible repairer"),
+    COMPONENT_NOT_ISSUED_FOR_REPAIR(4123, HttpStatus.CONFLICT, "Component was not issued for this repair"),
+    INSUFFICIENT_STOCK(4124, HttpStatus.CONFLICT, "Insufficient stock quantity"),
+    STOCK_ISSUE_REQUEST_NOT_FOUND(4125, HttpStatus.NOT_FOUND, "Stock issue request not found"),
+    INVALID_STOCK_REQUEST_STATUS(4126, HttpStatus.CONFLICT, "Stock issue request is no longer pending"),
+    REPAIR_COST_NOT_FOUND(4127, HttpStatus.NOT_FOUND, "Repair cost not found"),
+    INVALID_COST_STATUS(4128, HttpStatus.CONFLICT, "Repair cost is no longer pending"),
+    SELF_APPROVAL_NOT_ALLOWED(4129, HttpStatus.FORBIDDEN, "Cannot approve or reject your own declared cost"),
+    SCHEDULE_UNAVAILABLE(4130, HttpStatus.SERVICE_UNAVAILABLE, "Schedule service is unavailable");
 
     private final int code;
     private final HttpStatus status;

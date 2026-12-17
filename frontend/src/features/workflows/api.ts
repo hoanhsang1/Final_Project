@@ -4,8 +4,6 @@ import type {
   Delegation,
   DelegationInput,
   EffectivePermissions,
-  GeneralManager,
-  GeneralManagerCandidate,
   PermissionBundle,
   PermissionDefinition,
   ResignationRequest,
@@ -165,27 +163,6 @@ export const delegationsApi = {
   async revoke(id: string, reason?: string): Promise<Delegation> {
     const { data } = await api.post<Delegation>(`/api/delegations/${id}/revoke`, { reason })
     return data
-  },
-}
-
-export const generalManagerApi = {
-  async list(): Promise<GeneralManager[]> {
-    const { data } = await api.get<GeneralManager[]>('/api/general-manager')
-    return data
-  },
-
-  async candidates(): Promise<GeneralManagerCandidate[]> {
-    const { data } = await api.get<GeneralManagerCandidate[]>('/api/general-manager/candidates')
-    return data
-  },
-
-  async appoint(userId: string, reason?: string): Promise<GeneralManager> {
-    const { data } = await api.post<GeneralManager>('/api/general-manager', { userId, reason })
-    return data
-  },
-
-  async remove(userId: string, reason?: string): Promise<void> {
-    await api.delete(`/api/general-manager/${userId}`, { params: { reason } })
   },
 }
 

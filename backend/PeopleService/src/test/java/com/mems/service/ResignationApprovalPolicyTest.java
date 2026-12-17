@@ -318,9 +318,6 @@ class ResignationApprovalPolicyTest {
     }
 
     private void stubGeneralManager(boolean delegated) {
-        when(jdbc.queryForObject(contains("p.scope='ORGANIZATION'"), eq(Integer.class),
-            eq(ORG), eq(GM), eq(GeneralManagerService.GENERAL_MANAGER_POSITION_NAME), any(), any()))
-            .thenReturn(1);
         when(effectivePermissions.activeDelegationGrants(ORG, GM))
             .thenReturn(delegated
                 ? Map.of(ResignationApprovalPolicy.APPROVE_PERMISSION, "delegation-1")

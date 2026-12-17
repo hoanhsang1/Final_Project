@@ -7,7 +7,6 @@ import {
   approvalInboxApi,
   delegationsApi,
   effectivePermissionsApi,
-  generalManagerApi,
   permissionsApi,
   resignationsApi,
   transferWorkflowApi,
@@ -231,43 +230,6 @@ export function useDelegationMutations() {
     onSuccess: invalidate,
   })
   return { create, update, revoke }
-}
-
-export function useGeneralManagers(enabled = true) {
-  return useQuery({
-    queryKey: ['general-manager'],
-    queryFn: () => generalManagerApi.list(),
-    staleTime: 30_000,
-    enabled,
-  })
-}
-
-export function useGeneralManagerCandidates(enabled = true) {
-  return useQuery({
-    queryKey: ['general-manager', 'candidates'],
-    queryFn: () => generalManagerApi.candidates(),
-    staleTime: 30_000,
-    enabled,
-  })
-}
-
-export function useGeneralManagerMutations() {
-  const queryClient = useQueryClient()
-  const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: ['general-manager'] })
-    void refreshEffectivePermissions()
-  }
-  const appoint = useMutation({
-    mutationFn: ({ userId, reason }: { userId: string; reason?: string }) =>
-      generalManagerApi.appoint(userId, reason),
-    onSuccess: invalidate,
-  })
-  const remove = useMutation({
-    mutationFn: ({ userId, reason }: { userId: string; reason?: string }) =>
-      generalManagerApi.remove(userId, reason),
-    onSuccess: invalidate,
-  })
-  return { appoint, remove }
 }
 
 export function usePermissionCatalog() {

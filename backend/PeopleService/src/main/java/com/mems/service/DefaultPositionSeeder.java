@@ -52,8 +52,16 @@ public class DefaultPositionSeeder {
         "facility.view", "facility.manage",
         "facility.room.view", "facility.room.create", "facility.room.update", "facility.room.delete",
         "facility.equipment.view", "facility.equipment.create", "facility.equipment.update",
-        "facility.equipment.delete", "facility.issue.report", "facility.issue.resolve"
+        "facility.equipment.delete", "facility.issue.report", "facility.issue.resolve",
+        // Facility — quản trị CSVC (chỉ trưởng phòng CSVC và quản trị viên tổ chức)
+        "facility.stock.manage", "facility.repair.assign",
+        "facility.repair.approve_cost", "facility.repair.settings"
     );
+
+    /** 4 mã quản trị CSVC chỉ cấp cho chức danh Trưởng phòng (và Quản trị viên tổ chức). */
+    private static final Set<String> FACILITY_HEAD_PERMISSIONS = Set.of(
+        "facility.stock.manage", "facility.repair.assign",
+        "facility.repair.approve_cost", "facility.repair.settings");
 
     private record DefaultPosition(String name, String systemCode, String description, String profileType,
                                    String scope, Set<String> permissions, Set<String> bundles) {}
@@ -72,10 +80,11 @@ public class DefaultPositionSeeder {
         new DefaultPosition("Giáo viên", null, "Giáo viên giảng dạy", "TEACHER",
             "DEPARTMENT", Set.of("class.self_view", "schedule.self_view"), Set.of()),
         new DefaultPosition("Trưởng phòng ban", PositionSystemCodes.DEPT_HEAD,
-            "Phê duyệt đóng lớp trong phòng ban", "GENERAL",
-            "DEPARTMENT", Set.of("employee.view", "department.view",
+            "Phê duyệt đóng lớp và điều phối cơ sở vật chất trong phòng ban", "GENERAL",
+            "DEPARTMENT", union(Set.of("employee.view", "department.view",
                 "class.view", "class.approve_close", "class.reopen",
-                "class.self_view", "schedule.view", "schedule.self_view"), Set.of()),
+                "class.self_view", "schedule.view", "schedule.self_view"),
+                FACILITY_HEAD_PERMISSIONS), Set.of()),
         // Must contain the teacher position's permissions so a holder of
         // employee.assign_position can assign it (permission subset check).
         new DefaultPosition("Nhân sự phòng ban", null, "Quản lý nhân sự trong phòng ban", "GENERAL",
@@ -100,6 +109,12 @@ public class DefaultPositionSeeder {
 
     public DefaultPositionSeeder(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
+    }
+
+    private static Set<String> union(Set<String> base, Set<String> extra) {
+        Set<String> result = new TreeSet<>(base);
+        result.addAll(extra);
+        return result;
     }
 
     /**

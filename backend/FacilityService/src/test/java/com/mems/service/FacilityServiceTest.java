@@ -1,5 +1,9 @@
 package com.mems.service;
 
+import com.mems.dto.ComponentRegistrationRequest;
+import com.mems.dto.ComponentResponse;
+import com.mems.dto.ComponentUpdateRequest;
+import com.mems.dto.ComputerResponse;
 import com.mems.dto.EquipmentRequest;
 import com.mems.dto.EquipmentResponse;
 import com.mems.dto.InternalRoomResponse;
@@ -225,5 +229,233 @@ class FacilityServiceTest {
         assertThat(service.internalRooms("org-1", "dept-1"))
             .extracting(InternalRoomResponse::code)
             .containsExactly("R1");
+    }
+
+    // ------------------------------------------------------------------ máy tính
+
+    private EquipmentResponse createComputer(String roomId, String asset, String serial) {
+        return service.createEquipment("org-1", "dept-1",
+            new EquipmentRequest(asset, "Máy " + asset, "computer", roomId, "in_use", null, serial));
+    }
+
+    @Test
+    @DisplayName("Máy tính bắt buộc serial")
+    void computerRequiresSerial() {
+        RoomResponse room = room("R1");
+        assertThatThrownBy(() -> service.createEquipment("org-1", "dept-1",
+            new EquipmentRequest("PC-1", "Máy 1", "computer", room.id(), "in_use", null, null)))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("SERIAL_REQUIRED"));
+    }
+
+    @Test
+    @DisplayName("Serial trùng trong tổ chức bị từ chối")
+    void duplicateSerialIsRejected() {
+        RoomResponse room = room("R1");
+        createComputer(room.id(), "PC-1", "SN-1");
+        assertThatThrownBy(() -> createComputer(room.id(), "PC-2", "SN-1"))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("SERIAL_DUPLICATE"));
+    }
+
+    @Test
+    @DisplayName("Danh sách phòng trả số máy không retired")
+    void roomListCountsComputers() {
+        RoomResponse room = room("R1");
+        createComputer(room.id(), "PC-1", "SN-1");
+        createComputer(room.id(), "PC-2", "SN-2");
+        service.createEquipment("org-1", "dept-1",
+            new EquipmentRequest("PJ-1", "Máy chiếu", "projector", room.id(), "in_use", null, null));
+
+        assertThat(service.listRooms("org-1", "dept-1").get(0).computerCount()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("Danh sách máy trong phòng chỉ gồm equipment_type=computer")
+    void roomComputersOnlyContainComputers() {
+        RoomResponse room = room("R1");
+        createComputer(room.id(), "PC-1", "SN-1");
+        service.createEquipment("org-1", "dept-1",
+            new EquipmentRequest("PJ-1", "Máy chiếu", "projector", room.id(), "in_use", null, null));
+
+        assertThat(service.listRoomComputers("org-1", "dept-1", room.id()))
+            .extracting(ComputerResponse::assetCode).containsExactly("PC-1");
+    }
+
+    @Test
+    @DisplayName("Chi tiết máy không lộ dữ liệu tổ chức khác")
+    void computerDetailIsOrganizationScoped() {
+        RoomResponse room = room("R1");
+        EquipmentResponse pc = createComputer(room.id(), "PC-1", "SN-1");
+        assertThatThrownBy(() -> service.getComputer("org-2", "dept-1", pc.id()))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("COMPUTER_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("Cập nhật máy tính không gửi serial thì giữ serial cũ")
+    void updateComputerKeepsSerialWhenOmitted() {
+        RoomResponse room = room("R1");
+        EquipmentResponse pc = createComputer(room.id(), "PC-1", "SN-1");
+
+        EquipmentResponse updated = service.updateEquipment("org-1", "dept-1", pc.id(),
+            new EquipmentRequest("PC-1", "Máy đổi tên", "computer", room.id(), "in_use", null),
+            "user-1");
+
+        assertThat(updated.serialNumber()).isEqualTo("SN-1");
+        assertThat(updated.name()).isEqualTo("Máy đổi tên");
+    }
+
+    @Test
+    @DisplayName("Thiết bị không phải máy tính được phép không có serial")
+    void nonComputerWithoutSerialIsAllowed() {
+        RoomResponse room = room("R1");
+        service.createEquipment("org-1", "dept-1",
+            new EquipmentRequest("PJ-1", "Máy chiếu 1", "projector", room.id(), "in_use", null, null));
+        service.createEquipment("org-1", "dept-1",
+            new EquipmentRequest("PJ-2", "Máy chiếu 2", "projector", room.id(), "in_use", null, ""));
+        service.createEquipment("org-1", "dept-1",
+            new EquipmentRequest("PJ-3", "Máy chiếu 3", "projector", room.id(), "in_use", null));
+
+        assertThat(service.listEquipment("org-1", "dept-1"))
+            .extracting(EquipmentResponse::assetCode)
+            .containsExactlyInAnyOrder("PJ-1", "PJ-2", "PJ-3");
+        assertThat(service.listEquipment("org-1", "dept-1"))
+            .extracting(EquipmentResponse::serialNumber)
+            .containsOnlyNulls();
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM equipment WHERE org_id=? AND serial_number=''", Integer.class, "org-1"))
+            .isZero();
+    }
+
+    // --------------------------------------------------------------- linh kiện
+
+    @Test
+    @DisplayName("Đăng ký linh kiện mới gắn thẳng vào máy")
+    void registerComponentAttachesToComputer() {
+        RoomResponse room = room("R1");
+        EquipmentResponse pc = createComputer(room.id(), "PC-1", "SN-1");
+
+        ComponentResponse component = service.registerComponent("org-1", "dept-1", pc.id(),
+            new ComponentRegistrationRequest(null, "RAM", "Kingston", "Fury", "RAM-SN-1"), "user-1");
+
+        assertThat(component.status()).isEqualTo("IN_USE");
+        assertThat(component.equipmentId()).isEqualTo(pc.id());
+        assertThat(service.listComponents("org-1", "dept-1", pc.id()))
+            .extracting(ComponentResponse::serialNumber).containsExactly("RAM-SN-1");
+    }
+
+    @Test
+    @DisplayName("Lắp linh kiện đang IN_STOCK đổi sang IN_USE")
+    void installComponentFromStock() {
+        RoomResponse room = room("R1");
+        EquipmentResponse pc = createComputer(room.id(), "PC-1", "SN-1");
+        jdbc.update("""
+            INSERT INTO computer_component(id, org_id, equipment_id, component_type, serial_number, status)
+            VALUES ('c-1','org-1',NULL,'RAM','RAM-SN-9','IN_STOCK')
+            """);
+
+        ComponentResponse installed = service.registerComponent("org-1", "dept-1", pc.id(),
+            new ComponentRegistrationRequest("c-1", null, null, null, null), "user-1");
+
+        assertThat(installed.status()).isEqualTo("IN_USE");
+        assertThat(installed.equipmentId()).isEqualTo(pc.id());
+    }
+
+    @Test
+    @DisplayName("Không lắp được linh kiện không ở trạng thái IN_STOCK")
+    void cannotInstallComponentNotInStock() {
+        RoomResponse room = room("R1");
+        EquipmentResponse pc = createComputer(room.id(), "PC-1", "SN-1");
+        jdbc.update("""
+            INSERT INTO computer_component(id, org_id, equipment_id, component_type, serial_number, status)
+            VALUES ('c-1','org-1',NULL,'RAM','RAM-SN-9','SCRAPPED')
+            """);
+
+        assertThatThrownBy(() -> service.registerComponent("org-1", "dept-1", pc.id(),
+            new ComponentRegistrationRequest("c-1", null, null, null, null), "user-1"))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("COMPONENT_NOT_IN_STOCK"));
+    }
+
+    @Test
+    @DisplayName("Không lắp được linh kiện của tổ chức khác")
+    void cannotInstallComponentFromAnotherOrganization() {
+        RoomResponse room = room("R1");
+        EquipmentResponse pc = createComputer(room.id(), "PC-1", "SN-1");
+        jdbc.update("""
+            INSERT INTO computer_component(id, org_id, equipment_id, component_type, serial_number, status)
+            VALUES ('c-2','org-2',NULL,'RAM','RAM-SN-OTHER','IN_STOCK')
+            """);
+
+        assertThatThrownBy(() -> service.registerComponent("org-1", "dept-1", pc.id(),
+            new ComponentRegistrationRequest("c-2", null, null, null, null), "user-1"))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("COMPONENT_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("Loại linh kiện phải thuộc danh mục")
+    void registrationRequiresKnownComponentType() {
+        RoomResponse room = room("R1");
+        EquipmentResponse pc = createComputer(room.id(), "PC-1", "SN-1");
+
+        assertThatThrownBy(() -> service.registerComponent("org-1", "dept-1", pc.id(),
+            new ComponentRegistrationRequest(null, "RAMX", "Kingston", "A", "SN-X"), "user-1"))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("VALIDATION_ERROR"));
+    }
+
+    @Test
+    @DisplayName("Cập nhật bỏ trống brand/model thì giữ giá trị cũ")
+    void updateComponentKeepsFieldsWhenOmitted() {
+        RoomResponse room = room("R1");
+        EquipmentResponse pc = createComputer(room.id(), "PC-1", "SN-1");
+        ComponentResponse c = service.registerComponent("org-1", "dept-1", pc.id(),
+            new ComponentRegistrationRequest(null, "RAM", "Kingston", "Fury", "RAM-SN-1"), "user-1");
+
+        ComponentResponse updated = service.updateComponent("org-1", "dept-1", pc.id(), c.id(),
+            new ComponentUpdateRequest(null, null, null));
+
+        assertThat(updated.brand()).isEqualTo("Kingston");
+        assertThat(updated.model()).isEqualTo("Fury");
+    }
+
+    @Test
+    @DisplayName("resolveIssue giữ máy broken khi còn sự cố assigned hoặc in_progress")
+    void resolveIssueKeepsBrokenWhileAssignedOrInProgressRemains() {
+        RoomResponse room = room("R1");
+        EquipmentResponse pc = createComputer(room.id(), "PC-1", "SN-1");
+        IssueResponse i1 = service.reportIssue("org-1", "dept-1", "user-1",
+            new IssueReportRequest(pc.id(), "Hỏng 1", null));
+        IssueResponse i2 = service.reportIssue("org-1", "dept-1", "user-1",
+            new IssueReportRequest(pc.id(), "Hỏng 2", null));
+        jdbc.update("UPDATE incident_report SET status='assigned' WHERE id=?", i2.id());
+
+        service.resolveIssue("org-1", "dept-1", "user-1", i1.id());
+        assertThat(jdbc.queryForObject("SELECT status FROM equipment WHERE id=?", String.class, pc.id()))
+            .isEqualTo("broken");
+
+        jdbc.update("UPDATE incident_report SET status='in_progress' WHERE id=?", i2.id());
+        IssueResponse i3 = service.reportIssue("org-1", "dept-1", "user-1",
+            new IssueReportRequest(pc.id(), "Hỏng 3", null));
+        service.resolveIssue("org-1", "dept-1", "user-1", i3.id());
+        assertThat(jdbc.queryForObject("SELECT status FROM equipment WHERE id=?", String.class, pc.id()))
+            .isEqualTo("broken");
+    }
+
+    @Test
+    @DisplayName("resolveIssue không tự khôi phục máy đang out_of_service và internalRoom tính là không khả dụng")
+    void resolveIssueNeverRestoresOutOfServiceAndInternalRoomBlocksIt() {
+        RoomResponse room = room("R1");
+        EquipmentResponse pc = createComputer(room.id(), "PC-1", "SN-1");
+        IssueResponse issue = service.reportIssue("org-1", "dept-1", "user-1",
+            new IssueReportRequest(pc.id(), "Hỏng nặng", null));
+        jdbc.update("UPDATE equipment SET status='out_of_service' WHERE id=?", pc.id());
+
+        assertThat(service.internalRoom("org-1", room.id()).brokenEquipmentCount()).isEqualTo(1);
+        service.resolveIssue("org-1", "dept-1", "user-1", issue.id());
+        assertThat(jdbc.queryForObject("SELECT status FROM equipment WHERE id=?", String.class, pc.id()))
+            .isEqualTo("out_of_service");
     }
 }

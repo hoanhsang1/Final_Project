@@ -213,4 +213,58 @@ describe('FacilityPage — phòng và thiết bị', () => {
       expect(screen.queryByRole('button', { name: 'Xoá' })).not.toBeInTheDocument()
     },
   )
+
+  it('chỉ hiện thiết bị của phòng học khi nhấn vào phòng đó', async () => {
+    const room2: Room = { ...room, id: 'room-2', code: 'P102', name: 'Phòng học 102' }
+    const eq2: Equipment = {
+      ...equipment,
+      id: 'eq-2',
+      assetCode: 'TB002',
+      name: 'Switch mạng 24P',
+      roomId: 'room-2',
+      roomName: 'Phòng học 102',
+    }
+    vi.mocked(roomsApi.list).mockResolvedValue([room, room2])
+    vi.mocked(equipmentApi.list).mockResolvedValue([equipment, eq2])
+
+    renderPage(<FacilityPage />)
+
+    await screen.findByText('P101')
+    expect(screen.queryByText('Máy chiếu')).not.toBeInTheDocument()
+    expect(screen.queryByText('Switch mạng 24P')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByText('P101'))
+    expect(await screen.findByText('Máy chiếu')).toBeInTheDocument()
+    expect(screen.queryByText('Switch mạng 24P')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByText('P102'))
+    expect(await screen.findByText('Switch mạng 24P')).toBeInTheDocument()
+    expect(screen.queryByText('Máy chiếu')).not.toBeInTheDocument()
+  })
+
+  it('không gọi /departments khi người dùng bị giới hạn theo phòng ban', async () => {
+    vi.mocked(departmentsApi.list).mockClear()
+    signInAs({
+      roles: ['STAFF'],
+      role: 'STAFF',
+      user: {
+        id: 'tech-1',
+        username: 'ktv1',
+        mustChangePassword: false,
+        organizationId: 'org-1',
+        departmentId: 'dept-1',
+      },
+      permissions: [PERM.facilityView, PERM.facilityRoomView, PERM.facilityEquipmentView],
+      permissionScopes: {
+        'facility.view': ['DEPARTMENT:dept-1'],
+        'facility.room.view': ['DEPARTMENT:dept-1'],
+        'facility.equipment.view': ['DEPARTMENT:dept-1'],
+      },
+    })
+
+    renderPage(<FacilityPage />)
+
+    await screen.findByText('P101')
+    expect(departmentsApi.list).not.toHaveBeenCalled()
+  })
 })

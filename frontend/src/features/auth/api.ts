@@ -5,8 +5,6 @@ import type {
   EffectivePermissionsResponse,
   LoginRequest,
   LoginResponse,
-  RegisterOrganizationRequest,
-  RegisterOrganizationResponse,
 } from '@/types/session'
 
 export const authApi = {
@@ -30,17 +28,6 @@ export const authApi = {
 
   async changePassword(payload: ChangePasswordRequest): Promise<void> {
     await api.post('/api/v1/auth/change-password', payload)
-  },
-
-  async register(payload: RegisterOrganizationRequest): Promise<RegisterOrganizationResponse> {
-    const { data } = await api.post<RegisterOrganizationResponse>('/api/v1/auth/register', payload)
-    return data
-  },
-
-  /** Danh mục module công khai cho biểu mẫu đăng ký tổ chức. */
-  async publicModules(): Promise<{ code: string; name: string }[]> {
-    const { data } = await api.get<{ code: string; name: string }[]>('/api/v1/modules')
-    return data
   },
 
   /** Khả năng duyệt của chính mình (policy chức danh + uỷ quyền), không suy từ role. */

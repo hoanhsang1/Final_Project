@@ -26,6 +26,14 @@ public class DelegationRepository {
         this.jdbc = jdbc;
     }
 
+    public boolean isActiveMember(String orgId, String userId) {
+        Integer count = jdbc.queryForObject("""
+            SELECT COUNT(*) FROM department_member
+            WHERE org_id=? AND user_id=? AND status='ACTIVE'
+            """, Integer.class, orgId, userId);
+        return count != null && count > 0;
+    }
+
     public void insert(String id, String orgId, String delegatorId, String delegateId,
                        String scope, Instant effectiveFrom, Instant effectiveTo,
                        String reason, String actorId, Collection<String> permissions) {

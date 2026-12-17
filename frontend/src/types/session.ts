@@ -93,20 +93,3 @@ export interface ChangePasswordRequest {
   currentPassword: string
   newPassword: string
 }
-
-export interface RegisterOrganizationRequest {
-  organizationName: string
-  orgType: 'SCHOOL' | 'CENTER'
-  username: string
-  email: string
-  password: string
-  modules: string[]
-}
-
-export interface RegisterOrganizationResponse {
-  organizationId: string
-  accountId: string
-  organizationStatus: 'PENDING'
-  accountStatus: 'PENDING'
-  requestedModules: string[]
-}

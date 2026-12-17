@@ -24,11 +24,12 @@ import { useDepartmentScope } from '@/features/organization/use-scope'
 /** Giới hạn số hồ sơ chi tiết tải thêm để tránh N+1 không kiểm soát. */
 export const ENRICH_LIMIT = 30
 
-export function useDepartments() {
+export function useDepartments(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: queryKeys.departments,
     queryFn: () => departmentsApi.list(),
     staleTime: 60_000,
+    enabled: options?.enabled ?? true,
   })
 }
 

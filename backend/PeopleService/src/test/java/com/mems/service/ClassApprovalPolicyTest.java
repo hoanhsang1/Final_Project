@@ -190,11 +190,6 @@ class ClassApprovalPolicyTest {
     }
 
     private void stubGeneralManager(String userId, boolean delegated) {
-        when(jdbc.queryForObject(contains("p.scope='ORGANIZATION'"), eq(Integer.class),
-            eq(ORG_ID), eq(userId),
-            eq(GeneralManagerService.GENERAL_MANAGER_POSITION_NAME),
-            any(), any()))
-            .thenReturn(1);
         when(jdbc.queryForObject(contains("FROM delegation d"), eq(Integer.class),
             eq(ORG_ID), eq(userId), any(), any()))
             .thenReturn(delegated ? 1 : 0);

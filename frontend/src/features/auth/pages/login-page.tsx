@@ -93,7 +93,7 @@ export function LoginPage() {
               name="username"
               autoComplete="username"
               autoFocus
-              placeholder="ví dụ: sample_owner"
+              placeholder="ví dụ: admin"
               value={username}
               onChange={(event) => {
                 setUsername(event.target.value)
@@ -177,16 +177,6 @@ export function LoginPage() {
             </p>
           </div>
         ) : null}
-
-        <p className="mt-6 text-center text-sm text-ink-500">
-          Chưa có tài khoản tổ chức?{' '}
-          <Link
-            to="/dang-ky"
-            className="rounded-xs font-medium text-jade-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade-600"
-          >
-            Đăng ký tổ chức
-          </Link>
-        </p>
       </div>
     </AuthLayout>
   )

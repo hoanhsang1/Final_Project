@@ -1,4 +1,4 @@
-import { Award, Ban, FileBadge, Plus, UserRoundCheck } from 'lucide-react'
+import { Ban, FileBadge, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -6,7 +6,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { CheckboxRow } from '@/components/ui/checkbox'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import {
   Dialog,
   DialogBody,
@@ -24,12 +23,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ErrorState } from '@/components/ui/states'
 import { PageContainer } from '@/components/layout/page-container'
 import { usePermission } from '@/features/auth/hooks'
+import { useEmployeeDirectory } from '@/features/organization/hooks'
 import {
   useDelegationMutations,
   useDelegations,
-  useGeneralManagerCandidates,
-  useGeneralManagerMutations,
-  useGeneralManagers,
   useMyDelegations,
   usePermissionCatalog,
 } from '@/features/workflows/hooks'
@@ -49,14 +46,20 @@ function toIso(value: string): string | undefined {
 }
 
 export function DelegationsPage() {
-  const { isOwner } = usePermission()
+  const { isOwner, session } = usePermission()
   const catalog = usePermissionCatalog()
-  const managers = useGeneralManagers(isOwner)
-  const candidates = useGeneralManagerCandidates(isOwner)
+  const directory = useEmployeeDirectory()
   const delegations = useDelegations(false, isOwner)
   const mine = useMyDelegations()
-  const gmMutations = useGeneralManagerMutations()
   const delegationMutations = useDelegationMutations()
+
+  const delegateCandidates = useMemo(
+    () =>
+      directory.rows.filter(
+        (member) => member.status === 'ACTIVE' && member.userId !== session?.user.id,
+      ),
+    [directory.rows, session?.user.id],
+  )
 
   const [activeOnly, setActiveOnly] = useState(false)
   const [permissionSearch, setPermissionSearch] = useState('')
@@ -71,7 +74,6 @@ export function DelegationsPage() {
 
   const [revokeTarget, setRevokeTarget] = useState<Delegation | null>(null)
   const [revokeReason, setRevokeReason] = useState('')
-  const [removeTarget, setRemoveTarget] = useState<string | null>(null)
 
   const rows = useMemo(() => {
     const list = delegations.data ?? []
@@ -120,7 +122,7 @@ export function DelegationsPage() {
   }
 
   const submit = () => {
-    if (!editing && !delegateId) return setFormError('Chọn Tổng quản lý nhận uỷ quyền.')
+    if (!editing && !delegateId) return setFormError('Chọn nhân sự nhận uỷ quyền.')
     if (selected.length === 0) return setFormError('Chọn ít nhất một quyền uỷ quyền.')
     if (effectiveFrom && effectiveTo && new Date(effectiveFrom) > new Date(effectiveTo)) {
       return setFormError('Thời điểm bắt đầu phải trước thời điểm kết thúc.')
@@ -158,11 +160,11 @@ export function DelegationsPage() {
     <PageContainer>
       <PageHeader
         eyebrow="Tổ chức · Quản trị"
-        title="Tổng quản lý & uỷ quyền"
-        description="Chủ tổ chức bổ nhiệm Tổng quản lý và uỷ quyền từng quyền có thời hạn."
+        title="Uỷ quyền"
+        description="Chủ tổ chức uỷ quyền từng quyền có thời hạn cho nhân sự đang hoạt động."
         actions={
           isOwner ? (
-            <Button size="sm" onClick={openCreate} disabled={(managers.data ?? []).length === 0}>
+            <Button size="sm" onClick={openCreate} disabled={delegateCandidates.length === 0}>
               <Plus aria-hidden="true" />
               Tạo uỷ quyền
             </Button>
@@ -177,131 +179,21 @@ export function DelegationsPage() {
 
       {!isOwner ? (
         <Alert tone="info" className="mt-5" title="Chế độ chỉ xem">
-          Chỉ Chủ tổ chức quản lý bổ nhiệm và uỷ quyền. Bạn xem được các uỷ quyền đang nhận tại tab
-          “Của tôi”.
+          Chỉ Chủ tổ chức quản lý uỷ quyền. Bạn xem được các uỷ quyền đang nhận tại tab “Của tôi”.
         </Alert>
       ) : null}
 
-      <Tabs defaultValue={isOwner ? 'managers' : 'mine'} className="mt-5">
+      <Tabs defaultValue={isOwner ? 'delegations' : 'mine'} className="mt-5">
         <TabsList variant="underline">
           {isOwner ? (
-            <>
-              <TabsTrigger variant="underline" value="managers">
-                Tổng quản lý ({managers.data?.length ?? 0})
-              </TabsTrigger>
-              <TabsTrigger variant="underline" value="delegations">
-                Uỷ quyền ({rows.length})
-              </TabsTrigger>
-            </>
+            <TabsTrigger variant="underline" value="delegations">
+              Uỷ quyền ({rows.length})
+            </TabsTrigger>
           ) : null}
           <TabsTrigger variant="underline" value="mine">
             Của tôi ({mine.data?.length ?? 0})
           </TabsTrigger>
         </TabsList>
-
-        {isOwner ? (
-          <TabsContent value="managers" className="mt-4">
-            <div className="grid gap-4 lg:grid-cols-2">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Award className="size-4 text-jade-600" aria-hidden="true" />
-                    Đang giữ chức danh
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-1">
-                  {managers.isError ? (
-                    <ErrorState
-                      title="Không tải được Tổng quản lý"
-                      description={ApiError.from(managers.error).message}
-                      onRetry={() => void managers.refetch()}
-                    />
-                  ) : (managers.data ?? []).length === 0 ? (
-                    <p className="py-4 text-sm text-ink-500">Chưa bổ nhiệm Tổng quản lý.</p>
-                  ) : (
-                    <ul className="divide-y divide-line">
-                      {(managers.data ?? []).map((manager) => (
-                        <li
-                          key={manager.userId}
-                          className="flex items-start justify-between gap-3 py-3 first:pt-0"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-ink-800">
-                              {manager.fullName || manager.username}
-                            </p>
-                            <p className="truncate text-xs text-ink-500">
-                              {manager.departmentName || '—'} · bổ nhiệm{' '}
-                              {formatDateTime(manager.appointedAt)}
-                            </p>
-                          </div>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={gmMutations.remove.isPending}
-                            onClick={() => setRemoveTarget(manager.userId)}
-                          >
-                            Bãi nhiệm
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <UserRoundCheck className="size-4 text-jade-600" aria-hidden="true" />
-                    Bổ nhiệm Tổng quản lý
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-1">
-                  {candidates.isLoading ? (
-                    <p className="py-4 text-sm text-ink-500">Đang tải ứng viên…</p>
-                  ) : (candidates.data ?? []).length === 0 ? (
-                    <p className="py-4 text-sm text-ink-500">
-                      Không còn nhân sự đang hoạt động để bổ nhiệm.
-                    </p>
-                  ) : (
-                    <ul className="divide-y divide-line">
-                      {(candidates.data ?? []).map((candidate) => (
-                        <li
-                          key={candidate.userId}
-                          className="flex items-start justify-between gap-3 py-3 first:pt-0"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate text-sm text-ink-800">
-                              {candidate.fullName || candidate.username}
-                            </p>
-                            <p className="truncate text-xs text-ink-500">
-                              {candidate.departmentName || '—'}
-                            </p>
-                          </div>
-                          <Button
-                            size="sm"
-                            disabled={gmMutations.appoint.isPending}
-                            onClick={() =>
-                              gmMutations.appoint.mutate(
-                                { userId: candidate.userId },
-                                {
-                                  onSuccess: () => toast.success('Đã bổ nhiệm Tổng quản lý'),
-                                  onError: (error) => toast.error(ApiError.from(error).message),
-                                },
-                              )
-                            }
-                          >
-                            Bổ nhiệm
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-          </TabsContent>
-        ) : null}
 
         {isOwner ? (
           <TabsContent value="delegations" className="mt-4">
@@ -447,11 +339,11 @@ export function DelegationsPage() {
           <DialogHeader>
             <DialogTitle>{editing ? 'Điều chỉnh uỷ quyền' : 'Tạo uỷ quyền'}</DialogTitle>
             <DialogDescription>
-              Người nhận phải đang là Tổng quản lý. Chỉ chọn được quyền Chủ tổ chức đang giữ.
+              Người nhận phải là nhân sự đang hoạt động. Chỉ chọn được quyền Chủ tổ chức đang giữ.
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="flex flex-col gap-4">
-            <Field label="Tổng quản lý nhận uỷ quyền" required>
+            <Field label="Nhân sự nhận uỷ quyền" required>
               <select
                 value={delegateId}
                 disabled={Boolean(editing)}
@@ -461,10 +353,10 @@ export function DelegationsPage() {
                 }}
                 className="h-9.5 w-full rounded-md border border-line-strong bg-surface px-2 text-sm disabled:bg-ink-50"
               >
-                <option value="">Chọn Tổng quản lý</option>
-                {(managers.data ?? []).map((manager) => (
-                  <option key={manager.userId} value={manager.userId}>
-                    {manager.fullName || manager.username} · {manager.departmentName || '—'}
+                <option value="">Chọn nhân sự</option>
+                {delegateCandidates.map((candidate) => (
+                  <option key={candidate.userId} value={candidate.userId}>
+                    {candidate.fullName || candidate.username} · {candidate.departmentName || '—'}
                   </option>
                 ))}
               </select>
@@ -612,31 +504,6 @@ export function DelegationsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <ConfirmDialog
-        open={Boolean(removeTarget)}
-        onOpenChange={(open) => {
-          if (!open) setRemoveTarget(null)
-        }}
-        title="Bãi nhiệm Tổng quản lý?"
-        description="Chức danh cấp tổ chức sẽ bị gỡ. Uỷ quyền hiện có cần được thu hồi riêng nếu muốn chấm dứt quyền."
-        confirmLabel="Bãi nhiệm"
-        tone="danger"
-        isLoading={gmMutations.remove.isPending}
-        onConfirm={() => {
-          if (!removeTarget) return
-          gmMutations.remove.mutate(
-            { userId: removeTarget },
-            {
-              onSuccess: () => {
-                toast.success('Đã bãi nhiệm Tổng quản lý')
-                setRemoveTarget(null)
-              },
-              onError: (error) => toast.error(ApiError.from(error).message),
-            },
-          )
-        }}
-      />
     </PageContainer>
   )
 }

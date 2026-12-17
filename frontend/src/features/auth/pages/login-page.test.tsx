@@ -26,16 +26,13 @@ describe('LoginPage', () => {
     expect(screen.getByText('Vui lòng nhập mật khẩu.')).toBeInTheDocument()
   })
 
-  it('hiển thị lối tắt quên mật khẩu và đăng ký tổ chức', () => {
+  it('hiển thị lối tắt quên mật khẩu và không có liên kết đăng ký tổ chức', () => {
     renderLogin()
     expect(screen.getByRole('link', { name: 'Quên mật khẩu?' })).toHaveAttribute(
       'href',
       '/quen-mat-khau',
     )
-    expect(screen.getByRole('link', { name: 'Đăng ký tổ chức' })).toHaveAttribute(
-      'href',
-      '/dang-ky',
-    )
+    expect(screen.queryByRole('link', { name: /Đăng ký/i })).not.toBeInTheDocument()
   })
 
   it('hiển thị thông báo 401 khi phiên trước hết hạn', () => {

@@ -218,4 +218,15 @@ describe('route mặc định sau đăng nhập', () => {
       defaultRouteFor(session({ permissions: [PERM.approvalInboxView, PERM.classView] })),
     ).toBe('/viec-cho-duyet')
   })
+
+  it('ẩn workspace platform đa tổ chức và chỉ OWNER thấy mục Ủy quyền', () => {
+    const admin = session({ roles: ['SUPER_ADMIN'] })
+    expect(accessibleWorkspaces(admin).map((w) => w.id)).not.toContain('platform')
+
+    const hr = session({ roles: ['MANAGER'], permissions: [PERM.employeeAssignPosition] })
+    expect(visibleItemIdsFor(hr, 'organization')).not.toContain('delegations')
+
+    const owner = session({ roles: ['OWNER'] })
+    expect(visibleItemIdsFor(owner, 'organization')).toContain('delegations')
+  })
 })

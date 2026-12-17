@@ -34,6 +34,10 @@ public class DepartmentFacilityController {
         Set.of("facility.issue.resolve", "facility.issue.report", "facility.equipment.view", "facility.manage");
     private static final Set<String> ISSUE_REPORT = Set.of("facility.issue.report", "facility.manage");
     private static final Set<String> ISSUE_RESOLVE = Set.of("facility.issue.resolve", "facility.manage");
+    private static final Set<String> COMPUTER_VIEW = Set.of(
+        "facility.computer.manage", "facility.equipment.view", "facility.view", "facility.manage");
+    private static final Set<String> COMPUTER_MANAGE = Set.of(
+        "facility.computer.manage", "facility.equipment.update", "facility.manage");
 
     private final FacilityService facilities;
     private final Actor actor;
@@ -115,6 +119,47 @@ public class DepartmentFacilityController {
         authorize(EQUIPMENT_DELETE, departmentId);
         facilities.deleteEquipment(actor.orgId(), departmentId, equipmentId);
         return ResponseEntity.noContent().build();
+    }
+
+    // -------------------------------------------------------------- computers
+
+    @GetMapping("/rooms/{roomId}/computers")
+    public List<ComputerResponse> roomComputers(@PathVariable String departmentId,
+                                                @PathVariable String roomId) {
+        authorizeRead(COMPUTER_VIEW, departmentId);
+        return facilities.listRoomComputers(actor.orgId(), departmentId, roomId);
+    }
+
+    @GetMapping("/computers/{computerId}")
+    public ComputerDetailResponse computer(@PathVariable String departmentId,
+                                           @PathVariable String computerId) {
+        authorizeRead(COMPUTER_VIEW, departmentId);
+        return facilities.getComputer(actor.orgId(), departmentId, computerId);
+    }
+
+    @GetMapping("/computers/{computerId}/components")
+    public List<ComponentResponse> components(@PathVariable String departmentId,
+                                              @PathVariable String computerId) {
+        authorizeRead(COMPUTER_VIEW, departmentId);
+        return facilities.listComponents(actor.orgId(), departmentId, computerId);
+    }
+
+    @PostMapping("/computers/{computerId}/components")
+    public ResponseEntity<ComponentResponse> addComponent(@PathVariable String departmentId,
+                                                          @PathVariable String computerId,
+                                                          @Valid @RequestBody ComponentRegistrationRequest request) {
+        authorize(COMPUTER_MANAGE, departmentId);
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(facilities.registerComponent(actor.orgId(), departmentId, computerId, request, actor.userId()));
+    }
+
+    @PutMapping("/computers/{computerId}/components/{componentId}")
+    public ComponentResponse updateComponent(@PathVariable String departmentId,
+                                             @PathVariable String computerId,
+                                             @PathVariable String componentId,
+                                             @Valid @RequestBody ComponentUpdateRequest request) {
+        authorize(COMPUTER_MANAGE, departmentId);
+        return facilities.updateComponent(actor.orgId(), departmentId, computerId, componentId, request);
     }
 
     // ----------------------------------------------------------------- issues

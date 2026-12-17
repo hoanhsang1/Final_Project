@@ -69,9 +69,6 @@ const MESSAGES: Record<string, string> = {
   DELEGATION_PERMISSION_NOT_HELD: 'Bạn chỉ có thể uỷ quyền quyền mà mình đang có.',
   DELEGATION_INVALID_WINDOW: 'Thời hạn uỷ quyền không hợp lệ.',
   DELEGATION_SCOPE_NOT_SUPPORTED: 'Phạm vi uỷ quyền này chưa được hỗ trợ.',
-  DELEGATE_NOT_GENERAL_MANAGER: 'Người nhận uỷ quyền phải là Tổng quản lý.',
-  GENERAL_MANAGER_ALREADY_APPOINTED: 'Nhân sự này đã là Tổng quản lý.',
-  GENERAL_MANAGER_NOT_APPOINTED: 'Nhân sự này chưa được bổ nhiệm Tổng quản lý.',
 
   // Lịch học & phòng học
   ROOM_NOT_AVAILABLE: 'Phòng học không khả dụng (đang bảo trì, có thiết bị hỏng hoặc không đủ chỗ).',
@@ -118,7 +115,35 @@ const MESSAGES: Record<string, string> = {
   IDENTITY_UNAVAILABLE: 'Dịch vụ tài khoản tạm thời không phản hồi. Vui lòng thử lại.',
   PEOPLE_UNAVAILABLE: 'Dịch vụ nhân sự tạm thời không phản hồi. Vui lòng thử lại.',
   FACILITY_UNAVAILABLE: 'Dịch vụ cơ sở vật chất tạm thời không phản hồi. Vui lòng thử lại.',
+  SCHEDULE_UNAVAILABLE: 'Dịch vụ lịch học tạm thời không phản hồi. Vui lòng thử lại.',
   DEPARTMENT_PERMISSIONS_UNAVAILABLE: 'Chưa tải được danh mục quyền của phòng ban.',
+
+  // Cơ sở vật chất, kho & sửa chữa
+  ROOM_NOT_FOUND: 'Không tìm thấy phòng học.',
+  ROOM_IN_USE: 'Phòng vẫn còn thiết bị đang hoạt động, không thể xoá.',
+  EQUIPMENT_NOT_FOUND: 'Không tìm thấy thiết bị.',
+  ISSUE_NOT_FOUND: 'Không tìm thấy sự cố.',
+  ISSUE_ALREADY_RESOLVED: 'Sự cố đã được xử lý trước đó.',
+  INVALID_ROOM_TYPE: 'Loại phòng không hợp lệ.',
+  FACILITY_HEAD_REQUIRED: 'Chỉ Trưởng phòng phụ trách cơ sở vật chất mới được thực hiện thao tác này.',
+  SERIAL_REQUIRED: 'Số serial là bắt buộc đối với máy tính và linh kiện.',
+  SERIAL_DUPLICATE: 'Số serial đã tồn tại trong tổ chức.',
+  COMPONENT_NOT_FOUND: 'Không tìm thấy linh kiện.',
+  COMPONENT_NOT_IN_STOCK: 'Linh kiện không ở trạng thái sẵn sàng trong kho.',
+  STOCK_ITEM_NOT_FOUND: 'Không tìm thấy mặt hàng phụ kiện trong kho.',
+  STOCK_ITEM_CODE_DUPLICATE: 'Mã hàng phụ kiện đã tồn tại trong tổ chức.',
+  COMPUTER_NOT_FOUND: 'Không tìm thấy máy tính.',
+  QUANTITY_INVALID: 'Số lượng phải lớn hơn 0.',
+  REPAIR_NOT_FOUND: 'Không tìm thấy phiếu sửa chữa.',
+  INVALID_INCIDENT_STATUS: 'Trạng thái sự cố hiện tại không cho phép thực hiện thao tác này.',
+  NOT_ASSIGNED_REPAIRER: 'Chỉ người đang được giao sửa chữa mới được thực hiện thao tác này.',
+  INVALID_REPAIRER: 'Nhân sự được chọn không có quyền sửa chữa hợp lệ.',
+  COMPONENT_NOT_ISSUED_FOR_REPAIR: 'Linh kiện chưa được duyệt xuất cho phiếu sửa chữa này.',
+  INSUFFICIENT_STOCK: 'Số lượng tồn kho không đủ.',
+  STOCK_ISSUE_REQUEST_NOT_FOUND: 'Không tìm thấy yêu cầu xuất kho.',
+  INVALID_STOCK_REQUEST_STATUS: 'Yêu cầu xuất kho không còn ở trạng thái chờ duyệt.',
+  REPAIR_COST_NOT_FOUND: 'Không tìm thấy khoản chi phí sửa chữa.',
+  INVALID_COST_STATUS: 'Khoản chi phí không còn ở trạng thái chờ duyệt.',
 }
 
 const STATUS_FALLBACK: Record<number, string> = {

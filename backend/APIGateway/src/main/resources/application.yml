@@ -169,13 +169,6 @@ spring:
           filters:
             - StripPrefix=1
 
-        - id: people-general-manager-api
-          uri: ${PEOPLE_SERVICE_URL:http://localhost:8082}
-          predicates:
-            - Path=/api/general-manager/**,/api/general-manager
-          filters:
-            - StripPrefix=1
-
         # CC-06: nhật ký tổ chức (People). FE gọi /api/audit-logs.
         - id: people-audit-logs-api
           uri: ${PEOPLE_SERVICE_URL:http://localhost:8082}
@@ -211,5 +204,12 @@ spring:
           uri: ${FACILITY_SERVICE_URL:http://localhost:8084}
           predicates:
             - Path=/api/departments/*/facilities/**,/api/departments/*/facilities
+          filters:
+            - StripPrefix=1
+
+        - id: facility-org-api
+          uri: ${FACILITY_SERVICE_URL:http://localhost:8084}
+          predicates:
+            - Path=/api/facility/**
           filters:
             - StripPrefix=1

@@ -1,5 +1,6 @@
 ﻿import {
   ArrowLeftRight,
+  BarChart3,
   Bell,
   Blocks,
   BookOpen,
@@ -9,6 +10,7 @@
   CalendarRange,
   CalendarCog,
   ClipboardCheck,
+  DollarSign,
   DoorOpen,
   FileBadge,
   FileText,
@@ -17,7 +19,9 @@
   KeyRound,
   LayoutDashboard,
   Library,
+  MonitorCheck,
   Network,
+  Package,
   ScrollText,
   ShieldCheck,
   UserRound,
@@ -50,6 +54,8 @@ export interface NavItem {
   badge?: 'approvals' | 'notifications' | 'pendingOrganizations'
   /** Hiện khi backend báo người dùng có khả năng duyệt (không cần mã quyền). */
   capability?: 'approvals'
+  /** Chỉ Chủ tổ chức (OWNER) mới thấy và truy cập. */
+  ownerOnly?: boolean
   description?: string
 }
 
@@ -113,6 +119,7 @@ export function canWriteModule(session: Session | null | undefined, code: string
 
 export function canSeeItem(session: Session | null, item: NavItem): boolean {
   if (!session) return false
+  if (item.ownerOnly && !isOwner(session)) return false
   if (item.capability === 'approvals' && session.approvals?.any) return true
   if (item.modules?.length && !item.modules.some((code) => hasModule(session, code))) return false
   if (!item.permissions?.length) return true
@@ -160,7 +167,8 @@ export const WORKSPACES: Workspace[] = [
     to: '/quan-tri',
     icon: ShieldCheck,
     basePath: '/quan-tri',
-    canEnter: (session) => isSuperAdmin(session),
+    // Single-tenant: ẩn workspace quản trị SaaS đa tổ chức khỏi điều hướng & guard.
+    canEnter: () => false,
     groups: [
       {
         id: 'platform-overview',
@@ -293,10 +301,10 @@ export const WORKSPACES: Workspace[] = [
         items: [
           {
             id: 'delegations',
-            label: 'Tổng quản lý & ủy quyền',
+            label: 'Ủy quyền',
             to: '/to-chuc/uy-quyen',
             icon: FileBadge,
-            permissions: [PERM.employeeAssignPosition],
+            ownerOnly: true,
             status: 'ready',
           },
           {
@@ -447,20 +455,94 @@ export const WORKSPACES: Workspace[] = [
         label: 'Cơ sở vật chất',
         items: [
           {
+            id: 'facility-overview',
+            label: 'Tổng quan & điều phối',
+            to: '/dao-tao/co-so-vat-chat/tong-quan',
+            icon: MonitorCheck,
+            permissions: [
+              PERM.facilityView,
+              PERM.facilityRoomView,
+              PERM.facilityComputerManage,
+              PERM.facilityComputerRepair,
+              PERM.facilityRepairAssign,
+              PERM.facilityManage,
+            ],
+            modules: ['FACILITY_MANAGEMENT'],
+            status: 'ready',
+          },
+          {
             id: 'facility',
             label: 'Phòng & thiết bị',
             to: '/dao-tao/co-so-vat-chat',
             icon: DoorOpen,
-            permissions: [PERM.facilityView, PERM.facilityRoomView],
+            permissions: [
+              PERM.facilityView,
+              PERM.facilityRoomView,
+              PERM.facilityComputerManage,
+              PERM.facilityEquipmentView,
+            ],
             modules: ['FACILITY_MANAGEMENT'],
             status: 'ready',
+            end: true,
           },
           {
             id: 'facility-issues',
             label: 'Sự cố',
             to: '/dao-tao/co-so-vat-chat/su-co',
             icon: Wrench,
-            permissions: [PERM.facilityIssueReport, PERM.facilityIssueResolve],
+            permissions: [
+              PERM.facilityIssueReport,
+              PERM.facilityIssueResolve,
+              PERM.facilityComputerRepair,
+              PERM.facilityRepairAssign,
+              PERM.facilityManage,
+            ],
+            modules: ['FACILITY_MANAGEMENT'],
+            status: 'ready',
+          },
+          {
+            id: 'facility-repairs',
+            label: 'Việc sửa của tôi',
+            to: '/dao-tao/co-so-vat-chat/sua-chua',
+            icon: Wrench,
+            permissions: [PERM.facilityComputerRepair, PERM.facilityManage],
+            modules: ['FACILITY_MANAGEMENT'],
+            status: 'ready',
+          },
+          {
+            id: 'facility-stock',
+            label: 'Kho linh kiện & xuất kho',
+            to: '/dao-tao/co-so-vat-chat/kho',
+            icon: Package,
+            permissions: [
+              PERM.facilityStockView,
+              PERM.facilityStockManage,
+              PERM.facilityComputerRepair,
+              PERM.facilityManage,
+            ],
+            modules: ['FACILITY_MANAGEMENT'],
+            status: 'ready',
+          },
+          {
+            id: 'facility-costs',
+            label: 'Chi phí & leo thang',
+            to: '/dao-tao/co-so-vat-chat/chi-phi',
+            icon: DollarSign,
+            permissions: [
+              PERM.facilityRepairApproveCost,
+              PERM.facilityRepairSettings,
+              PERM.facilityComputerRepair,
+              PERM.facilityManage,
+            ],
+            modules: ['FACILITY_MANAGEMENT'],
+            status: 'ready',
+          },
+          {
+            id: 'facility-reports',
+            label: 'Báo cáo CSVC',
+            to: '/dao-tao/co-so-vat-chat/bao-cao',
+            icon: BarChart3,
+            permissions: [PERM.facilityReportView, PERM.facilityManage],
             modules: ['FACILITY_MANAGEMENT'],
             status: 'ready',
           },
@@ -513,6 +595,14 @@ export const WORKSPACES: Workspace[] = [
             icon: CalendarDays,
             permissions: [PERM.scheduleSelfView, PERM.scheduleView],
             modules: ['SCHEDULE_MANAGEMENT'],
+            status: 'ready',
+          },
+          {
+            id: 'facility-report-issue',
+            label: 'Báo sự cố máy tính',
+            to: '/bao-su-co',
+            icon: Wrench,
+            modules: ['FACILITY_MANAGEMENT'],
             status: 'ready',
           },
         ],

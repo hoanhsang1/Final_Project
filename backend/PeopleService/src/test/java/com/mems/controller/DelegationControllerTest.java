@@ -3,7 +3,6 @@ package com.mems.controller;
 import com.mems.config.CorsConfig;
 import com.mems.dto.DelegationResponse;
 import com.mems.service.DelegationService;
-import com.mems.service.GeneralManagerService;
 import com.mems.security.SecurityConfig;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,7 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(controllers = {DelegationController.class, GeneralManagerController.class})
+@WebMvcTest(controllers = {DelegationController.class})
 @Import({SecurityConfig.class, CorsConfig.class})
 class DelegationControllerTest {
 
@@ -34,9 +33,6 @@ class DelegationControllerTest {
 
     @MockBean
     private DelegationService delegations;
-
-    @MockBean
-    private GeneralManagerService generalManagers;
 
     private DelegationResponse delegation() {
         return new DelegationResponse("del-1", "owner-1", "Owner", "gm-1", "Tổng quản lý",

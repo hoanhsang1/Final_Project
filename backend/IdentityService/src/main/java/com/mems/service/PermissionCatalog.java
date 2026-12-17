@@ -106,6 +106,14 @@ public final class PermissionCatalog {
         orgAndDept("facility.equipment.delete", "Delete equipment", "FACILITY_MANAGEMENT"),
         orgAndDept("facility.issue.report", "Report facility issues", "FACILITY_MANAGEMENT"),
         orgAndDept("facility.issue.resolve", "Resolve facility issues", "FACILITY_MANAGEMENT"),
+        orgAndDept("facility.computer.manage", "Manage computers and serialised components", "FACILITY_MANAGEMENT"),
+        orgAndDept("facility.computer.repair", "Receive and perform computer repairs", "FACILITY_MANAGEMENT"),
+        orgAndDept("facility.stock.view", "View stock, quantities and movements", "FACILITY_MANAGEMENT"),
+        orgAndDept("facility.stock.manage", "Import stock, issue stock and approve issue requests", "FACILITY_MANAGEMENT"),
+        orgAndDept("facility.repair.assign", "Assign repair work manually", "FACILITY_MANAGEMENT"),
+        orgAndDept("facility.repair.approve_cost", "Approve repair costs", "FACILITY_MANAGEMENT"),
+        orgAndDept("facility.repair.settings", "Configure escalation rules", "FACILITY_MANAGEMENT"),
+        orgAndDept("facility.report.view", "View facility statistics", "FACILITY_MANAGEMENT"),
         // Nhật ký tổ chức — xem thao tác trong toàn tổ chức (CC-06).
         orgOnly("org.audit.view", "View organization audit logs", null)
     );
@@ -138,7 +146,9 @@ public final class PermissionCatalog {
                 "facility.room.view", "facility.room.create", "facility.room.update",
                 "facility.room.delete", "facility.equipment.view", "facility.equipment.create",
                 "facility.equipment.update", "facility.equipment.delete",
-                "facility.issue.report", "facility.issue.resolve"),
+                "facility.issue.report", "facility.issue.resolve",
+                "facility.computer.manage", "facility.computer.repair",
+                "facility.stock.view", "facility.report.view"),
             Set.of(SCOPE_ORGANIZATION, SCOPE_DEPARTMENT))
     );
 }

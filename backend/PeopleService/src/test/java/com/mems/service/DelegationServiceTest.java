@@ -7,7 +7,6 @@ import com.mems.dto.DelegationUpdateRequest;
 import com.mems.dto.PermissionResponse;
 import com.mems.exception.AppException;
 import com.mems.repository.DelegationRepository;
-import com.mems.repository.GeneralManagerRepository;
 import com.mems.security.Actor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -34,7 +33,6 @@ class DelegationServiceTest {
 
     @Mock Actor actor;
     @Mock DelegationRepository delegations;
-    @Mock GeneralManagerRepository managers;
     @Mock EffectivePermissionsService effectivePermissions;
     @Mock IdentityClient identity;
     @Mock PeopleAuditService audit;
@@ -43,7 +41,7 @@ class DelegationServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new DelegationService(actor, delegations, managers, effectivePermissions, identity, audit);
+        service = new DelegationService(actor, delegations, effectivePermissions, identity, audit);
         when(actor.orgId()).thenReturn("org-1");
         when(actor.userId()).thenReturn("owner-1");
         when(actor.owner()).thenReturn(true);
@@ -52,9 +50,7 @@ class DelegationServiceTest {
             new PermissionResponse("student.view", "View students", "STUDENT_MANAGEMENT",
                 Set.of("ORGANIZATION"))
         ));
-        when(managers.isActiveMember("org-1", "gm-1")).thenReturn(true);
-        when(managers.isGeneralManager("org-1", "gm-1", GeneralManagerService.GENERAL_MANAGER_POSITION_NAME))
-            .thenReturn(true);
+        when(delegations.isActiveMember("org-1", "gm-1")).thenReturn(true);
         when(delegations.hasActiveAsDelegate("org-1", "owner-1")).thenReturn(false);
         when(delegations.require(anyString(), eq("org-1"))).thenReturn(activeDelegation());
     }
@@ -81,16 +77,14 @@ class DelegationServiceTest {
     }
 
     @Test
-    @DisplayName("DoD: người nhận phải là Tổng quản lý đang được bổ nhiệm")
-    void createRequiresGeneralManagerDelegate() {
-        when(managers.isGeneralManager("org-1", "staff-2", GeneralManagerService.GENERAL_MANAGER_POSITION_NAME))
-            .thenReturn(false);
-        when(managers.isActiveMember("org-1", "staff-2")).thenReturn(true);
+    @DisplayName("DoD: người nhận phải là thành viên đang hoạt động trong tổ chức")
+    void createRequiresActiveMemberDelegate() {
+        when(delegations.isActiveMember("org-1", "staff-2")).thenReturn(false);
 
         assertThatThrownBy(() -> service.create(request("staff-2", Set.of("employee.view"), null)))
             .isInstanceOf(AppException.class)
             .extracting(ex -> ((AppException) ex).getCode())
-            .isEqualTo("DELEGATE_NOT_GENERAL_MANAGER");
+            .isEqualTo("MEMBER_NOT_FOUND");
     }
 
     @Test

@@ -38,7 +38,7 @@ class DefaultPositionSeederTest {
             .contains("employee.view", "department.view", "class.view", "schedule.view");
         assertThat(permissions("org-new", "Giáo vụ"))
             .contains("subject.view", "subject.manage");
-        assertThat(permissions("org-new", "Quản trị viên tổ chức")).hasSize(50);
+        assertThat(permissions("org-new", "Quản trị viên tổ chức")).hasSize(56);
     }
 
     @Test
@@ -47,6 +47,10 @@ class DefaultPositionSeederTest {
         seeder.ensureForOrg("org-head");
 
         assertThat(permissions("org-head", "Trưởng phòng ban")).contains("employee.view", "department.view");
+        // Plan 1 Facility: 4 mã quản trị CSVC thuộc về trưởng phòng (và quản trị viên tổ chức).
+        assertThat(permissions("org-head", "Trưởng phòng ban")).contains(
+            "facility.stock.manage", "facility.repair.assign",
+            "facility.repair.approve_cost", "facility.repair.settings");
         assertThat(permissions("org-head", "Trưởng phòng ban"))
             .doesNotContain("employee.create", "employee.edit", "employee.delete",
                 "employee.assign_position");

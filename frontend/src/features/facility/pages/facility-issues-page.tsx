@@ -1,5 +1,6 @@
-import { CheckCircle2, Plus } from 'lucide-react'
+import { CheckCircle2, Plus, Wrench } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { Badge } from '@/components/ui/badge'
@@ -147,7 +148,7 @@ export function FacilityIssuesPage() {
   const readOnly = facilityState === 'disabled' || facilityState === 'locked'
   const writable = !readOnly && facilityState !== 'not_registered'
   const scope = useDepartmentScope()
-  const departments = useDepartments()
+  const departments = useDepartments({ enabled: !scope.isScoped })
   const [departmentId, setDepartmentId] = useState('')
   const [status, setStatus] = useState('')
   const [reportOpen, setReportOpen] = useState(false)
@@ -216,10 +217,11 @@ export function FacilityIssuesPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Mọi trạng thái</SelectItem>
-              <SelectItem value="open">Chờ xử lý</SelectItem>
-              <SelectItem value="in_progress">Đang xử lý</SelectItem>
-              <SelectItem value="resolved">Đã xử lý</SelectItem>
-              <SelectItem value="unresolved">Chưa xử lý được</SelectItem>
+              <SelectItem value="open">Mới báo / Chờ xử lý</SelectItem>
+              <SelectItem value="assigned">Đã giao người sửa</SelectItem>
+              <SelectItem value="in_progress">Đang sửa</SelectItem>
+              <SelectItem value="resolved">Đã sửa xong</SelectItem>
+              <SelectItem value="unresolved">Không sửa được</SelectItem>
             </SelectContent>
           </Select>
         </Field>
@@ -252,14 +254,19 @@ export function FacilityIssuesPage() {
                     tone={
                       issue.status === 'resolved'
                         ? 'success'
-                        : issue.status === 'open'
-                          ? 'warning'
-                          : 'info'
+                        : issue.status === 'unresolved'
+                          ? 'danger'
+                          : issue.status === 'open'
+                            ? 'warning'
+                            : 'info'
                     }
                     dot
                   >
                     {ISSUE_STATUS_LABELS[issue.status] ?? issue.status}
                   </Badge>
+                  {(issue.escalationLevel ?? 0) > 0 ? (
+                    <Badge tone="danger">Leo thang cấp {issue.escalationLevel}</Badge>
+                  ) : null}
                 </div>
                 <p className="text-sm text-ink-700">{issue.description}</p>
                 <p className="text-xs text-ink-500">
@@ -277,12 +284,20 @@ export function FacilityIssuesPage() {
                   </a>
                 ) : null}
               </div>
-              {canResolve && issue.status !== 'resolved' ? (
-                <Button size="sm" variant="outline" onClick={() => setResolving(issue)}>
-                  <CheckCircle2 aria-hidden="true" />
-                  Đánh dấu đã xử lý
-                </Button>
-              ) : null}
+              <div className="flex flex-wrap items-center gap-2">
+                <Link to={`/dao-tao/co-so-vat-chat/sua-chua/${issue.id}`}>
+                  <Button size="sm" variant="ghost">
+                    <Wrench aria-hidden="true" />
+                    Phiếu sửa
+                  </Button>
+                </Link>
+                {canResolve && issue.status !== 'resolved' && issue.status !== 'unresolved' ? (
+                  <Button size="sm" variant="outline" onClick={() => setResolving(issue)}>
+                    <CheckCircle2 aria-hidden="true" />
+                    Đánh dấu đã xử lý
+                  </Button>
+                ) : null}
+              </div>
             </CardContent>
           </Card>
         ))}

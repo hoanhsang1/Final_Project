@@ -29,6 +29,14 @@ function linkFor(notification: AppNotification): string | null {
       return '/viec-cho-duyet'
     case 'SCHOOL_CLASS':
       return '/dao-tao/lop-hoc'
+    case 'FACILITY_INCIDENT':
+      return notification.entityId
+        ? `/dao-tao/co-so-vat-chat/sua-chua/${notification.entityId}`
+        : '/dao-tao/co-so-vat-chat/tong-quan'
+    case 'FACILITY_STOCK_REQUEST':
+      return '/dao-tao/co-so-vat-chat/kho'
+    case 'FACILITY_REPAIR_COST':
+      return '/dao-tao/co-so-vat-chat/chi-phi'
     default:
       return null
   }

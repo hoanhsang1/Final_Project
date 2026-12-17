@@ -9,7 +9,6 @@ import com.mems.dto.PermissionResponse;
 import com.mems.exception.AppException;
 import com.mems.exception.ErrorCode;
 import com.mems.repository.DelegationRepository;
-import com.mems.repository.GeneralManagerRepository;
 import com.mems.security.Actor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -30,18 +29,15 @@ public class DelegationService {
 
     private final Actor actor;
     private final DelegationRepository delegations;
-    private final GeneralManagerRepository managers;
     private final EffectivePermissionsService effectivePermissions;
     private final IdentityClient identity;
     private final PeopleAuditService audit;
 
     public DelegationService(Actor actor, DelegationRepository delegations,
-                             GeneralManagerRepository managers,
                              EffectivePermissionsService effectivePermissions,
                              IdentityClient identity, PeopleAuditService audit) {
         this.actor = actor;
         this.delegations = delegations;
-        this.managers = managers;
         this.effectivePermissions = effectivePermissions;
         this.identity = identity;
         this.audit = audit;
@@ -80,12 +76,8 @@ public class DelegationService {
         if (delegations.hasActiveAsDelegate(orgId, actorId)) {
             throw new AppException(ErrorCode.DELEGATION_RE_DELEGATION_FORBIDDEN);
         }
-        if (!managers.isActiveMember(orgId, delegateId)) {
+        if (!delegations.isActiveMember(orgId, delegateId)) {
             throw new AppException(ErrorCode.MEMBER_NOT_FOUND);
-        }
-        if (!managers.isGeneralManager(orgId, delegateId,
-                GeneralManagerService.GENERAL_MANAGER_POSITION_NAME)) {
-            throw new AppException(ErrorCode.DELEGATE_NOT_GENERAL_MANAGER);
         }
         if (!SCOPE_ORGANIZATION.equals(request.scope())) {
             throw new AppException(ErrorCode.DELEGATION_SCOPE_NOT_SUPPORTED);

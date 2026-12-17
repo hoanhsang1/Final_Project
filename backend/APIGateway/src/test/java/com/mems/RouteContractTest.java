@@ -71,7 +71,6 @@ class RouteContractTest {
             "people-transfer-requests-api",
             "people-notifications-api",
             "people-delegations-api",
-            "people-general-manager-api",
             "people-audit-logs-api"
         );
         for (String id : stripIds) {

@@ -103,16 +103,13 @@ export const PLANNED_CONTENT: Record<string, PlannedContent> = {
   },
   delegations: {
     summary:
-      'Bổ nhiệm Tổng quản lý và cấp quyền có thời hạn cho người đó. Chức danh không tự kèm quyền.',
+      'Cấp quyền có thời hạn cho nhân sự trong tổ chức. Chỉ Chủ tổ chức được tạo, chỉnh sửa và thu hồi.',
     steps: [
-      'Danh sách Tổng quản lý đang được bổ nhiệm.',
-      'Tạo ủy quyền: chọn tập quyền ⊆ quyền của Owner, thời hạn.',
+      'Tạo ủy quyền: chọn nhân sự, tập quyền ⊆ quyền của Owner, thời hạn.',
       'Sửa / thu hồi kèm lý do, ghi nhật ký.',
-      'Tổng quản lý xem quyền của mình tại trang cá nhân.',
+      'Người nhận xem quyền của mình tại trang cá nhân.',
     ],
     apis: [
-      'GET /api/general-manager',
-      'POST /api/general-manager',
       'GET /api/delegations',
       'POST /api/delegations',
       'POST /api/delegations/{id}/revoke',

@@ -66,17 +66,21 @@ export function WorkspaceGuard({
 export function PermissionGuard({
   permission,
   anyOf,
+  ownerOnly,
   children,
 }: {
   permission?: string
   anyOf?: string[]
+  ownerOnly?: boolean
   children: React.ReactNode
 }) {
   const session = useSession()
   if (!session) return null
   const owner = session.roles.some((role) => role === 'OWNER' || role === 'ORG_OWNER')
   const codes = anyOf ?? (permission ? [permission] : [])
-  const allowed = owner || codes.some((code) => session.permissions.includes(code))
+  const allowed = ownerOnly
+    ? owner
+    : owner || codes.length === 0 || codes.some((code) => session.permissions.includes(code))
   if (!allowed) {
     return (
       <div className="py-10">

@@ -1,10 +1,11 @@
-import { DoorOpen, Pencil, Plus, Trash2, Wrench } from 'lucide-react'
+import { Cpu, DoorOpen, Pencil, Plus, Trash2, Wrench, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { DataTable, type DataColumn } from '@/components/ui/data-table'
 import {
@@ -21,7 +22,6 @@ import { Field, Input } from '@/components/ui/input'
 import { PageHeader } from '@/components/ui/page-header'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ErrorState } from '@/components/ui/states'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PageContainer } from '@/components/layout/page-container'
 import { usePermission } from '@/features/auth/hooks'
 import {
@@ -58,6 +58,7 @@ const EMPTY_ROOM: RoomInput = {
 
 const EMPTY_EQUIPMENT: EquipmentInput = {
   assetCode: '',
+  serialNumber: '',
   name: '',
   equipmentType: '',
   roomId: 'none',
@@ -204,12 +205,14 @@ function EquipmentDialog({
   departmentId,
   equipment,
   rooms,
+  defaultRoomId,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   departmentId: string
   equipment: Equipment | null
   rooms: Room[]
+  defaultRoomId?: string | null
 }) {
   const mutations = useFacilityMutations(departmentId)
   const [form, setForm] = useState<EquipmentInput>(EMPTY_EQUIPMENT)
@@ -221,16 +224,17 @@ function EquipmentDialog({
       equipment
         ? {
             assetCode: equipment.assetCode,
+            serialNumber: equipment.serialNumber ?? '',
             name: equipment.name,
             equipmentType: equipment.equipmentType ?? '',
             roomId: equipment.roomId ?? 'none',
             status: equipment.status,
             purchaseDate: equipment.purchaseDate ?? undefined,
           }
-        : EMPTY_EQUIPMENT,
+        : { ...EMPTY_EQUIPMENT, roomId: defaultRoomId || 'none' },
     )
     setError(undefined)
-  }, [open, equipment])
+  }, [open, equipment, defaultRoomId])
 
   const submit = () => {
     setError(undefined)
@@ -238,8 +242,14 @@ function EquipmentDialog({
       setError('Vui lòng nhập mã tài sản và tên thiết bị.')
       return
     }
+    const isComputer = (form.equipmentType ?? '').trim().toLowerCase() === 'computer'
+    if (isComputer && !form.serialNumber?.trim()) {
+      setError('Máy tính bắt buộc phải có số serial.')
+      return
+    }
     const input: EquipmentInput = {
       ...form,
+      serialNumber: form.serialNumber?.trim() || undefined,
       roomId: form.roomId === 'none' ? undefined : form.roomId,
     }
     const handlers = {
@@ -276,6 +286,14 @@ function EquipmentDialog({
               <Input
                 value={form.equipmentType ?? ''}
                 onChange={(event) => setForm({ ...form, equipmentType: event.target.value })}
+                placeholder="computer, projector…"
+              />
+            </Field>
+            <Field label="Số serial" required={(form.equipmentType ?? '').trim().toLowerCase() === 'computer'}>
+              <Input
+                value={form.serialNumber ?? ''}
+                onChange={(event) => setForm({ ...form, serialNumber: event.target.value })}
+                placeholder="Bắt buộc với máy tính"
               />
             </Field>
             <Field label="Phòng">
@@ -345,8 +363,9 @@ export function FacilityPage() {
   const readOnly = facilityState === 'disabled' || facilityState === 'locked'
   const writable = !readOnly && facilityState !== 'not_registered'
   const scope = useDepartmentScope()
-  const departments = useDepartments()
+  const departments = useDepartments({ enabled: !scope.isScoped })
   const [departmentId, setDepartmentId] = useState('')
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null)
   const [roomDialog, setRoomDialog] = useState<{ open: boolean; room: Room | null }>({
     open: false,
     room: null,
@@ -357,6 +376,8 @@ export function FacilityPage() {
   })
   const [deletingRoom, setDeletingRoom] = useState<Room | null>(null)
   const [deletingEquipment, setDeletingEquipment] = useState<Equipment | null>(null)
+  const [roomTypeFilter, setRoomTypeFilter] = useState('all')
+  const [equipmentSearch, setEquipmentSearch] = useState('')
 
   useEffect(() => {
     if (!scope.isScoped && !departmentId && departments.data?.length) {
@@ -365,23 +386,53 @@ export function FacilityPage() {
   }, [scope.isScoped, departmentId, departments.data])
 
   const effectiveDepartmentId = scope.isScoped ? scope.departmentId : departmentId || null
+
+  useEffect(() => {
+    setSelectedRoomId(null)
+    setEquipmentSearch('')
+  }, [effectiveDepartmentId])
+
   const rooms = useRooms(effectiveDepartmentId)
   const equipment = useEquipment(effectiveDepartmentId)
   const issues = useIssues(effectiveDepartmentId)
   const mutations = useFacilityMutations(effectiveDepartmentId)
 
-  const roomRows = rooms.data ?? []
-  const equipmentRows = equipment.data ?? []
-  const openIssues = (issues.data ?? []).filter((issue) => issue.status !== 'resolved').length
+  const roomRows = (rooms.data ?? []).filter((room) =>
+    roomTypeFilter === 'all' ? true : room.roomType === roomTypeFilter,
+  )
+  const selectedRoom = (rooms.data ?? []).find((room) => room.id === selectedRoomId) ?? null
+  const roomEquipment = selectedRoom
+    ? (equipment.data ?? []).filter((item) => item.roomId === selectedRoom.id)
+    : []
+  const searchTerm = equipmentSearch.trim().toLowerCase()
+  const equipmentRows = roomEquipment.filter((item) => {
+    if (!searchTerm) return true
+    return (
+      item.name.toLowerCase().includes(searchTerm) ||
+      item.assetCode.toLowerCase().includes(searchTerm) ||
+      (item.serialNumber ?? '').toLowerCase().includes(searchTerm)
+    )
+  })
+  const openIssues = (issues.data ?? []).filter(
+    (issue) => issue.status !== 'resolved' && issue.status !== 'unresolved',
+  ).length
+
+  const selectRoom = (room: Room) => {
+    setSelectedRoomId(room.id)
+    setEquipmentSearch('')
+  }
 
   const roomColumns: DataColumn<Room>[] = [
     {
       id: 'code',
       header: 'Phòng',
       cell: (row) => (
-        <div>
-          <p className="font-medium text-ink-900">{row.code}</p>
-          <p className="text-xs text-ink-500">{row.name}</p>
+        <div className="flex items-center gap-2">
+          <div>
+            <p className="font-medium text-ink-900">{row.code}</p>
+            <p className="text-xs text-ink-500">{row.name}</p>
+          </div>
+          {selectedRoomId === row.id ? <Badge tone="info">Đang xem</Badge> : null}
         </div>
       ),
       sortValue: (row) => row.code,
@@ -406,6 +457,13 @@ export function FacilityPage() {
       sortValue: (row) => row.capacity,
     },
     {
+      id: 'computerCount',
+      header: 'Máy tính',
+      align: 'right',
+      hideBelow: 'md',
+      cell: (row) => row.computerCount ?? 0,
+    },
+    {
       id: 'status',
       header: 'Trạng thái',
       cell: (row) => (
@@ -424,14 +482,24 @@ export function FacilityPage() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setRoomDialog({ open: true, room: row })}
+              onClick={(event) => {
+                event.stopPropagation()
+                setRoomDialog({ open: true, room: row })
+              }}
             >
               <Pencil aria-hidden="true" />
               Sửa
             </Button>
           ) : null}
           {writable && (can(PERM.facilityRoomDelete) || can(PERM.facilityManage)) ? (
-            <Button variant="ghost" size="sm" onClick={() => setDeletingRoom(row)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={(event) => {
+                event.stopPropagation()
+                setDeletingRoom(row)
+              }}
+            >
               <Trash2 aria-hidden="true" />
               Xoá
             </Button>
@@ -448,7 +516,10 @@ export function FacilityPage() {
       cell: (row) => (
         <div>
           <p className="font-medium text-ink-900">{row.name}</p>
-          <p className="text-xs text-ink-500">{row.assetCode}</p>
+          <p className="text-xs text-ink-500">
+            {row.assetCode}
+            {row.serialNumber ? ` · SN: ${row.serialNumber}` : ''}
+          </p>
         </div>
       ),
       sortValue: (row) => row.name,
@@ -479,7 +550,7 @@ export function FacilityPage() {
           tone={
             row.status === 'in_use'
               ? 'success'
-              : row.status === 'broken'
+              : row.status === 'broken' || row.status === 'out_of_service'
                 ? 'danger'
                 : row.status === 'maintenance'
                   ? 'warning'
@@ -497,6 +568,16 @@ export function FacilityPage() {
       align: 'right',
       cell: (row) => (
         <div className="flex items-center justify-end gap-1">
+          {row.equipmentType?.toLowerCase() === 'computer' && effectiveDepartmentId ? (
+            <Link
+              to={`/dao-tao/co-so-vat-chat/may-tinh/${row.id}?departmentId=${effectiveDepartmentId}`}
+            >
+              <Button variant="ghost" size="sm">
+                <Cpu aria-hidden="true" />
+                Chi tiết
+              </Button>
+            </Link>
+          ) : null}
           {writable && (can(PERM.facilityEquipmentUpdate) || can(PERM.facilityManage)) ? (
             <Button
               variant="ghost"
@@ -538,7 +619,9 @@ export function FacilityPage() {
               <DoorOpen className="size-3.5" aria-hidden="true" />
               {roomRows.length} phòng
             </span>
-            <span className="text-xs text-ink-500">{equipmentRows.length} thiết bị</span>
+            <span className="text-xs text-ink-500">
+              {(equipment.data ?? []).length} thiết bị
+            </span>
           </>
         }
       />
@@ -574,13 +657,19 @@ export function FacilityPage() {
       {!effectiveDepartmentId ? (
         <p className="mt-6 text-sm text-ink-500">Chọn phòng ban để xem cơ sở vật chất.</p>
       ) : (
-        <Tabs defaultValue="rooms" className="mt-5">
-          <TabsList>
-            <TabsTrigger value="rooms">Phòng học</TabsTrigger>
-            <TabsTrigger value="equipment">Thiết bị</TabsTrigger>
-          </TabsList>
-          <TabsContent value="rooms">
-            <div className="mb-3 flex justify-end">
+        <div className="mt-5 space-y-6">
+          <div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <Select value={roomTypeFilter} onValueChange={setRoomTypeFilter}>
+                <SelectTrigger className="w-48">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Mọi loại phòng</SelectItem>
+                  <SelectItem value="classroom">Phòng học</SelectItem>
+                  <SelectItem value="computer_room">Phòng máy</SelectItem>
+                </SelectContent>
+              </Select>
               {writable && (can(PERM.facilityRoomCreate) || can(PERM.facilityManage)) ? (
                 <Button size="sm" onClick={() => setRoomDialog({ open: true, room: null })}>
                   <Plus aria-hidden="true" />
@@ -592,6 +681,7 @@ export function FacilityPage() {
               columns={roomColumns}
               data={roomRows}
               rowKey={(row) => row.id}
+              onRowClick={selectRoom}
               isLoading={rooms.isLoading}
               error={
                 rooms.isError ? (
@@ -605,35 +695,75 @@ export function FacilityPage() {
               empty={<p className="py-8 text-center text-sm text-ink-500">Chưa có phòng nào.</p>}
               initialPageSize={20}
             />
-          </TabsContent>
-          <TabsContent value="equipment">
-            <div className="mb-3 flex justify-end">
-              {writable && (can(PERM.facilityEquipmentCreate) || can(PERM.facilityManage)) ? (
-                <Button size="sm" onClick={() => setEquipmentDialog({ open: true, item: null })}>
-                  <Plus aria-hidden="true" />
-                  Thêm thiết bị
+          </div>
+
+          {!selectedRoom ? (
+            <p className="text-sm text-ink-500">
+              Nhấn vào một phòng học ở trên để xem danh sách thiết bị của phòng đó.
+            </p>
+          ) : (
+            <Card>
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle>
+                    Thiết bị phòng {selectedRoom.code} · {selectedRoom.name}
+                  </CardTitle>
+                  <p className="mt-0.5 text-xs text-ink-500">
+                    {roomEquipment.length} thiết bị trong phòng này
+                  </p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setSelectedRoomId(null)
+                    setEquipmentSearch('')
+                  }}
+                >
+                  <X aria-hidden="true" />
+                  Đóng
                 </Button>
-              ) : null}
-            </div>
-            <DataTable
-              columns={equipmentColumns}
-              data={equipmentRows}
-              rowKey={(row) => row.id}
-              isLoading={equipment.isLoading}
-              error={
-                equipment.isError ? (
-                  <ErrorState
-                    title="Không tải được danh sách thiết bị"
-                    description={ApiError.from(equipment.error).message}
-                    onRetry={() => void equipment.refetch()}
+              </CardHeader>
+              <CardContent>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <Input
+                    className="sm:w-72"
+                    value={equipmentSearch}
+                    onChange={(e) => setEquipmentSearch(e.target.value)}
+                    placeholder="Tìm theo tên, mã tài sản hoặc serial…"
                   />
-                ) : undefined
-              }
-              empty={<p className="py-8 text-center text-sm text-ink-500">Chưa có thiết bị nào.</p>}
-              initialPageSize={20}
-            />
-          </TabsContent>
-        </Tabs>
+                  {writable && (can(PERM.facilityEquipmentCreate) || can(PERM.facilityManage)) ? (
+                    <Button size="sm" onClick={() => setEquipmentDialog({ open: true, item: null })}>
+                      <Plus aria-hidden="true" />
+                      Thêm thiết bị
+                    </Button>
+                  ) : null}
+                </div>
+                <DataTable
+                  columns={equipmentColumns}
+                  data={equipmentRows}
+                  rowKey={(row) => row.id}
+                  isLoading={equipment.isLoading}
+                  error={
+                    equipment.isError ? (
+                      <ErrorState
+                        title="Không tải được danh sách thiết bị"
+                        description={ApiError.from(equipment.error).message}
+                        onRetry={() => void equipment.refetch()}
+                      />
+                    ) : undefined
+                  }
+                  empty={
+                    <p className="py-8 text-center text-sm text-ink-500">
+                      Phòng này chưa có thiết bị nào.
+                    </p>
+                  }
+                  initialPageSize={20}
+                />
+              </CardContent>
+            </Card>
+          )}
+        </div>
       )}
 
       {effectiveDepartmentId ? (
@@ -651,7 +781,8 @@ export function FacilityPage() {
             }
             departmentId={effectiveDepartmentId}
             equipment={equipmentDialog.item}
-            rooms={roomRows}
+            rooms={rooms.data ?? []}
+            defaultRoomId={selectedRoom?.id}
           />
         </>
       ) : null}

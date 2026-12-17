@@ -1,6 +1,5 @@
 package com.mems.service;
 
-import com.mems.repository.GeneralManagerRepository;
 import com.mems.repository.TransferRepository;
 import com.mems.security.Actor;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,13 +28,11 @@ class PositionSystemCodeTest {
     private JdbcTemplate jdbc;
 
     private TransferRepository transfers;
-    private GeneralManagerRepository managers;
     private ClassApprovalPolicy policy;
 
     @BeforeEach
     void setUp() {
         transfers = new TransferRepository(jdbc);
-        managers = new GeneralManagerRepository(jdbc);
         Actor actor = mock(Actor.class);
         when(actor.orgId()).thenReturn(ORG);
         when(actor.userId()).thenReturn("someone-else");
@@ -78,13 +75,6 @@ class PositionSystemCodeTest {
         assertThat(transfers.headHolders(ORG, "dept-1", List.of("Trưởng phòng")))
             .containsExactly("head-user");
         assertThat(transfers.isHead(ORG, "head-user", List.of("Trưởng phòng"))).isTrue();
-    }
-
-    @Test
-    @DisplayName("Tổng quản lý được nhận theo system_code")
-    void generalManagerResolvedBySystemCode() {
-        assertThat(managers.isGeneralManager(ORG, "gm-user", "Tổng quản lý")).isTrue();
-        assertThat(managers.findPositionId(ORG, "Tổng quản lý")).isEqualTo("pos-gm");
     }
 
     @Test

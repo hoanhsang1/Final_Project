@@ -7,7 +7,6 @@ import { AcademicLanding } from '@/routes/academic-landing'
 import { NotFoundPage } from '@/routes/not-found-page'
 import { PlannedPage } from '@/routes/planned-page'
 import { LoginPage } from '@/features/auth/pages/login-page'
-import { RegisterPage } from '@/features/auth/pages/register-page'
 import { ChangePasswordPage } from '@/features/auth/pages/change-password-page'
 import { ProfilePage } from '@/features/auth/pages/profile-page'
 import { PublicPlannedPage } from '@/features/auth/pages/public-planned-page'
@@ -43,6 +42,14 @@ import { AutoSchedulePage } from '@/features/schedule/pages/auto-schedule-page'
 import { ScheduleConfigPage } from '@/features/schedule/pages/schedule-config-page'
 import { FacilityPage } from '@/features/facility/pages/facility-page'
 import { FacilityIssuesPage } from '@/features/facility/pages/facility-issues-page'
+import { FacilityOverviewDispatchPage } from '@/features/facility/pages/facility-overview-dispatch-page'
+import { ComputerDetailPage } from '@/features/facility/pages/computer-detail-page'
+import { FacilityReportIssuePage } from '@/features/facility/pages/facility-report-issue-page'
+import { MyRepairsPage } from '@/features/facility/pages/my-repairs-page'
+import { RepairDetailPage } from '@/features/facility/pages/repair-detail-page'
+import { FacilityStockPage } from '@/features/facility/pages/facility-stock-page'
+import { RepairCostsSettingsPage } from '@/features/facility/pages/repair-costs-settings-page'
+import { FacilityReportsPage } from '@/features/facility/pages/facility-reports-page'
 import { BackendDependencyPage } from '@/routes/backend-dependency-page'
 import { PERM } from '@/lib/permissions'
 import { WORKSPACES } from '@/lib/nav'
@@ -58,7 +65,9 @@ const plannedRoutes = WORKSPACES.flatMap((workspace) =>
           path={item.to}
           element={
             <WorkspaceGuard workspaceId={workspace.id}>
-              <PlannedPage item={item} workspace={workspace} />
+              <PermissionGuard anyOf={item.permissions} ownerOnly={item.ownerOnly}>
+                <PlannedPage item={item} workspace={workspace} />
+              </PermissionGuard>
             </WorkspaceGuard>
           }
         />
@@ -79,14 +88,6 @@ export function App() {
           element={
             <GuestOnly>
               <LoginPage />
-            </GuestOnly>
-          }
-        />
-        <Route
-          path="/dang-ky"
-          element={
-            <GuestOnly>
-              <RegisterPage />
             </GuestOnly>
           }
         />
@@ -182,7 +183,11 @@ export function App() {
             path="/to-chuc/phong-ban"
             element={
               <WorkspaceGuard workspaceId="organization">
-                <DepartmentsPage />
+                <PermissionGuard
+                  anyOf={[PERM.departmentView, PERM.departmentManage, PERM.employeeView]}
+                >
+                  <DepartmentsPage />
+                </PermissionGuard>
               </WorkspaceGuard>
             }
           />
@@ -190,7 +195,11 @@ export function App() {
             path="/to-chuc/phong-ban/:id"
             element={
               <WorkspaceGuard workspaceId="organization">
-                <DepartmentDetailPage />
+                <PermissionGuard
+                  anyOf={[PERM.departmentView, PERM.departmentManage, PERM.employeeView]}
+                >
+                  <DepartmentDetailPage />
+                </PermissionGuard>
               </WorkspaceGuard>
             }
           />
@@ -228,7 +237,11 @@ export function App() {
             path="/to-chuc/chuyen-phong"
             element={
               <WorkspaceGuard workspaceId="organization">
-                <TransfersPage />
+                <PermissionGuard
+                  anyOf={[PERM.employeeTransfer, PERM.employeeApproveTransfer, PERM.employeeView]}
+                >
+                  <TransfersPage />
+                </PermissionGuard>
               </WorkspaceGuard>
             }
           />
@@ -236,7 +249,9 @@ export function App() {
             path="/to-chuc/uy-quyen"
             element={
               <WorkspaceGuard workspaceId="organization">
-                <DelegationsPage />
+                <PermissionGuard ownerOnly>
+                  <DelegationsPage />
+                </PermissionGuard>
               </WorkspaceGuard>
             }
           />
@@ -416,8 +431,52 @@ export function App() {
             path="/dao-tao/co-so-vat-chat"
             element={
               <WorkspaceGuard workspaceId="academic">
-                <PermissionGuard anyOf={[PERM.facilityView, PERM.facilityRoomView]}>
+                <PermissionGuard
+                  anyOf={[
+                    PERM.facilityView,
+                    PERM.facilityRoomView,
+                    PERM.facilityComputerManage,
+                    PERM.facilityEquipmentView,
+                    PERM.facilityManage,
+                  ]}
+                >
                   <FacilityPage />
+                </PermissionGuard>
+              </WorkspaceGuard>
+            }
+          />
+          <Route
+            path="/dao-tao/co-so-vat-chat/tong-quan"
+            element={
+              <WorkspaceGuard workspaceId="academic">
+                <PermissionGuard
+                  anyOf={[
+                    PERM.facilityView,
+                    PERM.facilityRoomView,
+                    PERM.facilityComputerManage,
+                    PERM.facilityComputerRepair,
+                    PERM.facilityRepairAssign,
+                    PERM.facilityManage,
+                  ]}
+                >
+                  <FacilityOverviewDispatchPage />
+                </PermissionGuard>
+              </WorkspaceGuard>
+            }
+          />
+          <Route
+            path="/dao-tao/co-so-vat-chat/may-tinh/:computerId"
+            element={
+              <WorkspaceGuard workspaceId="academic">
+                <PermissionGuard
+                  anyOf={[
+                    PERM.facilityComputerManage,
+                    PERM.facilityEquipmentView,
+                    PERM.facilityView,
+                    PERM.facilityManage,
+                  ]}
+                >
+                  <ComputerDetailPage />
                 </PermissionGuard>
               </WorkspaceGuard>
             }
@@ -426,8 +485,89 @@ export function App() {
             path="/dao-tao/co-so-vat-chat/su-co"
             element={
               <WorkspaceGuard workspaceId="academic">
-                <PermissionGuard anyOf={[PERM.facilityIssueReport, PERM.facilityIssueResolve]}>
+                <PermissionGuard
+                  anyOf={[
+                    PERM.facilityIssueReport,
+                    PERM.facilityIssueResolve,
+                    PERM.facilityComputerRepair,
+                    PERM.facilityRepairAssign,
+                    PERM.facilityManage,
+                  ]}
+                >
                   <FacilityIssuesPage />
+                </PermissionGuard>
+              </WorkspaceGuard>
+            }
+          />
+          <Route
+            path="/dao-tao/co-so-vat-chat/sua-chua"
+            element={
+              <WorkspaceGuard workspaceId="academic">
+                <PermissionGuard anyOf={[PERM.facilityComputerRepair, PERM.facilityManage]}>
+                  <MyRepairsPage />
+                </PermissionGuard>
+              </WorkspaceGuard>
+            }
+          />
+          <Route
+            path="/dao-tao/co-so-vat-chat/sua-chua/:incidentId"
+            element={
+              <WorkspaceGuard workspaceId="academic">
+                <PermissionGuard
+                  anyOf={[
+                    PERM.facilityComputerRepair,
+                    PERM.facilityRepairAssign,
+                    PERM.facilityRepairApproveCost,
+                    PERM.facilityIssueResolve,
+                    PERM.facilityView,
+                    PERM.facilityManage,
+                  ]}
+                >
+                  <RepairDetailPage />
+                </PermissionGuard>
+              </WorkspaceGuard>
+            }
+          />
+          <Route
+            path="/dao-tao/co-so-vat-chat/kho"
+            element={
+              <WorkspaceGuard workspaceId="academic">
+                <PermissionGuard
+                  anyOf={[
+                    PERM.facilityStockView,
+                    PERM.facilityStockManage,
+                    PERM.facilityComputerRepair,
+                    PERM.facilityManage,
+                  ]}
+                >
+                  <FacilityStockPage />
+                </PermissionGuard>
+              </WorkspaceGuard>
+            }
+          />
+          <Route
+            path="/dao-tao/co-so-vat-chat/chi-phi"
+            element={
+              <WorkspaceGuard workspaceId="academic">
+                <PermissionGuard
+                  anyOf={[
+                    PERM.facilityRepairApproveCost,
+                    PERM.facilityRepairSettings,
+                    PERM.facilityComputerRepair,
+                    PERM.facilityManage,
+                  ]}
+                >
+                  <RepairCostsSettingsPage />
+                </PermissionGuard>
+              </WorkspaceGuard>
+            }
+          />
+          <Route
+            path="/dao-tao/co-so-vat-chat/bao-cao"
+            element={
+              <WorkspaceGuard workspaceId="academic">
+                <PermissionGuard anyOf={[PERM.facilityReportView, PERM.facilityManage]}>
+                  <FacilityReportsPage />
                 </PermissionGuard>
               </WorkspaceGuard>
             }
@@ -492,6 +632,14 @@ export function App() {
             element={
               <WorkspaceGuard workspaceId="self">
                 <MyDelegationsPage />
+              </WorkspaceGuard>
+            }
+          />
+          <Route
+            path="/bao-su-co"
+            element={
+              <WorkspaceGuard workspaceId="self">
+                <FacilityReportIssuePage />
               </WorkspaceGuard>
             }
           />

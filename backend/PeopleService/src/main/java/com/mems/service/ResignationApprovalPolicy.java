@@ -155,18 +155,6 @@ public class ResignationApprovalPolicy {
     }
 
     private boolean hasDelegatedPermission(String orgId, String userId) {
-        Timestamp now = Timestamp.from(Instant.now());
-        Integer gmCount = jdbc.queryForObject("""
-            SELECT COUNT(*)
-            FROM assignment a
-            JOIN `position` p ON p.id=a.position_id AND p.org_id=a.org_id AND p.deleted_at IS NULL
-            WHERE a.org_id=? AND a.user_id=? AND a.status='ACTIVE'
-              AND p.scope='ORGANIZATION'
-              AND (p.system_code='GENERAL_MANAGER' OR p.name=?)
-              AND a.effective_from<=? AND (a.effective_to IS NULL OR a.effective_to>=?)
-            """, Integer.class, orgId, userId,
-            GeneralManagerService.GENERAL_MANAGER_POSITION_NAME, now, now);
-        if (gmCount == null || gmCount == 0) return false;
         return effectivePermissions.activeDelegationGrants(orgId, userId)
             .containsKey(APPROVE_PERMISSION);
     }

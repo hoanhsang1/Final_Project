@@ -155,24 +155,11 @@ describe('luồng ứng dụng với dữ liệu demo', () => {
     )
   }, 40_000)
 
-  it('SUPER_ADMIN mở chi tiết tổ chức từ danh sách', async () => {
+  it('SUPER_ADMIN bị chặn truy cập khu quản trị SaaS đa tổ chức trong bản single-tenant', async () => {
     renderApp('/dang-nhap')
     await signIn('platform_admin', '123456')
-    await screen.findByRole('heading', { name: 'Bảng điều khiển hệ thống', level: 1 }, {
-      timeout: 12_000,
-    })
-
-    const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' })
-    await userEvent.click(within(nav).getByRole('link', { name: 'Tất cả tổ chức' }))
-    await screen.findByRole('heading', { name: 'Tất cả tổ chức', level: 1 })
-
-    await userEvent.click(
-      await screen.findByRole('link', { name: 'Trường THPT Mẫu MEMS' }, { timeout: 12_000 }),
-    )
-
     expect(
-      await screen.findByRole('heading', { name: 'Trường THPT Mẫu MEMS', level: 1 }),
+      await screen.findByText('Bạn không có quyền vào khu vực này', {}, { timeout: 12_000 }),
     ).toBeInTheDocument()
-    expect(await screen.findByText('Chủ sở hữu')).toBeInTheDocument()
   }, 40_000)
 })

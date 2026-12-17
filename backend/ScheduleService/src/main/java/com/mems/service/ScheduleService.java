@@ -585,4 +585,34 @@ public class ScheduleService {
         return count != null ? count : 0;
     }
 
+    /** Giáo viên đang có buổi dạy chưa huỷ tại thời điểm `at` (`start_time <= at < end_time`). */
+    @Transactional(readOnly = true)
+    public List<String> busyTeacherIds(String orgId, Instant at, List<String> teacherIds) {
+        if (orgId == null || orgId.isBlank() || at == null || teacherIds == null || teacherIds.isEmpty()) {
+            return List.of();
+        }
+        List<String> cleanIds = teacherIds.stream()
+            .filter(id -> id != null && !id.isBlank())
+            .distinct()
+            .toList();
+        if (cleanIds.isEmpty()) return List.of();
+        String placeholders = String.join(",", java.util.Collections.nCopies(cleanIds.size(), "?"));
+        Timestamp ts = Timestamp.from(at);
+        List<Object> args = new ArrayList<>();
+        args.add(orgId);
+        args.add(ts);
+        args.add(ts);
+        args.addAll(cleanIds);
+        return jdbc.queryForList("""
+            SELECT DISTINCT s.teacher_id
+            FROM session s JOIN `class` c ON c.id=s.class_id
+            WHERE c.org_id=? AND s.deleted_at IS NULL AND c.deleted_at IS NULL
+              AND s.status<>'cancelled'
+              AND s.start_time<=? AND s.end_time>?
+              AND s.teacher_id IN (""" + placeholders + """
+            )
+            ORDER BY s.teacher_id
+            """, String.class, args.toArray());
+    }
+
 }

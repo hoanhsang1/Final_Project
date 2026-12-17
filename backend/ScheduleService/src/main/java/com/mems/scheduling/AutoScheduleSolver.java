@@ -639,12 +639,14 @@ public final class AutoScheduleSolver {
                     LocalDate preferred = preferredDate(weekDates, cell.weekday());
                     Attempt attempt = placeWithRepairs(requirement, cell, preferred, weekDates, usedDates);
                     if (attempt == null) {
-                        unscheduled.add(new SolverUnscheduled(requirement.classId(), requirement.subjectId(),
-                            sessionNo, preferred,
-                            "Tuần " + weekNo(requirement, preferred) + ": " + subjectLabel(requirement)
+                        String reason = preferred == null
+                            ? subjectLabel(requirement) + " có buổi nằm ngoài khoảng đã chọn"
+                            : "Tuần " + weekNo(requirement, preferred) + ": " + subjectLabel(requirement)
                                 + " không còn ô thay thế ("
                                 + blockerFor(requirement, preferred, cell.periods(), cell.roomId(),
-                                    cell.teacherId(), usedDates) + ")"));
+                                    cell.teacherId(), usedDates) + ")";
+                        unscheduled.add(new SolverUnscheduled(requirement.classId(), requirement.subjectId(),
+                            sessionNo, preferred, reason));
                         continue;
                     }
                     usedDates.add(attempt.date);

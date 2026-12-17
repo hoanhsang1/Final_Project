@@ -346,6 +346,23 @@ class AutoScheduleSolverTest {
         ScheduleConflictChecker.verify(input, result);
     }
 
+    // S16: buổi kế hoạch rơi vào tuần nằm ngoài cửa sổ ngày → thông báo "ngoài khoảng đã chọn".
+    @Test
+    void s16_sessionBeyondWindowReportsOutsideRange() {
+        // Cần 2 buổi nhưng cửa sổ chỉ 1 tuần → buổi thứ 2 không có ngày nào để xếp.
+        SessionRequirement requirement = SolverFixtures.requirement("C1", "S1", "T1", 2, 1, 30, "ANY",
+            SolverFixtures.monday(0), SolverFixtures.endOfWeek(0), 1);
+        SolverInput input = SolverFixtures.input(List.of(requirement),
+            List.of(SolverFixtures.normal("R1", 40)), slots);
+
+        SolverResult result = solver.solve(input);
+
+        assertThat(result.placements()).hasSize(1);
+        assertThat(result.unscheduled()).hasSize(1);
+        assertThat(result.unscheduled().get(0).reason()).contains("ngoài khoảng đã chọn");
+        assertThat(result.unscheduled().get(0).reason()).doesNotContain("Tuần 0");
+    }
+
     // S14: môn cần phòng máy được ưu tiên hơn môn ANY khi chỉ còn một phòng máy.
     @Test
     void s14_computerSubjectWinsSingleComputerRoom() {
