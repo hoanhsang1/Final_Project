@@ -2,6 +2,7 @@ package com.mems.controller;
 
 import com.mems.dto.ClassScheduleInfo;
 import com.mems.dto.ClassSubjectResponse;
+import com.mems.dto.EffectiveTeacherConstraintResponse;
 import com.mems.dto.EligibleTeacherInfo;
 import com.mems.dto.SchoolClassResponse;
 import com.mems.dto.StudentClassResponse;
@@ -9,6 +10,7 @@ import com.mems.repository.ClassSubjectRepository;
 import com.mems.repository.SchoolClassRepository;
 import com.mems.repository.StudentRepository;
 import com.mems.repository.TeacherRepository;
+import com.mems.service.TeacherConstraintService;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
@@ -26,13 +28,16 @@ public class InternalScheduleLookupController {
     private final StudentRepository students;
     private final TeacherRepository teachers;
     private final ClassSubjectRepository classSubjects;
+    private final TeacherConstraintService constraintService;
 
     public InternalScheduleLookupController(SchoolClassRepository classes, StudentRepository students,
-                                            TeacherRepository teachers, ClassSubjectRepository classSubjects) {
+                                            TeacherRepository teachers, ClassSubjectRepository classSubjects,
+                                            TeacherConstraintService constraintService) {
         this.classes = classes;
         this.students = students;
         this.teachers = teachers;
         this.classSubjects = classSubjects;
+        this.constraintService = constraintService;
     }
 
     @GetMapping("/classes/{classId}")
@@ -86,5 +91,13 @@ public class InternalScheduleLookupController {
     public EligibleTeacherInfo teacher(@PathVariable String teacherId, @RequestParam String orgId) {
         var row = teachers.requireTeacher(teacherId, orgId, false);
         return new EligibleTeacherInfo(row.userId(), row.fullName(), row.departmentId());
+    }
+
+    /** Định mức hiệu lực (override ?? default) + ưu tiên môn học cho ScheduleService. */
+    @GetMapping("/teachers/{userId}/effective-constraints")
+    @Transactional(readOnly = true)
+    public EffectiveTeacherConstraintResponse effectiveConstraints(
+            @PathVariable String userId, @RequestParam String orgId) {
+        return constraintService.effectiveForInternal(userId, orgId);
     }
 }

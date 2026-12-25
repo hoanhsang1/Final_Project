@@ -182,7 +182,12 @@ public class TeacherRepository {
                      SELECT 1 FROM teacher_subject tsub
                      WHERE tsub.user_id=sp.user_id AND tsub.org_id=sp.org_id
                        AND tsub.subject_id=sub.id AND tsub.status='APPROVED'
-                   ) THEN 'EXCEPTION' ELSE 'CATEGORY' END AS reason
+                   ) THEN 'EXCEPTION' ELSE 'CATEGORY' END AS reason,
+                   COALESCE((
+                     SELECT MIN(tsub.priority) FROM teacher_subject tsub
+                     WHERE tsub.user_id=sp.user_id AND tsub.org_id=sp.org_id
+                       AND tsub.subject_id=sub.id AND tsub.status='APPROVED'
+                   ), 1) AS priority
             FROM subject sub
             JOIN teacher_profile tp ON tp.user_id=? AND tp.org_id=sub.org_id
             JOIN staff_profile sp ON sp.user_id=tp.user_id AND sp.org_id=tp.org_id
@@ -191,7 +196,7 @@ public class TeacherRepository {
               AND """ + D1_ELIGIBLE + """
             ORDER BY sub.name
             """, (rs, n) -> new TeacherSubjectResponse(rs.getString("id"), rs.getString("code"),
-                rs.getString("name"), rs.getString("reason")), userId, orgId);
+                rs.getString("name"), rs.getString("reason"), rs.getInt("priority")), userId, orgId);
     }
 
     /**

@@ -16,6 +16,7 @@ import java.util.*;
 public class TeacherService {
     private final MemberService members;
     private final TeacherRepository teachers;
+    private final TeacherConstraintRepository constraintRepository;
     private final StaffProfileRepository staff;
     private final SpecialtyRepository specialties;
     private final SpecialtyService specialtyService;
@@ -25,12 +26,15 @@ public class TeacherService {
     private final PeopleAuditService audit;
     private final Actor actor;
 
-    public TeacherService(MemberService members, TeacherRepository teachers, StaffProfileRepository staff,
+    public TeacherService(MemberService members, TeacherRepository teachers,
+                          TeacherConstraintRepository constraintRepository,
+                          StaffProfileRepository staff,
                           SpecialtyRepository specialties, SpecialtyService specialtyService,
                           SubjectRepository subjects, PositionRepository positions,
                           MemberRepository memberRepository, PeopleAuditService audit, Actor actor) {
         this.members = members;
         this.teachers = teachers;
+        this.constraintRepository = constraintRepository;
         this.staff = staff;
         this.specialties = specialties;
         this.specialtyService = specialtyService;
@@ -119,6 +123,13 @@ public class TeacherService {
         subjectIds.forEach(id -> subjects.requireActive(id, orgId));
 
         teachers.replaceSubjectExceptions(userId, orgId, subjectIds, actor.userId());
+        if (request.subjectPriorities() != null && !request.subjectPriorities().isEmpty()) {
+            request.subjectPriorities().forEach((subjectId, priority) -> {
+                if (subjectId == null || subjectId.isBlank() || priority == null) return;
+                int p = (priority == 2) ? 2 : 1;
+                constraintRepository.updateSubjectPriority(userId, orgId, subjectId.trim(), p);
+            });
+        }
         audit.record(orgId, actor.userId(), "TEACHER_SUBJECTS_UPDATED", userId,
             Map.of("subjectIds", subjectIds));
         return teachers.teachableSubjects(userId, orgId);
