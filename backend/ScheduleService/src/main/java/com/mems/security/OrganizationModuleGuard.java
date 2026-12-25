@@ -65,23 +65,10 @@ public class OrganizationModuleGuard {
     }
 
     /**
-     * Read guard: module must be registered (active/disabled/locked). Call on GET endpoints.
+     * Read guard: module must be 'active'.
      */
     public void requireModuleReadable(String orgId, String moduleCode) {
-        try {
-            List<Map<String, Object>> statuses = fetchModuleStatus(orgId);
-            boolean known = statuses.stream()
-                .anyMatch(row -> moduleCode.equals(row.get("code"))
-                    && !"not_registered".equals(row.get("status")));
-            if (!known) {
-                throw new AppException(ErrorCode.MODULE_NOT_ENABLED,
-                    "Module " + moduleCode + " is not registered for this organization");
-            }
-        } catch (AppException ex) {
-            throw ex;
-        } catch (RestClientException ex) {
-            throw new AppException(ErrorCode.IDENTITY_UNAVAILABLE);
-        }
+        requireModuleForWrite(orgId, moduleCode);
     }
 
     public boolean isActive(String orgId, String moduleCode) {
@@ -102,11 +89,14 @@ public class OrganizationModuleGuard {
             for (Map<String, Object> row : fetchModuleStatus(orgId)) {
                 if (moduleCode.equals(row.get("code"))) {
                     String status = (String) row.get("status");
-                    if ("locked".equals(status)) {
-                        return "Module " + moduleCode + " has been locked by a system administrator";
+                    if ("EXPIRED".equals(status)) {
+                        return "License has expired; module " + moduleCode + " is unavailable";
                     }
-                    if ("disabled".equals(status)) {
-                        return "Module " + moduleCode + " is currently disabled (read-only mode)";
+                    if ("INVALID".equals(status)) {
+                        return "No valid license installed for this organization";
+                    }
+                    if ("DISABLED".equals(status) || "disabled".equals(status)) {
+                        return "Module " + moduleCode + " is not licensed for this organization";
                     }
                     return "Module " + moduleCode + " is not active";
                 }

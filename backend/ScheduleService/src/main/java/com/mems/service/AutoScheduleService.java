@@ -136,7 +136,7 @@ public class AutoScheduleService {
         List<RoomInfo> availableRooms;
         try {
             availableRooms = facility.rooms(orgId, departmentId).stream()
-                .filter(r -> "active".equals(r.status()) && r.brokenEquipmentCount() == 0)
+                .filter(r -> "ACTIVE".equalsIgnoreCase(r.status()) && r.brokenEquipmentCount() == 0)
                 .toList();
         } catch (AppException ex) {
             // Facility chưa sẵn sàng: coi như chưa có phòng để báo lý do thay vì lỗi 500.

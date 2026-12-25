@@ -50,9 +50,10 @@ public class DepartmentScheduleController {
     public List<ScheduleResponse> list(@PathVariable String departmentId,
                                        @RequestParam(required = false) Instant from,
                                        @RequestParam(required = false) Instant to,
-                                       @RequestParam(required = false) String classId) {
+                                       @RequestParam(required = false) String classId,
+                                       @RequestParam(required = false) String roomId) {
         authorizeRead(VIEW, departmentId);
-        return schedules.list(actor.orgId(), departmentId, from, to, classId);
+        return schedules.list(actor.orgId(), departmentId, from, to, classId, roomId);
     }
 
     @PostMapping

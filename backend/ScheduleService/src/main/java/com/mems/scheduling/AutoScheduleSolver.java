@@ -176,6 +176,7 @@ public final class AutoScheduleSolver {
 
             for (List<ResultPlan> stagePlans : stages.values()) {
                 checkBudget();
+                List<ResultPlan> solvablePlans = new ArrayList<>();
                 for (ResultPlan resultPlan : stagePlans) {
                     checkBudget();
                     RequirementPlan plan = buildPlan(resultPlan.requirement, teacherLoad,
@@ -183,10 +184,12 @@ public final class AutoScheduleSolver {
                     resultPlan.plan = plan;
                     if (plan.candidates().isEmpty()) {
                         resultPlan.failureReason = resultPlan.diagnostics.reason(resultPlan.requirement);
+                    } else {
+                        solvablePlans.add(resultPlan);
                     }
                 }
-                solveStage(stagePlans);
-                rememberForNextStages(stagePlans, teacherLoad, earlierByClass);
+                solveStage(solvablePlans);
+                rememberForNextStages(solvablePlans, teacherLoad, earlierByClass);
             }
         }
 
@@ -273,7 +276,7 @@ public final class AutoScheduleSolver {
             List<WeeklyCandidate> earlier = earlierByClass.getOrDefault(requirement.classId(), List.of());
             List<WeeklyCandidate> candidates = new ArrayList<>();
             for (int weekday = 1; weekday <= 7; weekday++) {
-                if (!options.isWeekdayAllowed(weekday)) continue;
+                if (!input.isWeekdayAllowed(weekday)) continue;
                 checkBudget();
                 List<LocalDate> dates = datesForWeekday(windowFrom, windowTo, weekday);
                 if (dates.isEmpty()) {
@@ -293,13 +296,31 @@ public final class AutoScheduleSolver {
                     }
                     List<String> freeTeachers = new ArrayList<>();
                     for (String teacher : teachers) {
-                        if (teacherFree(teacher, weekday, periods)) freeTeachers.add(teacher);
+                        if (!teacherFree(teacher, weekday, periods)) {
+                            diagnostics.hit(Diagnostics.TEACHER_UNAVAILABLE);
+                            continue;
+                        }
+                        if (exceedsTeacherDailyLimit(teacher, periods.size())) {
+                            diagnostics.hit(Diagnostics.TEACHER_DAILY_LIMIT_EXCEEDED);
+                            continue;
+                        }
+                        if (exceedsTeacherWeeklyLimit(teacher, teacherLoad.getOrDefault(teacher, 0), periods.size())) {
+                            diagnostics.hit(Diagnostics.TEACHER_WEEKLY_LIMIT_EXCEEDED);
+                            continue;
+                        }
+                        freeTeachers.add(teacher);
                     }
                     if (freeTeachers.isEmpty()) {
-                        diagnostics.hit(Diagnostics.TEACHER_UNAVAILABLE);
                         continue;
                     }
                     for (String teacher : freeTeachers) {
+                        EffectiveTeacherConstraint constraint = input.constraintFor(teacher);
+                        int subjectPriority = constraint == null ? 1
+                            : constraint.priorityForSubject(requirement.subjectId());
+                        int gapPeriodsCount = estimateTeacherGapPeriods(teacher, weekday, periods, earlierByClass);
+                        boolean exceedsConsecutive = exceedsTeacherConsecutive(teacher, weekday, periods, earlierByClass, constraint);
+                        boolean violatesBreak = violatesTeacherMinBreak(teacher, weekday, periods, earlierByClass, constraint);
+                        boolean isLateOrIsolated = isLateSlot(slot) || (periods.size() == 1 && gapPeriodsCount > 0);
                         for (SolverRoom room : fitRooms) {
                             Coverage coverage = coverage(requirement, teacher, room.id(), dates, periods);
                             if (coverage.ratio() < options.minCoverage()) {
@@ -317,7 +338,8 @@ public final class AutoScheduleSolver {
                             boolean anyOnComputerRoom = !computer && room.isComputerRoom();
                             double score = CandidateOrder.score(coverage.ratio(), reuse, anyOnComputerRoom,
                                 room.capacity() - requirement.studentCount(),
-                                teacherLoad.getOrDefault(teacher, 0), weekdayLoad);
+                                teacherLoad.getOrDefault(teacher, 0), weekdayLoad,
+                                subjectPriority, gapPeriodsCount, exceedsConsecutive, violatesBreak, isLateOrIsolated);
                             candidates.add(new WeeklyCandidate(weekday, slot.periodNo(), periods, room.id(),
                                 teacher, coverage.ratio(), coverage.total(), score));
                         }
@@ -367,10 +389,98 @@ public final class AutoScheduleSolver {
                 TimeRange range = range(date, periods);
                 if (board.classConflict(requirement.classId(), range.start(), range.end()) != null) continue;
                 if (teacherId != null && board.teacherConflict(teacherId, range.start(), range.end()) != null) continue;
+                if (teacherId != null && teacherUnavailableOn(teacherId, range.start(), range.end())) continue;
                 if (board.roomConflict(roomId, range.start(), range.end()) != null) continue;
                 passed++;
             }
             return new Coverage(passed, dates.size());
+        }
+
+        private boolean teacherUnavailableOn(String teacherId, Instant start, Instant end) {
+            var entries = input.teacherUnavailableTimes().getOrDefault(teacherId, List.of());
+            for (var entry : entries) {
+                if (entry != null && "APPROVED".equalsIgnoreCase(entry.status())
+                    && entry.overlaps(start, end)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private boolean exceedsTeacherDailyLimit(String teacherId, int periodCount) {
+            EffectiveTeacherConstraint c = input.constraintFor(teacherId);
+            return c != null && periodCount > c.maxPeriodsPerDay();
+        }
+
+        private boolean exceedsTeacherWeeklyLimit(String teacherId, int currentPeriods, int addPeriods) {
+            EffectiveTeacherConstraint c = input.constraintFor(teacherId);
+            return c != null && (currentPeriods + addPeriods) > c.maxPeriodsPerWeek();
+        }
+
+        private boolean isLateSlot(TimeSlot slot) {
+            var eveningStart = input.orgScheduleSetting() != null
+                ? input.orgScheduleSetting().afternoonEndTime()
+                : java.time.LocalTime.of(18, 0);
+            return slot != null && !slot.start().isBefore(eveningStart);
+        }
+
+        private List<Integer> teacherDayPeriods(String teacherId, int weekday, List<Integer> candidatePeriods,
+                                                Map<String, List<WeeklyCandidate>> earlierByClass) {
+            Set<Integer> merged = new java.util.TreeSet<>(candidatePeriods);
+            for (List<WeeklyCandidate> list : earlierByClass.values()) {
+                for (WeeklyCandidate wc : list) {
+                    if (teacherId.equals(wc.teacherId()) && wc.weekday() == weekday) {
+                        merged.addAll(wc.periods());
+                    }
+                }
+            }
+            return new ArrayList<>(merged);
+        }
+
+        private int estimateTeacherGapPeriods(String teacherId, int weekday, List<Integer> candidatePeriods,
+                                              Map<String, List<WeeklyCandidate>> earlierByClass) {
+            List<Integer> all = teacherDayPeriods(teacherId, weekday, candidatePeriods, earlierByClass);
+            if (all.size() <= 1) return 0;
+            int gaps = 0;
+            for (int i = 1; i < all.size(); i++) {
+                int diff = all.get(i) - all.get(i - 1) - 1;
+                if (diff > 0) gaps += diff;
+            }
+            return gaps;
+        }
+
+        private boolean exceedsTeacherConsecutive(String teacherId, int weekday, List<Integer> candidatePeriods,
+                                                  Map<String, List<WeeklyCandidate>> earlierByClass,
+                                                  EffectiveTeacherConstraint c) {
+            if (c == null) return false;
+            List<Integer> all = teacherDayPeriods(teacherId, weekday, candidatePeriods, earlierByClass);
+            int run = 0;
+            int prev = Integer.MIN_VALUE;
+            for (int p : all) {
+                run = (p == prev + 1) ? run + 1 : 1;
+                if (run > c.maxConsecutivePeriods()) return true;
+                prev = p;
+            }
+            return false;
+        }
+
+        private boolean violatesTeacherMinBreak(String teacherId, int weekday, List<Integer> candidatePeriods,
+                                                Map<String, List<WeeklyCandidate>> earlierByClass,
+                                                EffectiveTeacherConstraint c) {
+            if (c == null || c.minBreakMinutes() <= 0) return false;
+            List<Integer> all = teacherDayPeriods(teacherId, weekday, candidatePeriods, earlierByClass);
+            for (int i = 1; i < all.size(); i++) {
+                int prevP = all.get(i - 1);
+                int currP = all.get(i);
+                if (currP == prevP + 1) continue;
+                TimeSlot prevSlot = slots.get(prevP);
+                TimeSlot currSlot = slots.get(currP);
+                if (prevSlot != null && currSlot != null) {
+                    long gapMinutes = Duration.between(prevSlot.end(), currSlot.start()).toMinutes();
+                    if (gapMinutes >= 0 && gapMinutes < c.minBreakMinutes()) return true;
+                }
+            }
+            return false;
         }
 
         private boolean classAllowed(String classId, int weekday, List<Integer> periods) {
@@ -745,7 +855,7 @@ public final class AutoScheduleSolver {
             if (date.isBefore(requirement.windowFrom()) || date.isAfter(requirement.windowTo())) return null;
             if (usedDates.contains(date)) return null;
             int weekday = date.getDayOfWeek().getValue();
-            if (!options.isWeekdayAllowed(weekday)) return null;
+            if (!input.isWeekdayAllowed(weekday)) return null;
             TimeSlot first = slots.get(periods.get(0));
             if (first == null) return null;
             List<Integer> chain = ScheduleRules.sessionPeriods(input.slots(), first.periodNo(),
@@ -758,6 +868,9 @@ public final class AutoScheduleSolver {
             TimeRange range = range(date, periods);
             if (board.classConflict(requirement.classId(), range.start(), range.end()) != null) return null;
             if (teacherId != null && board.teacherConflict(teacherId, range.start(), range.end()) != null) {
+                return null;
+            }
+            if (teacherId != null && teacherUnavailableOn(teacherId, range.start(), range.end())) {
                 return null;
             }
             if (board.roomConflict(roomId, range.start(), range.end()) != null) return null;
@@ -776,9 +889,15 @@ public final class AutoScheduleSolver {
             if (date == null) return "tuần này không có thứ phù hợp trong cửa sổ ngày";
             if (usedDates.contains(date)) return "ngày đã có buổi khác của cùng môn";
             int weekday = date.getDayOfWeek().getValue();
-            if (!options.isWeekdayAllowed(weekday)) return "thứ " + weekday + " không được phép xếp";
+            if (!input.isWeekdayAllowed(weekday)) return "thứ " + weekday + " không được phép xếp";
             if (!classAllowed(requirement.classId(), weekday, periods)) return "khung giờ của lớp không cho phép";
             if (teacherId != null && !teacherFree(teacherId, weekday, periods)) return "giáo viên không rảnh";
+            if (teacherId != null) {
+                TimeRange r = range(date, periods);
+                if (teacherUnavailableOn(teacherId, r.start(), r.end())) {
+                    return "giáo viên có lịch bận đột xuất đã duyệt";
+                }
+            }
             SolverRoom room = roomById(roomId);
             if (room == null || !roomFits(requirement, room)) return "không có phòng phù hợp sức chứa/loại phòng";
             TimeRange range = range(date, periods);

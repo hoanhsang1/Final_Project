@@ -20,15 +20,20 @@ import com.mems.dto.UnschedulableRequirement;
 import com.mems.exception.AppException;
 import com.mems.exception.ErrorCode;
 import com.mems.repository.ClassSlotRuleRepository;
+import com.mems.repository.OrgScheduleSettingRepository;
 import com.mems.repository.ScheduleDraftRepository;
 import com.mems.repository.ScheduleDraftRepository.DraftRow;
 import com.mems.repository.ScheduleDraftRepository.ItemRow;
 import com.mems.repository.ScheduleDraftRepository.UnscheduledRow;
 import com.mems.repository.TeacherAvailabilityRepository;
+import com.mems.repository.TeacherUnavailableTimeRepository;
 import com.mems.repository.TimeSlotRepository;
+import com.mems.schedule.OrgScheduleSetting;
 import com.mems.schedule.ScheduleRules;
+import com.mems.schedule.TeacherUnavailableTime;
 import com.mems.schedule.TimeSlot;
 import com.mems.scheduling.AutoScheduleSolver;
+import com.mems.scheduling.EffectiveTeacherConstraint;
 import com.mems.scheduling.SolverInput;
 import com.mems.scheduling.SolverOptions;
 import com.mems.scheduling.SolverPlacement;
@@ -75,6 +80,8 @@ public class ScheduleDraftService {
     private final TimeSlotRepository timeSlots;
     private final ClassSlotRuleRepository classRules;
     private final TeacherAvailabilityRepository availability;
+    private final TeacherUnavailableTimeRepository unavailableTimes;
+    private final OrgScheduleSettingRepository orgSettings;
     private final ScheduleService scheduleService;
     private final DraftItemValidator validator;
     private final PeopleClient people;
@@ -86,6 +93,8 @@ public class ScheduleDraftService {
                                 AutoScheduleSolver solver, TimeSlotRepository timeSlots,
                                 ClassSlotRuleRepository classRules,
                                 TeacherAvailabilityRepository availability,
+                                TeacherUnavailableTimeRepository unavailableTimes,
+                                OrgScheduleSettingRepository orgSettings,
                                 ScheduleService scheduleService, DraftItemValidator validator,
                                 PeopleClient people, FacilityClient facility, ObjectMapper mapper,
                                 PlatformTransactionManager transactionManager) {
@@ -95,6 +104,8 @@ public class ScheduleDraftService {
         this.timeSlots = timeSlots;
         this.classRules = classRules;
         this.availability = availability;
+        this.unavailableTimes = unavailableTimes;
+        this.orgSettings = orgSettings;
         this.scheduleService = scheduleService;
         this.validator = validator;
         this.people = people;
@@ -130,7 +141,7 @@ public class ScheduleDraftService {
         List<SolverRoom> rooms;
         try {
             rooms = facility.roomsOfOrg(orgId).stream()
-                .filter(room -> "active".equals(room.status()) && room.brokenEquipmentCount() == 0)
+                .filter(room -> "ACTIVE".equalsIgnoreCase(room.status()) && room.brokenEquipmentCount() == 0)
                 .map(room -> new SolverRoom(room.id(), room.code(), room.capacity(), room.roomType()))
                 .toList();
         } catch (AppException ex) {
@@ -156,14 +167,24 @@ public class ScheduleDraftService {
             .min(LocalDate::compareTo).orElse(request.dateFrom());
         LocalDate windowTo = items.stream().map(SessionRequirement::windowTo)
             .max(LocalDate::compareTo).orElse(request.dateTo());
+        Instant rangeStart = windowFrom.atStartOfDay(ZONE).toInstant();
+        Instant rangeEnd = windowTo.plusDays(1).atStartOfDay(ZONE).toInstant();
         List<com.mems.scheduling.ExistingSession> existing = scheduleService.listExistingSessions(
-            orgId, windowFrom.atStartOfDay(ZONE).toInstant(),
-            windowTo.plusDays(1).atStartOfDay(ZONE).toInstant());
+            orgId, rangeStart, rangeEnd);
+
+        OrgScheduleSetting orgSetting = orgSettings.getOrDefault(orgId);
+        Map<String, EffectiveTeacherConstraint> constraintsMap = new HashMap<>();
+        for (String tId : teacherIds) {
+            constraintsMap.put(tId, people.effectiveConstraints(orgId, tId));
+        }
+        Map<String, List<TeacherUnavailableTime>> adHocUnavailable =
+            unavailableTimes.listApprovedOverlapping(orgId, teacherIds, rangeStart, rangeEnd);
 
         SolverOptions options = new SolverOptions(SOLVER_MAX_MILLIS, SOLVER_MAX_STEPS,
             SOLVER_MIN_COVERAGE, allowedWeekdays(request.sessionDays()));
         SolverResult result = solver.solve(new SolverInput(items, slots, rooms,
-            teacherAvailability, slotRules, existing, options));
+            teacherAvailability, slotRules, existing, options,
+            orgSetting, constraintsMap, adHocUnavailable));
 
         LocalDate firstMonday = mondayOf(request.dateFrom());
         Map<String, String> teacherNames = teacherNames(items);

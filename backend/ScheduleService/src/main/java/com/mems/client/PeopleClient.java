@@ -2,6 +2,7 @@ package com.mems.client;
 
 import com.mems.exception.AppException;
 import com.mems.exception.ErrorCode;
+import com.mems.scheduling.EffectiveTeacherConstraint;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.env.Environment;
@@ -108,6 +109,19 @@ public class PeopleClient {
             return null;
         } catch (RestClientException ex) {
             throw new AppException(ErrorCode.PEOPLE_UNAVAILABLE);
+        }
+    }
+
+    /** Định mức hiệu lực của giáo viên (override ?? default) + ưu tiên môn học. */
+    public EffectiveTeacherConstraint effectiveConstraints(String orgId, String teacherId) {
+        try {
+            var body = http.exchange(
+                "/internal/teachers/{teacherId}/effective-constraints?orgId={orgId}",
+                HttpMethod.GET, null, EffectiveTeacherConstraint.class, teacherId, orgId
+            ).getBody();
+            return body == null ? EffectiveTeacherConstraint.defaultFor(teacherId) : body;
+        } catch (RestClientException ex) {
+            return EffectiveTeacherConstraint.defaultFor(teacherId);
         }
     }
 }
