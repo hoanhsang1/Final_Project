@@ -1,6 +1,6 @@
 package com.mems.controller;
 
-import com.mems.service.OrganizationModuleService;
+import com.mems.service.LicenseService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -16,11 +16,11 @@ import java.util.Map;
 public class ModuleController {
 
     private final JdbcTemplate jdbc;
-    private final OrganizationModuleService moduleService;
+    private final LicenseService licenseService;
 
-    public ModuleController(JdbcTemplate jdbc, OrganizationModuleService moduleService) {
+    public ModuleController(JdbcTemplate jdbc, LicenseService licenseService) {
         this.jdbc = jdbc;
-        this.moduleService = moduleService;
+        this.licenseService = licenseService;
     }
 
     @GetMapping
@@ -35,10 +35,10 @@ public class ModuleController {
         );
     }
 
-    /** Trạng thái module của tổ chức trong JWT — dùng cho mọi vai trò. */
+    /** Trạng thái module theo License của tổ chức trong JWT — dùng cho mọi vai trò. */
     @GetMapping("/status")
     public List<Map<String, Object>> status(@AuthenticationPrincipal Jwt jwt) {
-        return moduleService.statusForMember(orgId(jwt));
+        return licenseService.resolveModuleStatuses(orgId(jwt));
     }
 
     private String orgId(Jwt jwt) {

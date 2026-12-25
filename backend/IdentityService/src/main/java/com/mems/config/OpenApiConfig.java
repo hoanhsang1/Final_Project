@@ -19,7 +19,7 @@ public class OpenApiConfig {
         return api -> {
             if (api.getPaths() == null) return;
             api.getPaths().keySet().removeIf(path -> path.startsWith("/internal/"));
-            for (String path : List.of("/api/v1/auth/login", "/api/v1/auth/register",
+            for (String path : List.of("/api/v1/auth/login", "/api/v1/setup/status",
                     "/api/v1/auth/refresh", "/api/v1/auth/logout", "/api/v1/auth/test", "/api/v1/modules")) {
                 var item = api.getPaths().get(path);
                 if (item != null) item.readOperations().forEach(operation -> operation.setSecurity(List.of()));

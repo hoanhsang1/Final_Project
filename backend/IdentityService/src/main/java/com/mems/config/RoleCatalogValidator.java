@@ -35,11 +35,10 @@ public class RoleCatalogValidator implements ApplicationRunner {
         for (String role : RoleCatalog.REQUIRED_ORGANIZATION_ROLES) {
             if (!exists(role, "organization")) missing.add(role);
         }
-        if (!exists(RoleCatalog.SUPER_ADMIN, "platform")) missing.add(RoleCatalog.SUPER_ADMIN);
         if (!missing.isEmpty()) {
             throw new IllegalStateException("Missing required roles: " + String.join(", ", missing));
         }
-        log.info("Role catalog verified: {} organization role(s) + platform admin",
+        log.info("Role catalog verified: {} organization role(s)",
             RoleCatalog.REQUIRED_ORGANIZATION_ROLES.size());
     }
 

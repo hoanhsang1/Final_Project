@@ -75,32 +75,28 @@ public class AuthService implements IAuthService {
             throw new AppException(ErrorCode.ACCOUNT_NO_ROLES);
         }
 
-        // 3. Phan biet tai khoan nen tang va to chuc
-        boolean isSuperAdmin = roles.contains("SUPER_ADMIN");
+        // 3. Kiem tra to chuc va trang thai setup
         String orgId = acc.getOrgId();
+        if (orgId == null || orgId.isBlank()) {
+            throw new AppException(ErrorCode.ORGANIZATION_REQUIRED);
+        }
 
-        if (isSuperAdmin) {
+        String orgStatus = organizationRepository
+                .findOrganizationStatus(orgId)
+                .orElseThrow(() -> new AppException(
+                        ErrorCode.ORGANIZATION_NOT_FOUND, HttpStatus.FORBIDDEN));
 
-            if (orgId != null || roles.size() != 1) {
-                throw new AppException(ErrorCode.INVALID_SUPER_ADMIN);
-            }
+        if (!"active".equals(orgStatus)) {
+            throw new AppException(ErrorCode.ORGANIZATION_INACTIVE);
+        }
 
-        } else {
-
-            // Tai khoan thong thuong bat buoc co orgId
-            if (orgId == null || orgId.isBlank()) {
-                throw new AppException(ErrorCode.ORGANIZATION_REQUIRED);
-            }
-
-            // To chuc phai ton tai
-            String orgStatus = organizationRepository
-                    .findOrganizationStatus(orgId)
-                    .orElseThrow(() -> new AppException(
-                            ErrorCode.ORGANIZATION_NOT_FOUND, HttpStatus.FORBIDDEN));
-
-            // To chuc phai dang active
-            if (!"active".equals(orgStatus)) {
-                throw new AppException(ErrorCode.ORGANIZATION_INACTIVE);
+        boolean isOwner = roles.stream().anyMatch(RoleCatalog::isOwner);
+        if (!isOwner) {
+            boolean setupCompleted = organizationRepository.findSetupCompleted(orgId)
+                    .map(v -> v.intValue() != 0)
+                    .orElse(false);
+            if (!setupCompleted) {
+                throw new AppException(ErrorCode.SETUP_NOT_COMPLETED);
             }
         }
 

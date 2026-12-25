@@ -1,72 +1,43 @@
 package com.mems.controller;
 
-import com.mems.dto.ModuleToggleRequest;
-import com.mems.service.OrganizationModuleService;
+import com.mems.service.LicenseService;
+import com.mems.service.SetupService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
 
 /**
- * API for the OWNER to manage Optional modules of their own organization (BE-00.2 §3.1).
- *
- * <p>All routes are under {@code /api/v1/organizations/my/} — the organization is always
- * resolved from the JWT claim {@code orgId}. The client never supplies an orgId here.</p>
- *
- * <p>Security: protected by {@code SecurityConfig} → {@code ROLE_OWNER} only.
- * SUPER_ADMIN uses {@link AdminModuleController} instead.</p>
+ * Read-only organization profile & licensed module status for the organization's OWNER.
+ * OWNER cannot modify organization identity, toggle modules, or alter license limits.
  */
 @RestController
 @RequestMapping("/api/v1/organizations/my")
 public class OwnerModuleController {
 
-    private final OrganizationModuleService moduleService;
+    private final LicenseService licenseService;
+    private final SetupService setupService;
 
-    public OwnerModuleController(OrganizationModuleService moduleService) {
-        this.moduleService = moduleService;
+    public OwnerModuleController(LicenseService licenseService, SetupService setupService) {
+        this.licenseService = licenseService;
+        this.setupService = setupService;
     }
 
-    /**
-     * GET /api/v1/organizations/my/modules
-     * Returns the module status for the caller's organization.
-     * Permission: ROLE_OWNER
-     */
+    @GetMapping
+    public ResponseEntity<Map<String, Object>> getOrganization(@AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(setupService.getOrganization(extractOrgId(jwt)));
+    }
+
     @GetMapping("/modules")
-    public ResponseEntity<List<Map<String, Object>>> listModules(
-            @AuthenticationPrincipal Jwt jwt) {
-        String orgId = extractOrgId(jwt);
-        return ResponseEntity.ok(moduleService.listForOwner(orgId));
+    public ResponseEntity<List<Map<String, Object>>> listModules(@AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(licenseService.resolveModuleStatuses(extractOrgId(jwt)));
     }
 
-    /**
-     * PATCH /api/v1/organizations/my/modules/{moduleCode}
-     * Owner enables or disables an Optional module.
-     * Permission: ROLE_OWNER
-     *
-     * Request:  { "enabled": true | false }
-     * Response: 204 No Content
-     */
-    @PatchMapping("/modules/{moduleCode}")
-    public ResponseEntity<Void> toggle(
-            @PathVariable String moduleCode,
-            @RequestBody ModuleToggleRequest request,
-            @AuthenticationPrincipal Jwt jwt) {
-
-        if (request == null || request.enabled() == null) {
-            throw new com.mems.exception.AppException(
-                com.mems.exception.ErrorCode.VALIDATION_ERROR, "'enabled' field is required");
-        }
-
-        String orgId = extractOrgId(jwt);
-        String actorId = jwt.getSubject();
-        moduleService.ownerToggle(orgId, moduleCode, request.isEnabled(), actorId);
-        return ResponseEntity.noContent().build();
-    }
-
-    // orgId is a JWT claim, never accepted from path or query params.
     private String extractOrgId(Jwt jwt) {
         String orgId = jwt.getClaimAsString("orgId");
         if (orgId == null || orgId.isBlank()) {
