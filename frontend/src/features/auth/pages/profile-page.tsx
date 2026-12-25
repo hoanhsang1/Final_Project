@@ -15,16 +15,12 @@ import { useEffectivePermissionsMe } from '@/features/workflows/hooks'
 import { errorMessage } from '@/lib/api-error'
 import { getInitials } from '@/lib/format'
 import { isOwner } from '@/lib/nav'
-import { ALL_PERMISSION_META, PERMISSION_GROUPS } from '@/lib/permissions'
+import { PERMISSION_GROUPS, permissionLabel } from '@/lib/permissions'
 
 const SCOPE_LABELS: Record<string, string> = {
   ORGANIZATION: 'Cấp tổ chức',
   DEPARTMENT: 'Phòng ban',
   SELF: 'Cá nhân',
-}
-
-function permissionLabel(code: string): string {
-  return ALL_PERMISSION_META.find((item) => item.code === code)?.label ?? code
 }
 
 function roleLabel(roles: string[]): string {
@@ -225,9 +221,9 @@ export function ProfilePage() {
                   {session.delegatedPermissions.map((code) => (
                     <li
                       key={code}
-                      className="rounded-full border border-info-100 bg-info-50 px-2 py-0.5 font-mono text-2xs text-info-600"
+                      className="rounded-full border border-info-100 bg-info-50 px-2 py-0.5 text-2xs text-info-600"
                     >
-                      {code}
+                      {permissionLabel(code)}
                     </li>
                   ))}
                 </ul>

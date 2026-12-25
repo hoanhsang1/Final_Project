@@ -32,6 +32,13 @@ const MESSAGES: Record<string, string> = {
   EMAIL_EXISTS: 'Email đã được sử dụng.',
   ACCOUNT_EXISTS: 'Tên đăng nhập đã tồn tại trong hệ thống.',
   ROLE_NOT_ASSIGNABLE: 'Không thể gán vai trò này cho tài khoản.',
+  LICENSE_INVALID: 'License Key không hợp lệ hoặc đã bị chỉnh sửa.',
+  LICENSE_EXPIRED: 'License của tổ chức đã hết hạn. Vui lòng liên hệ nhà cung cấp để gia hạn.',
+  LICENSE_ORG_MISMATCH: 'License không khớp với tổ chức đang triển khai.',
+  LICENSE_NOT_CONFIGURED: 'Hệ thống chưa cấu hình khóa xác thực License.',
+  USER_LIMIT_EXCEEDED: 'Đã đạt giới hạn số lượng tài khoản tối đa theo License.',
+  INSTALLER_UNAUTHORIZED: 'Thao tác này chỉ dành cho kỹ sư triển khai hệ thống.',
+  SETUP_NOT_COMPLETED: 'Hệ thống chưa hoàn tất kích hoạt License. Vui lòng liên hệ kỹ sư triển khai.',
 
   // Phòng ban & chức vụ
   DEPARTMENT_NOT_FOUND: 'Không tìm thấy phòng ban.',

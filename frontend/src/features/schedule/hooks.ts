@@ -30,7 +30,7 @@ export const scheduleKeys = {
 
 export function useSchedules(
   departmentId: string | null,
-  params: { from?: string; to?: string; classId?: string },
+  params: { from?: string; to?: string; classId?: string; roomId?: string },
 ) {
   return useQuery({
     queryKey: scheduleKeys.list(departmentId ?? '', params),
@@ -43,7 +43,7 @@ export function useSchedules(
 /** Lịch tuần của nhiều phòng ban: mỗi phòng một query để lỗi 403 không kéo cả trang. */
 export function useSchedulesByDepartments(
   departmentIds: string[],
-  params: { from: string; to: string; classId?: string },
+  params: { from: string; to: string; classId?: string; roomId?: string },
 ) {
   return useQueries({
     queries: departmentIds.map((departmentId) => ({

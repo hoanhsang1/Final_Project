@@ -3,8 +3,8 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { Logo } from '@/components/brand/logo'
 import { ForbiddenState } from '@/components/ui/states'
 import { useAuthStatus, useSession } from '@/features/auth/hooks'
-import { canEnter, defaultRouteFor } from '@/routes/access'
-import type { WorkspaceId } from '@/lib/nav'
+import { canEnter, defaultRouteFor, hasModule } from '@/routes/access'
+import { moduleState, type WorkspaceId } from '@/lib/nav'
 
 /** Màn hình chờ khi đang khôi phục phiên từ token. */
 export function BootSplash() {
@@ -85,6 +85,38 @@ export function PermissionGuard({
     return (
       <div className="py-10">
         <ForbiddenState />
+      </div>
+    )
+  }
+  return <>{children}</>
+}
+
+export function ModuleGuard({
+  moduleCode,
+  children,
+}: {
+  moduleCode: string
+  children: React.ReactNode
+}) {
+  const session = useSession()
+  if (!session) return null
+  if (!hasModule(session, moduleCode)) {
+    const state = moduleState(session, moduleCode)
+    const title =
+      state === 'EXPIRED'
+        ? 'License đã hết hạn'
+        : state === 'INVALID'
+          ? 'Hệ thống chưa có License hợp lệ'
+          : 'Module chưa được cấp phép'
+    const description =
+      state === 'EXPIRED'
+        ? 'Bản quyền phần mềm của tổ chức đã hết hạn. Vui lòng liên hệ nhà cung cấp để gia hạn.'
+        : state === 'INVALID'
+          ? 'Hệ thống chưa được kích hoạt License hợp lệ. Vui lòng liên hệ kỹ sư triển khai.'
+          : `Module ${moduleCode} không nằm trong gói License hiện tại của tổ chức.`
+    return (
+      <div className="py-10">
+        <ForbiddenState title={title} description={description} />
       </div>
     )
   }

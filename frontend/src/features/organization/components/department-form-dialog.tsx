@@ -20,8 +20,10 @@ import {
   useUpdateDepartment,
 } from '@/features/organization/hooks'
 import type { Department } from '@/features/organization/types'
+import { useSession } from '@/features/auth/hooks'
 import { ApiError } from '@/lib/api-error'
 import { DEPARTMENT_MODULE_CATALOG, moduleLabel } from '@/lib/modules'
+import { hasModule } from '@/lib/nav'
 
 interface FormErrors {
   name?: string
@@ -38,6 +40,7 @@ export function DepartmentFormDialog({
   onOpenChange: (open: boolean) => void
   department?: Department | null
 }) {
+  const session = useSession()
   const create = useCreateDepartment()
   const update = useUpdateDepartment()
   // Component được mount mỗi lần mở (key theo phòng ban) nên state khởi tạo
@@ -46,6 +49,14 @@ export function DepartmentFormDialog({
   const [description, setDescription] = useState(department?.description ?? '')
   const [moduleCodes, setModuleCodes] = useState<string[]>(department?.modules ?? [])
   const [errors, setErrors] = useState<FormErrors>({})
+
+  const availableModules = useMemo(
+    () =>
+      DEPARTMENT_MODULE_CATALOG.filter(
+        (module) => hasModule(session, module.code) || moduleCodes.includes(module.code),
+      ),
+    [session, moduleCodes],
+  )
 
   const isEdit = Boolean(department)
 
@@ -143,27 +154,31 @@ export function DepartmentFormDialog({
           <fieldset>
             <legend className="mb-2 text-sm font-medium text-ink-700">Module sử dụng</legend>
             <div className="grid gap-1.5 sm:grid-cols-2">
-              {DEPARTMENT_MODULE_CATALOG.map((module) => (
-                <label
-                  key={module.code}
-                  htmlFor={`department-module-${module.code}`}
-                  className="flex cursor-pointer items-start gap-2.5 rounded-sm border border-transparent px-2 py-1.5 hover:bg-ink-50"
-                >
-                  <Checkbox
-                    id={`department-module-${module.code}`}
-                    checked={moduleCodes.includes(module.code)}
-                    onCheckedChange={() => toggleModule(module.code)}
-                    className="mt-0.5"
-                    aria-label={module.label}
-                  />
-                  <span>
-                    <span className="block text-sm text-ink-700">{module.label}</span>
-                    <span className="block text-2xs text-ink-400">
-                      {module.core ? 'Module lõi' : 'Module tùy chọn'}
+              {availableModules.length === 0 ? (
+                <p className="col-span-2 text-xs text-ink-500">
+                  Tổ chức chưa kích hoạt module nghiệp vụ nào. Vui lòng bật module trong Cài đặt hệ
+                  thống trước.
+                </p>
+              ) : (
+                availableModules.map((module) => (
+                  <label
+                    key={module.code}
+                    htmlFor={`department-module-${module.code}`}
+                    className="flex cursor-pointer items-start gap-2.5 rounded-sm border border-transparent px-2 py-1.5 hover:bg-ink-50"
+                  >
+                    <Checkbox
+                      id={`department-module-${module.code}`}
+                      checked={moduleCodes.includes(module.code)}
+                      onCheckedChange={() => toggleModule(module.code)}
+                      className="mt-0.5"
+                      aria-label={module.label}
+                    />
+                    <span>
+                      <span className="block text-sm text-ink-700">{module.label}</span>
                     </span>
-                  </span>
-                </label>
-              ))}
+                  </label>
+                ))
+              )}
             </div>
             {errors.modules ? (
               <p className="mt-1 text-xs font-medium text-danger-500" role="alert">
@@ -171,8 +186,7 @@ export function DepartmentFormDialog({
               </p>
             ) : null}
             <p className="mt-2 text-2xs leading-relaxed text-ink-400">
-              Chỉ gán được module đã bật ở cấp tổ chức và có quyền nghiệp vụ gắn theo. Module lõi
-              không thể tắt.
+              Chỉ hiển thị và cho phép gán các module đã được kích hoạt ở cấp tổ chức.
             </p>
           </fieldset>
 

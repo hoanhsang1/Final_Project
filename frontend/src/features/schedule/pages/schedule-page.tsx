@@ -285,6 +285,7 @@ export function SchedulePage() {
   const [tab, setTab] = useState<ScheduleTab>('week')
   const [departmentId, setDepartmentId] = useState('')
   const [filterClassId, setFilterClassId] = useState('')
+  const [filterRoomId, setFilterRoomId] = useState('')
   const [anchorKey, setAnchorKey] = useState(() => dateKey(startOfWeekLocal(new Date())))
   const [hiddenDepartmentIds, setHiddenDepartmentIds] = useState<string[]>([])
   const [from, setFrom] = useState('')
@@ -311,8 +312,9 @@ export function SchedulePage() {
       from: new Date(start.getFullYear(), start.getMonth(), start.getDate()).toISOString(),
       to: new Date(end.getFullYear(), end.getMonth(), end.getDate(), 23, 59, 59, 999).toISOString(),
       classId: filterClassId || undefined,
+      roomId: filterRoomId || undefined,
     }
-  }, [anchorKey, filterClassId])
+  }, [anchorKey, filterClassId, filterRoomId])
 
   const weekDepartments = useMemo(() => {
     if (!scope.isScoped) return (departments.data ?? []).map(({ id, name }) => ({ id, name }))
@@ -341,12 +343,25 @@ export function SchedulePage() {
     .filter((entry) => entry.query.isError)
 
   const listBounds = useMemo(
-    () => ({ ...dayBounds(from, to), classId: filterClassId || undefined }),
-    [from, to, filterClassId],
+    () => ({ ...dayBounds(from, to), classId: filterClassId || undefined, roomId: filterRoomId || undefined }),
+    [from, to, filterClassId, filterRoomId],
   )
   const listSessions = useSchedules(createDepartmentId, listBounds)
   const listMutations = useScheduleMutations(createDepartmentId)
   const listRows = listSessions.data ?? []
+
+  const roomOptions = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const q of weekQueries) {
+      for (const s of q.data ?? []) {
+        if (s.roomId) map.set(s.roomId, s.roomCode ?? s.roomId.slice(0, 8))
+      }
+    }
+    for (const s of listRows) {
+      if (s.roomId) map.set(s.roomId, s.roomCode ?? s.roomId.slice(0, 8))
+    }
+    return Array.from(map.entries()).map(([id, code]) => ({ id, code }))
+  }, [weekQueries, listRows])
 
   const labelOf = (session: ScheduleSession) => {
     const found = classes.data?.items.find((item) => item.id === session.classId)
@@ -482,6 +497,7 @@ export function SchedulePage() {
         }
         meta={
           <>
+            <Badge tone="success" dot>Lịch chính thức</Badge>
             <span className="inline-flex items-center gap-1.5 text-xs text-ink-500">
               <CalendarDays className="size-3.5" aria-hidden="true" />
               {shownRows.length} buổi
@@ -527,6 +543,25 @@ export function SchedulePage() {
                   {(classes.data?.items ?? []).map((item) => (
                     <SelectItem key={item.id} value={item.id}>
                       {item.classCode} · {item.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+
+            <Field label="Phòng học" labelSize="sm">
+              <Select
+                value={filterRoomId || 'all'}
+                onValueChange={(value) => setFilterRoomId(value === 'all' ? '' : value)}
+              >
+                <SelectTrigger className="sm:w-48">
+                  <SelectValue placeholder="Tất cả phòng" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tất cả phòng</SelectItem>
+                  {roomOptions.map((room) => (
+                    <SelectItem key={room.id} value={room.id}>
+                      {room.code}
                     </SelectItem>
                   ))}
                 </SelectContent>

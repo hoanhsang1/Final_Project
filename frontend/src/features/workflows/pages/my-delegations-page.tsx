@@ -9,6 +9,7 @@ import { ErrorState } from '@/components/ui/states'
 import { PageContainer } from '@/components/layout/page-container'
 import { useMyDelegations, usePermissionCatalog } from '@/features/workflows/hooks'
 import { DELEGATION_STATUS_LABELS } from '@/features/workflows/types'
+import { permissionLabel } from '@/lib/permissions'
 import { errorMessage } from '@/lib/api-error'
 import { formatDateTime } from '@/lib/format'
 
@@ -17,7 +18,10 @@ export function MyDelegationsPage() {
   const catalog = usePermissionCatalog()
 
   const label = (code: string) =>
-    catalog.data?.find((permission) => permission.code === code)?.description ?? code
+    permissionLabel(
+      code,
+      catalog.data?.find((permission) => permission.code === code)?.description,
+    )
 
   const rows = delegations.data ?? []
 

@@ -4,6 +4,8 @@ import type {
   AutoScheduleResult,
   ClassSlotRule,
   ClassSlotRules,
+  OrgScheduleSetting,
+  PendingAvailabilityResponse,
   RoomSuggestion,
   ScheduleDraftConfirmResult,
   ScheduleDraftDetail,
@@ -17,14 +19,30 @@ import type {
   ScheduleTimeSlotInput,
   TeacherAvailability,
   TeacherAvailabilityEntry,
+  TeacherAvailabilityKind,
+  TeacherAvailabilityRequestItem,
+  TeacherConstraint,
+  TeacherUnavailableTime,
+  TeacherWorkloadDefault,
 } from '@/features/schedule/types'
 
 export const schedulesApi = {
   async list(
     departmentId: string,
-    params: { from?: string; to?: string; classId?: string },
+    params: { from?: string; to?: string; classId?: string; roomId?: string },
   ): Promise<ScheduleSession[]> {
     const { data } = await api.get<ScheduleSession[]>(`/api/departments/${departmentId}/schedules`, {
+      params,
+    })
+    return data
+  },
+
+  /** Lịch chính thức của một phòng học trên toàn tổ chức (không bao gồm draft). */
+  async byRoom(
+    roomId: string,
+    params: { from?: string; to?: string },
+  ): Promise<ScheduleSession[]> {
+    const { data } = await api.get<ScheduleSession[]>(`/api/schedules/rooms/${roomId}`, {
       params,
     })
     return data
@@ -187,5 +205,128 @@ export const scheduleConfigApi = {
       { entries },
     )
     return data.entries
+  },
+
+  async orgSettings(): Promise<OrgScheduleSetting> {
+    const { data } = await api.get<OrgScheduleSetting>('/api/schedule-config/org-settings')
+    return data
+  },
+
+  async saveOrgSettings(setting: OrgScheduleSetting): Promise<OrgScheduleSetting> {
+    const { data } = await api.put<OrgScheduleSetting>('/api/schedule-config/org-settings', {
+      allowedWeekdays: setting.allowedWeekdays,
+      morningEndTime: setting.morningEndTime.slice(0, 5),
+      afternoonEndTime: setting.afternoonEndTime.slice(0, 5),
+    })
+    return data
+  },
+
+  async availabilityRequests(status = 'PENDING'): Promise<PendingAvailabilityResponse> {
+    const { data } = await api.get<PendingAvailabilityResponse>(
+      '/api/schedules/availability-requests',
+      { params: { status } },
+    )
+    return data
+  },
+
+  async approveWeekly(teacherId: string, id: string): Promise<void> {
+    await api.patch(`/api/schedules/teachers/${teacherId}/availability/${id}/approve`)
+  },
+
+  async rejectWeekly(teacherId: string, id: string, rejectReason?: string): Promise<void> {
+    await api.patch(`/api/schedules/teachers/${teacherId}/availability/${id}/reject`, {
+      rejectReason: rejectReason || undefined,
+    })
+  },
+
+  async approveAdHoc(teacherId: string, id: string): Promise<void> {
+    await api.patch(`/api/schedules/teachers/${teacherId}/unavailable-times/${id}/approve`)
+  },
+
+  async rejectAdHoc(teacherId: string, id: string, rejectReason?: string): Promise<void> {
+    await api.patch(`/api/schedules/teachers/${teacherId}/unavailable-times/${id}/reject`, {
+      rejectReason: rejectReason || undefined,
+    })
+  },
+
+  async myAvailability(): Promise<TeacherAvailabilityRequestItem[]> {
+    const { data } = await api.get<TeacherAvailabilityRequestItem[]>(
+      '/api/schedules/teachers/me/availability',
+    )
+    return data
+  },
+
+  async requestMyAvailability(payload: {
+    weekday: number
+    fromPeriod: number
+    toPeriod: number
+    kind: TeacherAvailabilityKind
+    reason?: string
+  }): Promise<TeacherAvailabilityRequestItem> {
+    const { data } = await api.post<TeacherAvailabilityRequestItem>(
+      '/api/schedules/teachers/me/availability',
+      payload,
+    )
+    return data
+  },
+
+  async myUnavailableTimes(): Promise<TeacherUnavailableTime[]> {
+    const { data } = await api.get<TeacherUnavailableTime[]>(
+      '/api/schedules/teachers/me/unavailable-times',
+    )
+    return data
+  },
+
+  async requestMyUnavailableTime(payload: {
+    startAt: string
+    endAt: string
+    reason: string
+  }): Promise<TeacherUnavailableTime> {
+    const { data } = await api.post<TeacherUnavailableTime>(
+      '/api/schedules/teachers/me/unavailable-times',
+      payload,
+    )
+    return data
+  },
+
+  async cancelMyUnavailableTime(id: string): Promise<void> {
+    await api.delete(`/api/schedules/teachers/me/unavailable-times/${id}`)
+  },
+
+  async workloadDefaults(): Promise<TeacherWorkloadDefault[]> {
+    const { data } = await api.get<TeacherWorkloadDefault[]>('/api/teachers/workload-defaults')
+    return data
+  },
+
+  async saveWorkloadDefaults(defaults: TeacherWorkloadDefault[]): Promise<TeacherWorkloadDefault[]> {
+    const { data } = await api.put<TeacherWorkloadDefault[]>('/api/teachers/workload-defaults', {
+      defaults: defaults.map((d) => ({
+        contractType: d.contractType,
+        maxPeriodsPerDay: d.maxPeriodsPerDay,
+        maxPeriodsPerWeek: d.maxPeriodsPerWeek,
+        maxConsecutivePeriods: d.maxConsecutivePeriods,
+        minBreakMinutes: d.minBreakMinutes,
+      })),
+    })
+    return data
+  },
+
+  async teacherConstraints(userId: string): Promise<TeacherConstraint> {
+    const { data } = await api.get<TeacherConstraint>(`/api/teachers/${userId}/constraints`)
+    return data
+  },
+
+  async saveTeacherConstraints(
+    userId: string,
+    payload: {
+      maxPeriodsPerDay: number | null
+      maxPeriodsPerWeek: number | null
+      maxConsecutivePeriods: number | null
+      minBreakMinutes: number | null
+      note: string | null
+    },
+  ): Promise<TeacherConstraint> {
+    const { data } = await api.put<TeacherConstraint>(`/api/teachers/${userId}/constraints`, payload)
+    return data
   },
 }

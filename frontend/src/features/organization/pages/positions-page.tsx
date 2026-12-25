@@ -38,7 +38,7 @@ import {
   usePermissionBundles,
   usePermissionCatalog,
 } from '@/features/workflows/hooks'
-import { PERM } from '@/lib/permissions'
+import { PERM, bundleLabel, permissionLabel } from '@/lib/permissions'
 import { ApiError } from '@/lib/api-error'
 import { formatDate } from '@/lib/format'
 
@@ -89,7 +89,11 @@ export function PositionsPage() {
       (position) =>
         !term ||
         position.name.toLowerCase().includes(term) ||
-        position.permissions.some((permission) => permission.toLowerCase().includes(term)),
+        position.permissions.some(
+          (permission) =>
+            permission.toLowerCase().includes(term) ||
+            permissionLabel(permission).toLowerCase().includes(term),
+        ),
     )
   }, [positions.data, search])
 
@@ -122,6 +126,7 @@ export function PositionsPage() {
     return permissionSource.filter(
       (permission) =>
         !term ||
+        permissionLabel(permission.code, permission.description).toLowerCase().includes(term) ||
         permission.code.toLowerCase().includes(term) ||
         permission.description.toLowerCase().includes(term),
     )
@@ -236,7 +241,7 @@ export function PositionsPage() {
           <div className="flex flex-wrap gap-1">
             {row.bundleCodes.map((code) => (
               <Badge key={code} tone="outline" size="sm">
-                {code}
+                {bundleLabel(code)}
               </Badge>
             ))}
           </div>
@@ -475,7 +480,7 @@ export function PositionsPage() {
               <SearchInput
                 value={permissionSearch}
                 onValueChange={setPermissionSearch}
-                placeholder="Tìm mã hoặc mô tả quyền…"
+                placeholder="Tìm tên hoặc mô tả quyền…"
                 aria-label="Tìm quyền"
               />
               <div className="mems-scroll mt-2 max-h-64 overflow-y-auto rounded-md border border-line p-3">
@@ -493,8 +498,7 @@ export function PositionsPage() {
                       <CheckboxRow
                         key={permission.code}
                         id={`position-perm-${permission.code}`}
-                        label={permission.code}
-                        description={permission.description}
+                        label={permissionLabel(permission.code, permission.description)}
                         checked={input.permissions.includes(permission.code)}
                         onCheckedChange={() => togglePermission(permission.code)}
                       />

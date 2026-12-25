@@ -14,6 +14,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useClasses, useTeachers } from '@/features/academic/hooks'
 import { usePermission } from '@/features/auth/hooks'
 import {
+  AvailabilityApprovalTab,
+  OrgSettingsTab,
+  WorkloadDefaultsTab,
+} from '@/features/schedule/components/teacher-schedule-settings-tabs'
+import {
   useClassSlotRules,
   useScheduleConfigMutations,
   useScheduleTimeSlots,
@@ -53,6 +58,8 @@ function toInput(slot: ScheduleTimeSlotInput): ScheduleTimeSlotInput {
 export function ScheduleConfigPage() {
   const { can } = usePermission()
   const canConfig = can(PERM.scheduleConfig)
+  const canManageConstraints = can(PERM.teacherConstraintManage)
+  const canApproveAvailability = can(PERM.scheduleAvailabilityApprove)
   const mutations = useScheduleConfigMutations()
 
   return (
@@ -72,19 +79,39 @@ export function ScheduleConfigPage() {
       <Tabs defaultValue="time-slots" className="mt-6">
         <TabsList>
           <TabsTrigger value="time-slots">Khung tiết</TabsTrigger>
+          <TabsTrigger value="org-settings">Thời gian học tổ chức</TabsTrigger>
+          {canManageConstraints && (
+            <TabsTrigger value="workload-defaults">Định mức giảng dạy</TabsTrigger>
+          )}
           <TabsTrigger value="class-rules">Quy tắc tiết của lớp</TabsTrigger>
           <TabsTrigger value="teacher-availability">Lịch rảnh giáo viên</TabsTrigger>
+          {canApproveAvailability && (
+            <TabsTrigger value="availability-approval">Duyệt lịch bận GV</TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="time-slots" className="mt-4">
           <TimeSlotsTab canSave={canConfig} mutations={mutations} />
         </TabsContent>
+        <TabsContent value="org-settings" className="mt-4">
+          <OrgSettingsTab canSave={canConfig} />
+        </TabsContent>
+        {canManageConstraints && (
+          <TabsContent value="workload-defaults" className="mt-4">
+            <WorkloadDefaultsTab canSave={canManageConstraints} />
+          </TabsContent>
+        )}
         <TabsContent value="class-rules" className="mt-4">
           <ClassRulesTab canSave={canConfig} mutations={mutations} />
         </TabsContent>
         <TabsContent value="teacher-availability" className="mt-4">
           <TeacherAvailabilityTab canSave={canConfig} mutations={mutations} />
         </TabsContent>
+        {canApproveAvailability && (
+          <TabsContent value="availability-approval" className="mt-4">
+            <AvailabilityApprovalTab />
+          </TabsContent>
+        )}
       </Tabs>
     </PageContainer>
   )

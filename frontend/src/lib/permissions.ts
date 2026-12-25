@@ -54,9 +54,12 @@ export const PERM = {
   scheduleView: 'schedule.view',
   scheduleCreate: 'schedule.create',
   scheduleEdit: 'schedule.edit',
+  scheduleUpdate: 'schedule.update',
   scheduleCancelSession: 'schedule.cancel_session',
   scheduleDelete: 'schedule.delete',
   scheduleConfig: 'schedule.config',
+  scheduleAvailabilitySelf: 'schedule.availability.self',
+  scheduleAvailabilityApprove: 'schedule.availability.approve',
   scheduleRecurringCreate: 'schedule.recurring.create',
   schedulePreview: 'schedule.preview',
   scheduleAttendanceMark: 'schedule.attendance.mark',
@@ -109,6 +112,7 @@ export const PERM = {
 
   // Nhân sự (bổ sung v2)
   teacherChangeStatus: 'teacher.change_status',
+  teacherConstraintManage: 'teacher.constraint.manage',
 } as const
 
 export type PermissionCode = (typeof PERM)[keyof typeof PERM]
@@ -166,6 +170,7 @@ export const PERMISSION_GROUPS: { label: string; permissions: PermissionMeta[] }
       { code: PERM.departmentView, label: 'Xem phòng ban', bundle: 'HR_MANAGEMENT' },
       { code: PERM.departmentManage, label: 'Quản lý phòng ban', bundle: 'HR_MANAGEMENT' },
       { code: PERM.teacherChangeStatus, label: 'Đổi trạng thái giáo viên', bundle: 'HR_MANAGEMENT' },
+      { code: PERM.teacherConstraintManage, label: 'Cấu hình định mức tiết dạy giáo viên', bundle: 'ORG' },
     ],
   },
   {
@@ -200,11 +205,13 @@ export const PERMISSION_GROUPS: { label: string; permissions: PermissionMeta[] }
     permissions: [
       { code: PERM.scheduleView, label: 'Xem lịch phòng ban', bundle: 'SCHEDULE_MANAGEMENT' },
       { code: PERM.scheduleCreate, label: 'Tạo buổi học', bundle: 'SCHEDULE_MANAGEMENT' },
-      { code: PERM.scheduleEdit, label: 'Sửa buổi học', bundle: 'SCHEDULE_MANAGEMENT' },
+      { code: PERM.scheduleEdit, label: 'Sửa buổi học (cũ)', bundle: 'SCHEDULE_MANAGEMENT' },
+      { code: PERM.scheduleUpdate, label: 'Cập nhật buổi học', bundle: 'SCHEDULE_MANAGEMENT' },
       { code: PERM.scheduleCancelSession, label: 'Huỷ buổi học', bundle: 'SCHEDULE_MANAGEMENT' },
       { code: PERM.scheduleDelete, label: 'Xoá buổi học', bundle: 'SCHEDULE_MANAGEMENT' },
       // Cấu hình tiết học/lịch rảnh ở phạm vi tổ chức, không nằm trong bundle.
       { code: PERM.scheduleConfig, label: 'Cấu hình lịch của tổ chức', bundle: 'ORG' },
+      { code: PERM.scheduleAvailabilityApprove, label: 'Duyệt lịch bận giáo viên', bundle: 'ORG' },
       { code: PERM.scheduleRecurringCreate, label: 'Xếp lịch lặp', bundle: 'SCHEDULE_MANAGEMENT' },
       { code: PERM.schedulePreview, label: 'Xem trước lịch lặp', bundle: 'SCHEDULE_MANAGEMENT' },
       { code: PERM.scheduleAttendanceMark, label: 'Điểm danh', bundle: 'SCHEDULE_MANAGEMENT' },
@@ -216,7 +223,8 @@ export const PERMISSION_GROUPS: { label: string; permissions: PermissionMeta[] }
   {
     label: 'Cơ sở vật chất',
     permissions: [
-      { code: PERM.facilityView, label: 'Xem cơ sở vật chất', bundle: 'FACILITY_MANAGEMENT' },
+      { code: PERM.facilityView, label: 'Xem cơ sở vật chất phòng ban', bundle: 'FACILITY_MANAGEMENT' },
+      { code: PERM.facilityManage, label: 'Quản lý toàn bộ cơ sở vật chất phòng ban', bundle: 'FACILITY_MANAGEMENT' },
       { code: PERM.facilityRoomView, label: 'Xem phòng học', bundle: 'FACILITY_MANAGEMENT' },
       { code: PERM.facilityRoomCreate, label: 'Tạo phòng học', bundle: 'FACILITY_MANAGEMENT' },
       { code: PERM.facilityRoomUpdate, label: 'Sửa phòng học', bundle: 'FACILITY_MANAGEMENT' },
@@ -253,6 +261,7 @@ export const PERMISSION_GROUPS: { label: string; permissions: PermissionMeta[] }
       { code: PERM.studentSelfView, label: 'Xem hồ sơ của tôi', bundle: 'SELF' },
       { code: PERM.classSelfView, label: 'Xem lớp của tôi', bundle: 'SELF' },
       { code: PERM.scheduleSelfView, label: 'Xem lịch của tôi', bundle: 'SELF' },
+      { code: PERM.scheduleAvailabilitySelf, label: 'Tự đăng ký lịch bận của tôi', bundle: 'SELF' },
       { code: PERM.attendanceSelfView, label: 'Xem chuyên cần của tôi', bundle: 'SELF' },
     ],
   },
@@ -268,3 +277,68 @@ export const PERMISSION_GROUPS: { label: string; permissions: PermissionMeta[] }
 ]
 
 export const ALL_PERMISSION_META: PermissionMeta[] = PERMISSION_GROUPS.flatMap((group) => group.permissions)
+
+const LEGACY_PERMISSION_LABELS: Record<string, string> = {
+  SCHEDULE_MANAGEMENT: 'Quản lý lịch học',
+  STUDENT_MANAGEMENT: 'Quản lý sinh viên',
+  EQUIPMENT_MANAGEMENT: 'Quản lý trang thiết bị',
+  SUBJECT_MANAGEMENT: 'Quản lý môn học',
+  TEACHER_MANAGEMENT: 'Quản lý giáo viên',
+  DEPARTMENT_MANAGEMENT: 'Quản lý phòng ban',
+  FACILITY_MANAGEMENT: 'Quản lý cơ sở vật chất',
+  ROOM_MANAGEMENT: 'Quản lý phòng học',
+  CLASS_MANAGEMENT: 'Quản lý lớp học',
+  TEACHER_ASSIGNMENT: 'Phân công giáo viên',
+  ACCOUNT_MANAGE: 'Quản lý tài khoản và vai trò',
+  CLASS_READ: 'Xem lớp học',
+  CLASS_WRITE: 'Quản lý lớp học và ghi danh',
+  CLASS_VIEW: 'Xem lớp học',
+  CLASS_CREATE: 'Tạo lớp học',
+  CLASS_EDIT: 'Chỉnh sửa lớp học',
+  CLASS_DELETE: 'Xóa lớp học',
+  CLASS_CANCEL: 'Hủy lớp học',
+  CLASS_ASSIGN_TEACHER: 'Phân công giáo viên cho lớp',
+  CLASS_CLOSE_REQUEST: 'Gửi yêu cầu đóng lớp',
+  CLASS_CLOSE_APPROVE: 'Duyệt đóng lớp',
+  CLASS_REOPEN: 'Mở lại lớp đã đóng',
+  STUDENT_VIEW: 'Xem sinh viên',
+  STUDENT_CREATE: 'Thêm sinh viên',
+  STUDENT_EDIT: 'Chỉnh sửa sinh viên',
+  STUDENT_DELETE: 'Xóa sinh viên',
+  FACILITY_VIEW: 'Xem phòng học và thiết bị',
+  FACILITY_READ: 'Xem cơ sở vật chất và thiết bị',
+  FACILITY_WRITE: 'Quản lý cơ sở vật chất và thiết bị',
+  FACILITY_MANAGE: 'Quản lý phòng học và thiết bị',
+  INCIDENT_CREATE: 'Báo cáo sự cố thiết bị',
+  INCIDENT_MANAGE: 'Xử lý sự cố thiết bị',
+  MODULE_MANAGE: 'Quản lý module',
+  ORG_APPROVE: 'Duyệt tổ chức',
+  ORG_MANAGE: 'Quản lý tổ chức',
+  PEOPLE_VIEW: 'Xem thành viên phòng ban',
+  PEOPLE_READ: 'Xem hồ sơ nhân sự',
+  PEOPLE_EDIT: 'Quản lý thành viên phòng ban',
+  PEOPLE_WRITE: 'Quản lý hồ sơ nhân sự',
+  REPORT_READ: 'Xem báo cáo quản trị',
+  SCHEDULE_VIEW: 'Xem lịch học phòng ban',
+  SCHEDULE_READ: 'Xem lịch học',
+  SCHEDULE_CREATE: 'Tạo lịch học phòng ban',
+  SCHEDULE_WRITE: 'Quản lý lịch học và phân công',
+}
+
+const PERMISSION_LABEL_MAP = new Map<string, string>(
+  ALL_PERMISSION_META.map((item) => [item.code, item.label]),
+)
+
+export function permissionLabel(code: string, fallback?: string): string {
+  return (
+    PERMISSION_LABEL_MAP.get(code) ??
+    LEGACY_PERMISSION_LABELS[code] ??
+    (fallback && fallback !== code ? fallback : code)
+  )
+}
+
+export function bundleLabel(code: string, fallback?: string): string {
+  const known = BUNDLES[code as BundleCode]?.label
+  if (known) return known
+  return LEGACY_PERMISSION_LABELS[code] ?? fallback ?? code
+}

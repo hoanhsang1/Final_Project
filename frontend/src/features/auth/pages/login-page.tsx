@@ -13,8 +13,7 @@ import { ApiError } from '@/lib/api-error'
 import { isMockMode } from '@/services/http'
 
 const DEMO_HINTS = [
-  { label: 'Quản trị hệ thống', username: 'platform_admin', password: '123456' },
-  { label: 'Chủ tổ chức', username: 'sample_owner', password: 'Sample@123456' },
+  { label: 'OWNER (Triển khai)', username: 'owner', password: '123456' },
   { label: 'Nhân sự', username: 'sample_hr', password: 'Sample@123456' },
 ]
 

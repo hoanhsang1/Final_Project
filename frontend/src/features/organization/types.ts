@@ -12,8 +12,12 @@ export interface DepartmentInput {
   moduleCodes: string[]
 }
 
-/** Trạng thái module của tổ chức — `active` là module đang bật. */
+/** Trạng thái module của tổ chức theo License hoặc legacy status. */
 export type OrganizationModuleStatus =
+  | 'ENABLED'
+  | 'DISABLED'
+  | 'EXPIRED'
+  | 'INVALID'
   | 'active'
   | 'disabled'
   | 'locked'

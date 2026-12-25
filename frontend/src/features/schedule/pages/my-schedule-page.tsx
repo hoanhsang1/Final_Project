@@ -1,20 +1,31 @@
-import { CalendarDays } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { CalendarDays, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 
+import { PageContainer } from '@/components/layout/page-container'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Field, Input } from '@/components/ui/input'
 import { EmptyState } from '@/components/ui/feedback'
+import { Field, Input } from '@/components/ui/input'
 import { PageHeader } from '@/components/ui/page-header'
 import { Spinner } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/ui/states'
-import { PageContainer } from '@/components/layout/page-container'
+import { usePermission } from '@/features/auth/hooks'
+import { scheduleConfigApi } from '@/features/schedule/api'
 import { useMySchedule } from '@/features/schedule/hooks'
-import { SESSION_STATUS_LABELS } from '@/features/schedule/types'
+import {
+  AVAILABILITY_STATUS_LABELS,
+  SESSION_STATUS_LABELS,
+} from '@/features/schedule/types'
 import { errorMessage } from '@/lib/api-error'
 import { formatDateTime } from '@/lib/format'
+import { PERM } from '@/lib/permissions'
 
 export function MySchedulePage() {
+  const { can } = usePermission()
+  const canSelfAvailability = can(PERM.scheduleAvailabilitySelf)
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
 
@@ -41,7 +52,7 @@ export function MySchedulePage() {
         </Field>
       </div>
 
-      <div className="mt-4">
+      <div className="mt-4 space-y-6">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -83,7 +94,110 @@ export function MySchedulePage() {
             ) : null}
           </CardContent>
         </Card>
+
+        {canSelfAvailability && <MyUnavailableTimesCard />}
       </div>
     </PageContainer>
+  )
+}
+
+function MyUnavailableTimesCard() {
+  const qc = useQueryClient()
+  const [startAt, setStartAt] = useState('')
+  const [endAt, setEndAt] = useState('')
+  const [reason, setReason] = useState('')
+
+  const list = useQuery({
+    queryKey: ['schedules', 'me', 'unavailable-times'],
+    queryFn: scheduleConfigApi.myUnavailableTimes,
+  })
+
+  const create = useMutation({
+    mutationFn: () =>
+      scheduleConfigApi.requestMyUnavailableTime({
+        startAt: new Date(startAt).toISOString(),
+        endAt: new Date(endAt).toISOString(),
+        reason: reason.trim(),
+      }),
+    onSuccess: () => {
+      toast.success('Đã gửi yêu cầu lịch bận đột xuất (Chờ Phòng Giáo vụ duyệt)')
+      setStartAt('')
+      setEndAt('')
+      setReason('')
+      void qc.invalidateQueries({ queryKey: ['schedules', 'me', 'unavailable-times'] })
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  })
+
+  const cancel = useMutation({
+    mutationFn: scheduleConfigApi.cancelMyUnavailableTime,
+    onSuccess: () => {
+      toast.success('Đã hủy yêu cầu lịch bận')
+      void qc.invalidateQueries({ queryKey: ['schedules', 'me', 'unavailable-times'] })
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  })
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Đăng ký lịch bận đột xuất</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Field label="Từ thời điểm" labelSize="sm">
+            <Input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} />
+          </Field>
+          <Field label="Đến thời điểm" labelSize="sm">
+            <Input type="datetime-local" value={endAt} onChange={(e) => setEndAt(e.target.value)} />
+          </Field>
+          <Field label="Lý do" labelSize="sm">
+            <Input
+              placeholder="Ví dụ: Họp / Công tác"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </Field>
+        </div>
+        <Button
+          size="sm"
+          disabled={!startAt || !endAt || !reason.trim() || create.isPending}
+          onClick={() => create.mutate()}
+        >
+          <Plus className="size-3.5" /> Gửi yêu cầu
+        </Button>
+
+        {list.data?.length ? (
+          <ul className="divide-y divide-line-100">
+            {list.data.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+                <div>
+                  <p className="font-medium text-ink-900">{item.reason}</p>
+                  <p className="text-xs text-ink-600">
+                    {formatDateTime(item.startAt)} → {formatDateTime(item.endAt)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge tone={item.status === 'APPROVED' ? 'success' : item.status === 'REJECTED' ? 'danger' : 'warning'}>
+                    {AVAILABILITY_STATUS_LABELS[item.status]}
+                  </Badge>
+                  {item.status === 'PENDING' && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => cancel.mutate(item.id)}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-ink-500">Chưa có yêu cầu lịch bận đột xuất nào.</p>
+        )}
+      </CardContent>
+    </Card>
   )
 }

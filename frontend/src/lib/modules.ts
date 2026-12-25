@@ -86,20 +86,28 @@ export function moduleLabel(code: string): string {
   return MODULE_CATALOG.find((module) => module.code === code)?.label ?? code
 }
 
-/** Backend dùng `active` cho module đang bật; mọi trạng thái khác đều coi là tắt. */
+/** Backend dùng `ENABLED` (hoặc `active`) cho module đang bật; mọi trạng thái khác đều coi là tắt. */
 export function enabledModuleCodes(rows: { code: string; status: string }[]): string[] {
-  return rows.filter((row) => row.status === 'active').map((row) => row.code)
+  return rows
+    .filter((row) => row.status === 'ENABLED' || row.status === 'active')
+    .map((row) => row.code)
 }
 
-/** Bản đồ trạng thái đầy đủ để phân biệt active/disabled/locked/chưa đăng ký. */
+/** Bản đồ trạng thái đầy đủ theo License (ENABLED/DISABLED/EXPIRED/INVALID) và legacy status. */
 export function moduleStatesFrom(
   rows: { code: string; status?: string | null }[],
 ): Record<string, ModuleState> {
   const states: Record<string, ModuleState> = {}
   for (const row of rows) {
-    const status = row.status ?? 'not_registered'
+    const status = row.status ?? 'DISABLED'
     states[row.code] =
-      status === 'active' || status === 'disabled' || status === 'locked'
+      status === 'ENABLED' ||
+      status === 'DISABLED' ||
+      status === 'EXPIRED' ||
+      status === 'INVALID' ||
+      status === 'active' ||
+      status === 'disabled' ||
+      status === 'locked'
         ? status
         : 'not_registered'
   }

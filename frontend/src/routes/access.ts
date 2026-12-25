@@ -6,5 +6,5 @@ export function canEnter(session: Session, workspaceId: WorkspaceId): boolean {
   return workspace ? workspace.canEnter(session) : false
 }
 
-export { defaultRouteFor } from '@/lib/nav'
+export { defaultRouteFor, hasModule } from '@/lib/nav'
 export { isOwner, isSuperAdmin }
