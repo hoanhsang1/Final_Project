@@ -78,9 +78,11 @@ if (isMockMode) {
 }
 
 api.interceptors.request.use((config) => {
-  const token = useSessionStore.getState().accessToken
-  if (token) {
-    config.headers.set('Authorization', `Bearer ${token}`)
+  if (!config.skipAuthRefresh) {
+    const token = useSessionStore.getState().accessToken
+    if (token) {
+      config.headers.set('Authorization', `Bearer ${token}`)
+    }
   }
   return config
 })

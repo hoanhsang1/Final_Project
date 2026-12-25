@@ -84,30 +84,28 @@ class OrganizationModuleServiceTest {
     // ------------------------------------------------------------------ T-03
 
     @Test
-    @DisplayName("T-03: Core module cannot be disabled by Owner")
-    void coreModuleCannotBeDisabled() {
-        stubModule(MODULE_SCHEDULE, true);
+    @DisplayName("T-03: Owner can disable SCHEDULE_MANAGEMENT module during configuration")
+    void ownerCanDisableScheduleModule() {
+        stubModule(MODULE_SCHEDULE, false);
         stubNoLegacyMap(MODULE_SCHEDULE);
+        stubOrgModule(ORG_ID, MODULE_SCHEDULE, "active", null, null);
+        stubUpdateAndAudit();
 
-        assertThatThrownBy(() -> service.ownerToggle(ORG_ID, MODULE_SCHEDULE, false, ACTOR_ID))
-            .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
-                .isEqualTo(ErrorCode.MODULE_IS_CORE));
+        service.ownerToggle(ORG_ID, MODULE_SCHEDULE, false, ACTOR_ID);
+
+        verify(jdbc).update(contains("SET status = ?"),
+            eq("disabled"), any(), eq(ORG_ID), eq(MODULE_SCHEDULE));
     }
 
     // ------------------------------------------------------------------ T-04
 
     @Test
-    @DisplayName("T-04: Owner cannot change state of a locked module")
-    void ownerCannotToggleLockedModule() {
-        stubModule(MODULE_FACILITY, false);
-        stubNoLegacyMap(MODULE_FACILITY);
-        stubOrgModule(ORG_ID, MODULE_FACILITY, "locked", "admin-001", "disabled");
-
-        assertThatThrownBy(() -> service.ownerToggle(ORG_ID, MODULE_FACILITY, true, ACTOR_ID))
+    @DisplayName("T-04: Batch configure rejects empty module list")
+    void batchConfigureRejectsEmpty() {
+        assertThatThrownBy(() -> service.batchConfigure(ORG_ID, List.of(), ACTOR_ID))
             .isInstanceOf(AppException.class)
             .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
-                .isEqualTo(ErrorCode.MODULE_LOCKED_BY_ADMIN));
+                .isEqualTo(ErrorCode.MODULES_EMPTY));
     }
 
     // ------------------------------------------------------------------ T-05
@@ -423,16 +421,16 @@ class OrganizationModuleServiceTest {
     void statusForMemberIncludesUnregisteredModules() {
         var rows = List.of(
             Map.<String, Object>of("code", MODULE_STUDENT, "name", "Sinh viên",
-                "is_core", true, "status", "active"),
+                "is_core", false, "status", "active"),
             Map.<String, Object>of("code", MODULE_FACILITY, "name", "Cơ sở vật chất",
-                "is_core", false, "status", "not_registered"));
-        when(jdbc.queryForList(contains("COALESCE(om.status, 'not_registered')"), eq(ORG_ID)))
+                "is_core", false, "status", "disabled"));
+        when(jdbc.queryForList(contains("COALESCE(om.status, 'disabled')"), eq(ORG_ID)))
             .thenReturn(rows);
 
         var result = service.statusForMember(ORG_ID);
 
         assertThat(result).isEqualTo(rows);
-        verify(jdbc).queryForList(contains("COALESCE(om.status, 'not_registered')"), eq(ORG_ID));
+        verify(jdbc).queryForList(contains("COALESCE(om.status, 'disabled')"), eq(ORG_ID));
     }
 
     private void stubOrg(String orgId, String status) {

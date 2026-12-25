@@ -107,14 +107,14 @@ export function moduleState(session: Session | null | undefined, code: string): 
 
 export function hasModule(session: Session | null | undefined, code: string): boolean {
   if (!session) return false
-  // Chưa nạp được trạng thái → không ẩn; backend vẫn chặn bằng MODULE_NOT_ENABLED.
-  // Chỉ ẩn khi module chưa từng đăng ký. disabled/locked vẫn cho đọc (backend cho phép đọc).
-  return moduleState(session, code) !== 'not_registered'
+  const state = moduleState(session, code)
+  return state === 'ENABLED' || state === 'active'
 }
 
-/** Ghi dữ liệu (tạo/sửa/xoá) chỉ khi module đang active. */
+/** Ghi dữ liệu (tạo/sửa/xoá) chỉ khi module đang ENABLED / active. */
 export function canWriteModule(session: Session | null | undefined, code: string): boolean {
-  return moduleState(session, code) === 'active'
+  const state = moduleState(session, code)
+  return state === 'ENABLED' || state === 'active'
 }
 
 export function canSeeItem(session: Session | null, item: NavItem): boolean {
@@ -309,7 +309,7 @@ export const WORKSPACES: Workspace[] = [
           },
           {
             id: 'org-modules',
-            label: 'Module của tổ chức',
+            label: 'Bản quyền & Module',
             to: '/to-chuc/module',
             icon: Blocks,
             permissions: [PERM.orgModuleToggle],

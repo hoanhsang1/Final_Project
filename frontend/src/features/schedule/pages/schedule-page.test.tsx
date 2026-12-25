@@ -274,7 +274,7 @@ describe('SchedulePage — lịch học', () => {
     await screen.findByText('10A1 · Lớp 10A1')
 
     const combos = screen.getAllByRole('combobox')
-    await userEvent.click(combos[combos.length - 1]!)
+    await userEvent.click(combos[combos.length - 2]!)
     await userEvent.click(await screen.findByRole('option', { name: '10A1 · Lớp 10A1' }))
 
     await waitFor(() => {

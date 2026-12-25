@@ -1,6 +1,8 @@
 -- Test fixture for the Identity tables used by authentication/provisioning.
 CREATE TABLE IF NOT EXISTS organization (
- id VARCHAR(36) PRIMARY KEY,name VARCHAR(200) NOT NULL,org_type VARCHAR(20) NOT NULL,status VARCHAR(20) NOT NULL
+ id VARCHAR(36) PRIMARY KEY,name VARCHAR(200) NOT NULL,org_type VARCHAR(20) NOT NULL,status VARCHAR(20) NOT NULL,
+ address VARCHAR(500),contact_email VARCHAR(255),contact_phone VARCHAR(30),
+ setup_completed BOOLEAN NOT NULL DEFAULT FALSE,setup_completed_at TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS account (
  id VARCHAR(36) PRIMARY KEY,org_id VARCHAR(36),username VARCHAR(100) NOT NULL UNIQUE,
@@ -54,4 +56,14 @@ CREATE TABLE IF NOT EXISTS audit_log (
  id VARCHAR(36) PRIMARY KEY,org_id VARCHAR(36),actor_account_id VARCHAR(36),
  action VARCHAR(100) NOT NULL,entity_type VARCHAR(100) NOT NULL,entity_id VARCHAR(36),
  old_value VARCHAR(1000),new_value VARCHAR(1000),created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS organization_license (
+ id VARCHAR(36) PRIMARY KEY,org_id VARCHAR(36) NOT NULL,license_id VARCHAR(100) NOT NULL UNIQUE,
+ org_name VARCHAR(200) NOT NULL,allowed_modules VARCHAR(2000) NOT NULL,
+ issued_at TIMESTAMP NOT NULL,expires_at TIMESTAMP NOT NULL,max_users INT NOT NULL,
+ license_version INT NOT NULL DEFAULT 1,raw_license_token VARCHAR(4000) NOT NULL,
+ status VARCHAR(20) NOT NULL DEFAULT 'active',activated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ activated_by VARCHAR(100),created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(org_id) REFERENCES organization(id)
 );

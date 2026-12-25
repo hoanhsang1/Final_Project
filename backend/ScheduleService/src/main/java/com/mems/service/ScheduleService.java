@@ -59,6 +59,12 @@ public class ScheduleService {
     @Transactional(readOnly = true)
     public List<ScheduleResponse> list(String orgId, String departmentId, Instant from, Instant to,
                                        String classId) {
+        return list(orgId, departmentId, from, to, classId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ScheduleResponse> list(String orgId, String departmentId, Instant from, Instant to,
+                                       String classId, String roomId) {
         StringBuilder sql = new StringBuilder("""
             SELECT s.id, s.class_id, c.name AS class_name, s.teacher_id,
                    s.teacher_name, s.room_id, s.room_code, s.subject_name,
@@ -71,6 +77,34 @@ public class ScheduleService {
             sql.append(" AND s.class_id=?");
             args.add(classId);
         }
+        if (roomId != null && !roomId.isBlank()) {
+            sql.append(" AND s.room_id=?");
+            args.add(roomId);
+        }
+        if (from != null) {
+            sql.append(" AND s.end_time>=?");
+            args.add(Timestamp.from(from));
+        }
+        if (to != null) {
+            sql.append(" AND s.start_time<=?");
+            args.add(Timestamp.from(to));
+        }
+        sql.append(" ORDER BY s.start_time");
+        return jdbc.query(sql.toString(), this::map, args.toArray());
+    }
+
+    /** Lịch chính thức của một phòng trên toàn tổ chức (không bao gồm draft, bỏ qua bản ghi đã xóa). */
+    @Transactional(readOnly = true)
+    public List<ScheduleResponse> listByRoom(String orgId, String roomId, Instant from, Instant to) {
+        if (roomId == null || roomId.isBlank()) return List.of();
+        StringBuilder sql = new StringBuilder("""
+            SELECT s.id, s.class_id, c.name AS class_name, s.teacher_id,
+                   s.teacher_name, s.room_id, s.room_code, s.subject_name,
+                   s.start_time, s.end_time, s.status, s.department_id
+            FROM session s JOIN `class` c ON c.id=s.class_id
+            WHERE c.org_id=? AND s.room_id=? AND s.deleted_at IS NULL AND c.deleted_at IS NULL
+            """);
+        List<Object> args = new ArrayList<>(List.of(orgId, roomId));
         if (from != null) {
             sql.append(" AND s.end_time>=?");
             args.add(Timestamp.from(from));
@@ -210,7 +244,7 @@ public class ScheduleService {
         List<RoomInfo> usable = new ArrayList<>();
         try {
             for (RoomInfo room : facility.roomsOfOrg(orgId)) {
-                if (!"active".equals(room.status())) continue;
+                if (!"ACTIVE".equalsIgnoreCase(room.status())) continue;
                 if (room.brokenEquipmentCount() > 0) continue;
                 if (occupied.contains(room.id())) continue;
                 if (minCapacity != null && room.capacity() < minCapacity) continue;
@@ -335,7 +369,7 @@ public class ScheduleService {
         if (roomId == null || roomId.isBlank()) return;
         RoomInfo room = facility.room(orgId, roomId);
         if (room == null) throw new AppException(ErrorCode.ROOM_NOT_AVAILABLE, "Room not found");
-        if (!"active".equals(room.status())) throw new AppException(ErrorCode.ROOM_NOT_AVAILABLE);
+        if (!"ACTIVE".equalsIgnoreCase(room.status())) throw new AppException(ErrorCode.ROOM_NOT_AVAILABLE);
         if (room.brokenEquipmentCount() > 0) {
             throw new AppException(ErrorCode.ROOM_NOT_AVAILABLE,
                 "Room has broken equipment and cannot be scheduled");

@@ -1,7 +1,9 @@
 package com.mems.config;
 
+import com.mems.service.LicenseService;
 import com.mems.service.PermissionCatalog;
 import com.mems.service.RoleCatalog;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
@@ -22,28 +24,32 @@ public class IdentityDataInitializer implements ApplicationRunner {
     private record ModuleSeed(String code, String name, boolean core) {}
 
     private static final List<ModuleSeed> STANDARD_MODULES = List.of(
-        new ModuleSeed("STUDENT_MANAGEMENT", "Quản lý đào tạo", true),
-        new ModuleSeed("SCHEDULE_MANAGEMENT", "Quản lý lịch học", true),
+        new ModuleSeed("STUDENT_MANAGEMENT", "Quản lý đào tạo", false),
+        new ModuleSeed("SCHEDULE_MANAGEMENT", "Quản lý lịch học", false),
         new ModuleSeed("FACILITY_MANAGEMENT", "Quản lý cơ sở vật chất", false),
         new ModuleSeed("TEACHER_ASSIGNMENT", "Phân công giáo viên", false)
     );
     private final JdbcTemplate jdbc;
     private final PasswordEncoder encoder;
     private final Environment env;
+    private final LicenseService licenseService;
 
     public IdentityDataInitializer(JdbcTemplate jdbc, PasswordEncoder encoder, Environment env) {
+        this(jdbc, encoder, env, null);
+    }
+
+    @Autowired
+    public IdentityDataInitializer(JdbcTemplate jdbc, PasswordEncoder encoder, Environment env,
+                                   LicenseService licenseService) {
         this.jdbc = jdbc;
         this.encoder = encoder;
         this.env = env;
+        this.licenseService = licenseService;
     }
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        jdbc.update("""
-            INSERT INTO role(code,name,scope,description) VALUES ('SUPER_ADMIN','System administrator','platform','Approves organizations and manages platform')
-            ON DUPLICATE KEY UPDATE name=VALUES(name), scope=VALUES(scope)
-            """);
         for (String role : RoleCatalog.REQUIRED_ORGANIZATION_ROLES) {
             jdbc.update("""
                 INSERT INTO role(code,name,scope,description) VALUES (?,?,'organization',?)
@@ -60,7 +66,7 @@ public class IdentityDataInitializer implements ApplicationRunner {
             jdbc.update("""
                 INSERT INTO role_permission(role_id,permission_id)
                 SELECT r.id,p.id FROM role r JOIN permission p ON p.code=?
-                WHERE r.code IN ('OWNER','ORG_OWNER','SUPER_ADMIN')
+                WHERE r.code IN ('OWNER','ORG_OWNER')
                 ON DUPLICATE KEY UPDATE permission_id=VALUES(permission_id)
                 """, permission.code());
         }
@@ -76,12 +82,22 @@ public class IdentityDataInitializer implements ApplicationRunner {
                     """, permission, role);
             }
         }
+        jdbc.update("""
+            INSERT INTO role_permission(role_id,permission_id)
+            SELECT r.id,p.id FROM role r JOIN permission p ON p.code='schedule.availability.self'
+            WHERE r.code='TEACHER'
+            ON DUPLICATE KEY UPDATE permission_id=VALUES(permission_id)
+            """);
         for (var module : STANDARD_MODULES) {
             jdbc.update("""
                 INSERT INTO module(code,name,is_active,is_core) VALUES (?,?,1,?)
                 ON DUPLICATE KEY UPDATE name=VALUES(name), is_active=1, is_core=VALUES(is_core)
                 """, module.code(), module.name(), module.core());
         }
+        jdbc.update("""
+            UPDATE module SET is_active=0
+            WHERE code NOT IN ('STUDENT_MANAGEMENT','SCHEDULE_MANAGEMENT','FACILITY_MANAGEMENT','TEACHER_ASSIGNMENT')
+            """);
         for (var bundle : PermissionCatalog.BUNDLES) {
             jdbc.update("""
                 INSERT INTO permission_bundle(id,code,name,description,allowed_scopes)
@@ -99,8 +115,8 @@ public class IdentityDataInitializer implements ApplicationRunner {
                     """, permission, bundle.code());
             }
         }
-        bootstrapSuperAdmin();
         bootstrapSingleTenant();
+        activateBootstrapLicenseIfConfigured();
     }
 
     /**
@@ -123,12 +139,18 @@ public class IdentityDataInitializer implements ApplicationRunner {
             """, Integer.class);
         if (existingOwners != null && existingOwners > 0) return;
 
-        String username = firstNonBlank("BOOTSTRAP_ADMIN_USERNAME", "ADMIN_USERNAME", "OWNER_BOOTSTRAP_USERNAME");
-        username = (username == null) ? "admin" : username.trim();
-        String email = firstNonBlank("BOOTSTRAP_ADMIN_EMAIL", "ADMIN_EMAIL", "OWNER_BOOTSTRAP_EMAIL");
-        email = (email == null) ? "admin@local.mems" : email.trim();
-        String password = firstNonBlank("BOOTSTRAP_ADMIN_PASSWORD", "ADMIN_PASSWORD", "OWNER_BOOTSTRAP_PASSWORD");
-        if (password == null) password = "admin";
+        String username = firstNonBlank(
+            "BOOTSTRAP_OWNER_USERNAME", "OWNER_BOOTSTRAP_USERNAME", "BOOTSTRAP_ADMIN_USERNAME", "ADMIN_USERNAME");
+        username = (username == null) ? "owner" : username.trim();
+        String email = firstNonBlank(
+            "BOOTSTRAP_OWNER_EMAIL", "OWNER_BOOTSTRAP_EMAIL", "BOOTSTRAP_ADMIN_EMAIL", "ADMIN_EMAIL");
+        email = (email == null) ? "owner@local.mems" : email.trim();
+        String password = firstNonBlank(
+            "BOOTSTRAP_OWNER_PASSWORD", "OWNER_BOOTSTRAP_PASSWORD", "BOOTSTRAP_ADMIN_PASSWORD", "ADMIN_BOOTSTRAP_PASSWORD", "ADMIN_PASSWORD");
+        if (password == null || password.isBlank()) {
+            throw new IllegalStateException(
+                "BOOTSTRAP_OWNER_PASSWORD (or OWNER_BOOTSTRAP_PASSWORD) environment variable is required to bootstrap the initial OWNER account");
+        }
 
         if (username.isBlank() || username.length() > 100
                 || email.length() > 255
@@ -157,8 +179,27 @@ public class IdentityDataInitializer implements ApplicationRunner {
             """, accountId);
     }
 
+    private void activateBootstrapLicenseIfConfigured() {
+        String bootstrapLicense = env.getProperty("BOOTSTRAP_LICENSE_KEY", "").trim();
+        if (bootstrapLicense.isBlank() || licenseService == null) return;
+
+        var orgs = jdbc.queryForList(
+            "SELECT id FROM organization WHERE status='active' ORDER BY created_at ASC LIMIT 1",
+            String.class);
+        if (orgs.isEmpty()) return;
+        String orgId = orgs.get(0);
+
+        Integer activeLicenses = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM organization_license WHERE org_id=? AND status='active'",
+            Integer.class, orgId);
+        if (activeLicenses == null || activeLicenses == 0) {
+            licenseService.activateLicense(orgId, bootstrapLicense, "bootstrap");
+        }
+    }
+
     private String resolveOrCreateOrganization() {
-        String configuredOrgId = env.getProperty("OWNER_BOOTSTRAP_ORG_ID", "").trim();
+        String configuredOrgId = firstNonBlank("BOOTSTRAP_ORG_ID", "OWNER_BOOTSTRAP_ORG_ID");
+        configuredOrgId = configuredOrgId == null ? "" : configuredOrgId.trim();
         if (!configuredOrgId.isBlank()) {
             var existingById = jdbc.queryForList(
                 "SELECT id FROM organization WHERE id=? AND status='active' FOR UPDATE",
@@ -182,16 +223,17 @@ public class IdentityDataInitializer implements ApplicationRunner {
             throw new IllegalStateException("BOOTSTRAP_ORG_TYPE must be SCHOOL or CENTER");
         }
         String orgId = configuredOrgId.isBlank() ? UUID.randomUUID().toString() : configuredOrgId;
+        boolean setupCompleted = env.getProperty("BOOTSTRAP_SETUP_COMPLETED", Boolean.class, false);
         jdbc.update("""
-            INSERT INTO organization(id,name,org_type,status)
-            VALUES (?,?,?,'active')
-            """, orgId, orgName, rawType.toLowerCase(Locale.ROOT));
+            INSERT INTO organization(id,name,org_type,status,setup_completed)
+            VALUES (?,?,?,'active',?)
+            """, orgId, orgName, rawType.toLowerCase(Locale.ROOT), setupCompleted);
         return orgId;
     }
 
     private void activateBootstrapModules(String orgId) {
-        String rawModules = env.getProperty(
-            "BOOTSTRAP_MODULES", "STUDENT_MANAGEMENT,SCHEDULE_MANAGEMENT,FACILITY_MANAGEMENT");
+        String rawModules = env.getProperty("BOOTSTRAP_MODULES", "");
+        if (rawModules.isBlank()) return;
         List<String> modules = Arrays.stream(rawModules.split(","))
             .map(String::trim)
             .filter(s -> !s.isEmpty())
@@ -224,41 +266,5 @@ public class IdentityDataInitializer implements ApplicationRunner {
             if (value != null && !value.isBlank()) return value;
         }
         return null;
-    }
-
-    // One-time platform admin bootstrap. Never touches an existing account and
-    // forces a password change on first login.
-    private void bootstrapSuperAdmin() {
-        if (!env.getProperty("SUPER_ADMIN_BOOTSTRAP_ENABLED", Boolean.class, false)) return;
-
-        String email = required("SUPER_ADMIN_BOOTSTRAP_EMAIL").trim();
-        String username = env.getProperty("SUPER_ADMIN_BOOTSTRAP_USERNAME", "").trim();
-        if (username.isBlank()) username = email;
-        String password = required("SUPER_ADMIN_BOOTSTRAP_PASSWORD");
-        if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$") || email.length() > 255
-                || username.length() < 3 || username.length() > 100
-                || password.length() < 12 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new IllegalStateException("Invalid SUPER_ADMIN bootstrap email, username or password (12 characters minimum, 72 UTF-8 bytes maximum)");
-        }
-
-        var existing = jdbc.queryForList(
-                "SELECT id FROM account WHERE username=? OR email=?", String.class, username, email);
-        if (!existing.isEmpty()) return;
-
-        String accountId = UUID.randomUUID().toString();
-        jdbc.update("""
-            INSERT INTO account(id,org_id,username,email,password_hash,status,must_change_password)
-            VALUES (?,NULL,?,?,?,'active',1)
-            """, accountId, username, email, encoder.encode(password));
-        jdbc.update("""
-            INSERT INTO account_role(account_id,role_id)
-            SELECT ?,id FROM role WHERE code='SUPER_ADMIN'
-            """, accountId);
-    }
-
-    private String required(String key) {
-        String value = env.getProperty(key);
-        if (value == null || value.isBlank()) throw new IllegalStateException("Missing environment variable: " + key);
-        return value;
     }
 }

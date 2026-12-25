@@ -32,9 +32,11 @@ class IdentityDataInitializerTest {
     }
 
     @Test
-    @DisplayName("Tự động bootstrap Organization + Modules + tài khoản OWNER mặc định (admin/admin) và idempotent")
+    @DisplayName("Tự động bootstrap Organization + Modules + tài khoản OWNER từ env và idempotent")
     void bootstrapsCleanSingleTenantAndIsIdempotent() {
-        MockEnvironment env = new MockEnvironment();
+        MockEnvironment env = new MockEnvironment()
+            .withProperty("BOOTSTRAP_OWNER_PASSWORD", "BootstrapOwner#2026")
+            .withProperty("BOOTSTRAP_MODULES", "STUDENT_MANAGEMENT,SCHEDULE_MANAGEMENT,FACILITY_MANAGEMENT");
         IdentityDataInitializer initializer = new IdentityDataInitializer(jdbc, encoder, env);
 
         initializer.bootstrapSingleTenant();
@@ -44,17 +46,17 @@ class IdentityDataInitializerTest {
         assertThat(orgNames).containsExactly("Default Organization");
 
         List<String> usernames = jdbc.queryForList("SELECT username FROM account", String.class);
-        assertThat(usernames).containsExactly("admin");
+        assertThat(usernames).containsExactly("owner");
 
         String hash = jdbc.queryForObject(
-            "SELECT password_hash FROM account WHERE username='admin'", String.class);
-        assertThat(encoder.matches("admin", hash)).isTrue();
+            "SELECT password_hash FROM account WHERE username='owner'", String.class);
+        assertThat(encoder.matches("BootstrapOwner#2026", hash)).isTrue();
 
         List<String> roles = jdbc.queryForList("""
             SELECT r.code FROM role r
             JOIN account_role ar ON ar.role_id = r.id
             JOIN account a ON a.id = ar.account_id
-            WHERE a.username = 'admin'
+            WHERE a.username = 'owner'
             """, String.class);
         assertThat(roles).containsExactly("OWNER");
 
@@ -63,6 +65,17 @@ class IdentityDataInitializerTest {
             String.class);
         assertThat(activeModules).containsExactly(
             "FACILITY_MANAGEMENT", "SCHEDULE_MANAGEMENT", "STUDENT_MANAGEMENT");
+    }
+
+    @Test
+    @DisplayName("Không hardcode mật khẩu: thiếu BOOTSTRAP_OWNER_PASSWORD phải báo lỗi")
+    void failsWhenBootstrapPasswordMissing() {
+        MockEnvironment env = new MockEnvironment();
+        IdentityDataInitializer initializer = new IdentityDataInitializer(jdbc, encoder, env);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(initializer::bootstrapSingleTenant)
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("BOOTSTRAP_OWNER_PASSWORD");
     }
 
     @Test

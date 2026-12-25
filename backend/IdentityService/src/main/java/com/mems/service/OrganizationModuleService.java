@@ -67,27 +67,13 @@ public class OrganizationModuleService {
         requireActiveOrg(orgId);
         ModuleRow module = requireModule(moduleCode);
 
-        if (module.isCore()) {
-            throw new AppException(ErrorCode.MODULE_IS_CORE);
-        }
-
         ModuleOrgRow current = findOrgModule(orgId, module.code());
-        String currentStatus = current == null ? NOT_REGISTERED : current.status();
-
-        if ("locked".equals(currentStatus)) {
-            throw new AppException(ErrorCode.MODULE_LOCKED_BY_ADMIN);
-        }
+        String currentStatus = current == null ? "disabled" : current.status();
 
         String targetStatus = enable ? "active" : "disabled";
         if (targetStatus.equals(currentStatus)) {
             throw new AppException(ErrorCode.MODULE_ALREADY_IN_STATE,
                 "Module is already " + targetStatus);
-        }
-        if (!enable && !"active".equals(currentStatus)) {
-            // requested/rejected/not_registered modules are not enabled, so there is
-            // nothing to disable. Never invent an "active" row just to turn it off.
-            throw new AppException(ErrorCode.MODULE_ALREADY_IN_STATE,
-                "Module is not enabled for this organization");
         }
 
         if (!enable) {
@@ -117,6 +103,48 @@ public class OrganizationModuleService {
             "ORGANIZATION_MODULE", module.code(),
             Map.of("module", module.code(), "oldStatus", oldStatus),
             Map.of("module", module.code(), "newStatus", targetStatus));
+    }
+
+    /**
+     * OWNER: batch configure modules during deployment setup or settings update.
+     * Disabling a module preserves all underlying data.
+     */
+    @Transactional
+    public void batchConfigure(String orgId, List<String> enabledModuleCodes, String actorId) {
+        requireActiveOrg(orgId);
+        if (enabledModuleCodes == null || enabledModuleCodes.isEmpty()) {
+            throw new AppException(ErrorCode.MODULES_EMPTY, "At least one module must be selected");
+        }
+        Set<String> requested = new java.util.HashSet<>();
+        for (String code : enabledModuleCodes) {
+            requested.add(requireModule(code).code());
+        }
+        List<String> allModules = jdbc.queryForList(
+            "SELECT code FROM module WHERE is_active = TRUE ORDER BY code", String.class);
+        for (String code : allModules) {
+            boolean shouldEnable = requested.contains(code);
+            ModuleOrgRow current = findOrgModule(orgId, code);
+            String currentStatus = current == null ? "disabled" : current.status();
+            String targetStatus = shouldEnable ? "active" : "disabled";
+            if (targetStatus.equals(currentStatus)) continue;
+            if (!shouldEnable && "active".equals(currentStatus)) {
+                checkNoPendingWorkflows(orgId, code);
+            }
+            if (current == null) {
+                jdbc.update("""
+                    INSERT INTO organization_module (org_id, module_code, status, disabled_at)
+                    VALUES (?, ?, ?, ?)
+                    """, orgId, code, targetStatus, shouldEnable ? null : Timestamp.from(Instant.now()));
+            } else {
+                jdbc.update("""
+                    UPDATE organization_module
+                    SET status = ?, disabled_at = ?, status_before_lock = NULL
+                    WHERE org_id = ? AND module_code = ?
+                    """, targetStatus, shouldEnable ? null : Timestamp.from(Instant.now()), orgId, code);
+            }
+        }
+        audit(orgId, actorId, "MODULES_CONFIGURED", "ORGANIZATION_MODULE", orgId,
+            Map.of(), Map.of("enabledModules", requested));
     }
 
     // ------------------------------------------------------------ super admin
@@ -217,30 +245,27 @@ public class OrganizationModuleService {
         requireActiveOrg(orgId);
         return jdbc.queryForList("""
             SELECT m.code, m.name, m.is_core,
-                   CASE WHEN m.is_core THEN 'active'
-                        ELSE COALESCE(om.status, 'not_registered') END AS status,
-                   CASE WHEN om.status = 'locked' THEN TRUE ELSE FALSE END AS is_locked_by_admin
+                   COALESCE(om.status, 'disabled') AS status,
+                   FALSE AS is_locked_by_admin
             FROM module m
             LEFT JOIN organization_module om ON om.module_code = m.code AND om.org_id = ?
             WHERE m.is_active = TRUE
-            ORDER BY m.is_core DESC, m.code
+            ORDER BY m.code
             """, orgId);
     }
 
     /**
-     * Trạng thái module cho mọi thành viên (không lộ lý do khoá của SUPER_ADMIN).
-     * FE dùng để phân biệt UNKNOWN / ACTIVE / DISABLED / LOCKED / NOT_REGISTERED.
+     * Trạng thái module cho mọi thành viên.
      */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> statusForMember(String orgId) {
         return jdbc.queryForList("""
             SELECT m.code, m.name, m.is_core,
-                   CASE WHEN m.is_core THEN 'active'
-                        ELSE COALESCE(om.status, 'not_registered') END AS status
+                   COALESCE(om.status, 'disabled') AS status
             FROM module m
             LEFT JOIN organization_module om ON om.module_code = m.code AND om.org_id = ?
             WHERE m.is_active = TRUE
-            ORDER BY m.is_core DESC, m.code
+            ORDER BY m.code
             """, orgId);
     }
 

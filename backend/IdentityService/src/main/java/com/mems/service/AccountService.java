@@ -18,11 +18,13 @@ public class AccountService {
 
     private final JdbcTemplate jdbc;
     private final PasswordEncoder passwordEncoder;
+    private final LicenseService licenseService;
     private final SecureRandom random = new SecureRandom();
 
-    public AccountService(JdbcTemplate jdbc, PasswordEncoder passwordEncoder) {
+    public AccountService(JdbcTemplate jdbc, PasswordEncoder passwordEncoder, LicenseService licenseService) {
         this.jdbc = jdbc;
         this.passwordEncoder = passwordEncoder;
+        this.licenseService = licenseService;
     }
 
     @Transactional(readOnly = true)
@@ -141,6 +143,8 @@ public class AccountService {
         String email = payload.get("email") != null ? payload.get("email").toString().trim() : null;
         String role = payload.get("role") != null ? payload.get("role").toString().trim() : null;
         String orgId = payload.get("organization_id") != null ? payload.get("organization_id").toString().trim() : null;
+        String requestedUsername = payload.get("username") != null ? payload.get("username").toString().trim() : null;
+        String requestedPassword = payload.get("password") != null ? payload.get("password").toString() : null;
 
         if (email == null || email.isBlank()) {
             throw new AppException(ErrorCode.EMAIL_REQUIRED);
@@ -148,11 +152,10 @@ public class AccountService {
         if (role == null || role.isBlank()) {
             throw new AppException(ErrorCode.ROLE_REQUIRED);
         }
-        // Owner và role legacy do tổ chức/People quản lý, không cấp từ console nền tảng.
         String normalizedRole = RoleCatalog.normalize(role);
         if (!RoleCatalog.PLATFORM_CREATABLE.contains(normalizedRole)) {
             throw new AppException(ErrorCode.ROLE_NOT_ASSIGNABLE,
-                "Role " + normalizedRole + " is not assignable from the platform console");
+                "Role " + normalizedRole + " is not assignable");
         }
         role = normalizedRole;
 
@@ -163,14 +166,33 @@ public class AccountService {
             throw new AppException(ErrorCode.EMAIL_EXISTS);
         }
 
-        // Generate username
-        String baseUsername = email.contains("@") ? email.substring(0, email.indexOf('@')).replaceAll("[^a-zA-Z0-9_.-]", "") : email;
-        if (baseUsername.isBlank()) baseUsername = "user";
-        String username = baseUsername;
-        int attempt = 1;
-        while (Boolean.TRUE.equals(jdbc.queryForObject("SELECT COUNT(*) > 0 FROM account WHERE username = ?", Boolean.class, username))) {
-            username = baseUsername + attempt;
-            attempt++;
+        if (orgId == null || orgId.isBlank()) {
+            List<String> orgIds = jdbc.queryForList(
+                "SELECT id FROM organization WHERE status = 'active' ORDER BY created_at ASC LIMIT 1",
+                String.class);
+            if (orgIds.isEmpty()) {
+                throw new AppException(ErrorCode.ORGANIZATION_NOT_FOUND);
+            }
+            orgId = orgIds.get(0);
+        }
+
+        licenseService.requireUserQuotaAvailable(orgId);
+
+        String username;
+        if (requestedUsername != null && !requestedUsername.isBlank()) {
+            username = requestedUsername;
+            if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT COUNT(*) > 0 FROM account WHERE username = ?", Boolean.class, username))) {
+                throw new AppException(ErrorCode.USERNAME_EXISTS);
+            }
+        } else {
+            String baseUsername = email.contains("@") ? email.substring(0, email.indexOf('@')).replaceAll("[^a-zA-Z0-9_.-]", "") : email;
+            if (baseUsername.isBlank()) baseUsername = "user";
+            username = baseUsername;
+            int attempt = 1;
+            while (Boolean.TRUE.equals(jdbc.queryForObject("SELECT COUNT(*) > 0 FROM account WHERE username = ?", Boolean.class, username))) {
+                username = baseUsername + attempt;
+                attempt++;
+            }
         }
 
         // Find role
@@ -181,20 +203,23 @@ public class AccountService {
         Long roleId = roleIds.get(0);
 
         String accountId = UUID.randomUUID().toString();
-        String tempPassword = generateTemporaryPassword();
+        boolean customPassword = requestedPassword != null && !requestedPassword.isBlank();
+        String tempPassword = customPassword ? requestedPassword : generateTemporaryPassword();
 
         jdbc.update(
             """
             INSERT INTO account (id, org_id, username, email, password_hash, status, must_change_password)
-            VALUES (?, ?, ?, ?, ?, 'active', TRUE)
+            VALUES (?, ?, ?, ?, ?, 'active', ?)
             """,
-            accountId, orgId, username, email, passwordEncoder.encode(tempPassword)
+            accountId, orgId, username, email, passwordEncoder.encode(tempPassword), !customPassword
         );
 
         jdbc.update("INSERT INTO account_role (account_id, role_id) VALUES (?, ?)", accountId, roleId);
 
         Map<String, Object> created = new LinkedHashMap<>(getAccount(accountId));
-        created.put("temporaryPassword", tempPassword);
+        if (!customPassword) {
+            created.put("temporaryPassword", tempPassword);
+        }
         return created;
     }
 

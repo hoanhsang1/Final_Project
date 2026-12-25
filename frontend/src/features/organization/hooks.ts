@@ -22,7 +22,7 @@ import { queryKeys } from '@/lib/query-keys'
 import { useDepartmentScope } from '@/features/organization/use-scope'
 
 /** Giới hạn số hồ sơ chi tiết tải thêm để tránh N+1 không kiểm soát. */
-export const ENRICH_LIMIT = 30
+export const ENRICH_LIMIT = 100
 
 export function useDepartments(options?: { enabled?: boolean }) {
   return useQuery({

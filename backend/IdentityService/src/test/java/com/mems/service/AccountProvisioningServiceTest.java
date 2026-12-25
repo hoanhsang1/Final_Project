@@ -14,6 +14,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,7 +31,7 @@ class AccountProvisioningServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AccountProvisioningService(jdbc, encoder);
+        service = new AccountProvisioningService(jdbc, encoder, mock(LicenseService.class));
     }
 
     @Test

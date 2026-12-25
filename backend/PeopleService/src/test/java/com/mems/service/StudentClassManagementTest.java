@@ -117,7 +117,7 @@ class StudentClassManagementTest {
     @DisplayName("Identity lỗi/timeout khi kiểm tra module: 503 IDENTITY_UNAVAILABLE")
     void identityUnavailableThrows503() {
         when(actor.orgId()).thenReturn("org-1");
-        when(identityClient.moduleStatus("org-1"))
+        when(identityClient.activeModules("org-1"))
             .thenThrow(new AppException(ErrorCode.IDENTITY_UNAVAILABLE, "Identity service unavailable"));
 
         assertThatThrownBy(() -> studentService.list(1, 20, null, null, null))
@@ -130,16 +130,17 @@ class StudentClassManagementTest {
     }
 
     @Test
-    @DisplayName("Module disabled: reads still allowed, writes blocked (DEC-11 read-only)")
+    @DisplayName("Module disabled: both reads and writes are blocked with MODULE_NOT_ENABLED")
     void disabledModuleIsReadOnly() {
         when(actor.orgId()).thenReturn("org-1");
         when(identityClient.moduleStatus("org-1")).thenReturn(List.of(
             java.util.Map.of("code", "STUDENT_MANAGEMENT", "status", "disabled")));
         when(identityClient.activeModules("org-1")).thenReturn(List.of());
-        when(studentRepository.list("org-1", 1, 20, null, null, null))
-            .thenReturn(java.util.Map.of("items", List.of()));
 
-        assertThat(studentService.list(1, 20, null, null, null)).isNotNull();
+        assertThatThrownBy(() -> studentService.list(1, 20, null, null, null))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> assertThat(((AppException) ex).getCode())
+                .isEqualTo("MODULE_NOT_ENABLED"));
 
         StudentRequest request = new StudentRequest("STU001", "John", LocalDate.of(2000, 1, 1),
             null, null, "active");

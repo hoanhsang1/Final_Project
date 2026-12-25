@@ -127,39 +127,26 @@ describe('luồng ứng dụng với dữ liệu demo', () => {
     )
   }, 30_000)
 
-  it('OWNER bật module tùy chọn từ màn quản lý module', async () => {
+  it('OWNER chỉ xem trạng thái Bản quyền & Module, không có nút tự bật/tắt module hay trang Setup', async () => {
     renderApp('/dang-nhap')
     await signIn('sample_owner', 'Sample@123456')
     await screen.findByRole('heading', { name: 'Bảng điều khiển', level: 1 }, { timeout: 12_000 })
 
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' })
-    await userEvent.click(within(nav).getByRole('link', { name: 'Module của tổ chức' }))
+    expect(within(nav).queryByRole('link', { name: 'Cài đặt hệ thống' })).not.toBeInTheDocument()
+    await userEvent.click(within(nav).getByRole('link', { name: 'Bản quyền & Module' }))
 
     expect(
-      await screen.findByRole('heading', { name: 'Module của tổ chức', level: 1 }),
+      await screen.findByRole('heading', { name: 'Bản quyền & Module', level: 1 }),
     ).toBeInTheDocument()
-
-    const toggle = await screen.findByRole('switch', {
-      name: 'Bật Quản lý cơ sở vật chất',
-    })
-    await userEvent.click(toggle)
-    await userEvent.click(await screen.findByRole('button', { name: 'Bật module' }))
-
-    await waitFor(
-      () => {
-        expect(
-          screen.getByRole('switch', { name: 'Tắt Quản lý cơ sở vật chất' }),
-        ).toHaveAttribute('aria-checked', 'true')
-      },
-      { timeout: 12_000 },
-    )
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
   }, 40_000)
 
-  it('SUPER_ADMIN bị chặn truy cập khu quản trị SaaS đa tổ chức trong bản single-tenant', async () => {
+  it('SUPER_ADMIN không còn đường dẫn quản trị SaaS đa tổ chức trong bản single-tenant', async () => {
     renderApp('/dang-nhap')
     await signIn('platform_admin', '123456')
     expect(
-      await screen.findByText('Bạn không có quyền vào khu vực này', {}, { timeout: 12_000 }),
+      await screen.findByText('Không tìm thấy trang', {}, { timeout: 12_000 }),
     ).toBeInTheDocument()
   }, 40_000)
 })

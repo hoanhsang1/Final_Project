@@ -49,13 +49,14 @@ public class SecurityConfig {
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                 .requestMatchers("/internal/**").permitAll()
 
-                // Danh sach module cong khai
+                // Danh sach module & trang thai cai dat cong khai
                 .requestMatchers(
                     HttpMethod.GET,
-                    "/api/v1/modules"
+                    "/api/v1/modules",
+                    "/api/v1/setup/status"
                 ).permitAll()
 
-                // Dang nhap & quan ly token cong khai (da go bo tu dang ky to chuc)
+                // Dang nhap & quan ly token cong khai (khong co tu dang ky tai khoan)
                 .requestMatchers(
                     HttpMethod.POST,
                     "/api/v1/auth/login",
@@ -68,19 +69,26 @@ public class SecurityConfig {
                     "/api/v1/auth/test"
                 ).permitAll()
 
-                // Chi SUPER_ADMIN duoc quan ly phe duyet
-                // QUAN TRONG: OWNER /my/** phai dat TRUOC wildcard organizations/**
-                // de Spring Security khop dung matcher
+                // Installer provisioning (xac thuc bang X-Installer-Key trong InstallerController)
+                .requestMatchers("/api/v1/installer/**").permitAll()
+
+                // Moi thanh vien da dang nhap co the xem thong tin to chuc & trang thai License
                 .requestMatchers(
+                    HttpMethod.GET,
                     "/api/v1/organizations/my",
-                    "/api/v1/organizations/my/**"
+                    "/api/v1/license/status"
+                ).authenticated()
+
+                // OWNER chi xem module duoc cap phep va quan ly tai khoan trong gioi han maxUsers
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/v1/organizations/my/modules"
                 ).hasRole("OWNER")
 
                 .requestMatchers(
-                    "/api/v1/organizations/**",
                     "/api/v1/accounts/**",
                     "/api/v1/audit-logs/**"
-                ).hasRole("SUPER_ADMIN")
+                ).hasRole("OWNER")
 
                 .anyRequest().authenticated()
             )

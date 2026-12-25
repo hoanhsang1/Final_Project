@@ -52,34 +52,23 @@ public class OrganizationModuleGuard {
     }
 
     /**
-     * Read guard: module must exist and not be entirely unregistered.
-     * 'active', 'disabled', and 'locked' all pass — data is preserved per DEC-11.
-     * Only truly unknown/unregistered module codes are rejected.
+     * Read guard: module must be 'active'.
+     * Data is preserved in the database when a module is disabled, and becomes accessible again once re-enabled.
      */
     public void requireModuleReadable(String orgId, String moduleCode) {
-        List<Map<String, Object>> statuses = identityClient.moduleStatus(orgId);
-        boolean known = statuses.stream()
-            .anyMatch(row -> moduleCode.equals(row.get("code"))
-                && !"not_registered".equals(row.get("status")));
-        if (!known) {
-            throw new AppException(ErrorCode.MODULE_NOT_ENABLED,
-                "Module " + moduleCode + " is not registered for this organization");
-        }
+        requireModuleForWrite(orgId, moduleCode);
     }
 
-    /** True if module is currently 'active' (full write access allowed). */
+    /** True if module is currently 'active' (full access allowed). */
     public boolean isActive(String orgId, String moduleCode) {
         List<String> activeModules = identityClient.activeModules(orgId);
         return activeModules != null && activeModules.contains(moduleCode);
     }
 
-    /** True if module is registered (active or disabled/locked — data exists). */
+    /** True if module is active. */
     public boolean isReadable(String orgId, String moduleCode) {
         try {
-            List<Map<String, Object>> statuses = identityClient.moduleStatus(orgId);
-            return statuses.stream()
-                .anyMatch(row -> moduleCode.equals(row.get("code"))
-                    && !"not_registered".equals(row.get("status")));
+            return isActive(orgId, moduleCode);
         } catch (AppException ex) {
             return false;
         }
@@ -92,11 +81,14 @@ public class OrganizationModuleGuard {
             for (Map<String, Object> row : statuses) {
                 if (moduleCode.equals(row.get("code"))) {
                     String status = (String) row.get("status");
-                    if ("locked".equals(status)) {
-                        return "Module " + moduleCode + " has been locked by a system administrator";
+                    if ("EXPIRED".equals(status)) {
+                        return "License has expired; module " + moduleCode + " is unavailable";
                     }
-                    if ("disabled".equals(status)) {
-                        return "Module " + moduleCode + " is currently disabled (read-only mode)";
+                    if ("INVALID".equals(status)) {
+                        return "No valid license installed for this organization";
+                    }
+                    if ("DISABLED".equals(status) || "disabled".equals(status)) {
+                        return "Module " + moduleCode + " is not licensed for this organization";
                     }
                     return "Module " + moduleCode + " is not active";
                 }

@@ -2,12 +2,15 @@ package com.mems.controller;
 
 import com.mems.dto.ClassSlotRulesRequest;
 import com.mems.dto.ClassSlotRulesResponse;
+import com.mems.dto.OrgScheduleSettingDto;
+import com.mems.dto.OrgScheduleSettingRequest;
 import com.mems.dto.TeacherAvailabilityRequest;
 import com.mems.dto.TeacherAvailabilityResponse;
 import com.mems.dto.TimeSlotConfigRequest;
 import com.mems.dto.TimeSlotConfigResponse;
 import com.mems.security.Actor;
 import com.mems.security.OrganizationModuleGuard;
+import com.mems.service.OrgScheduleSettingService;
 import com.mems.service.ScheduleConfigService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -30,14 +33,30 @@ public class ScheduleConfigController {
     private static final String PERMISSION = "schedule.config";
 
     private final ScheduleConfigService config;
+    private final OrgScheduleSettingService orgSettings;
     private final Actor actor;
     private final OrganizationModuleGuard modules;
 
-    public ScheduleConfigController(ScheduleConfigService config, Actor actor,
+    public ScheduleConfigController(ScheduleConfigService config,
+                                    OrgScheduleSettingService orgSettings,
+                                    Actor actor,
                                     OrganizationModuleGuard modules) {
         this.config = config;
+        this.orgSettings = orgSettings;
         this.actor = actor;
         this.modules = modules;
+    }
+
+    @GetMapping("/org-settings")
+    public OrgScheduleSettingDto getOrgSettings() {
+        authorizeRead();
+        return orgSettings.get(actor.orgId());
+    }
+
+    @PutMapping("/org-settings")
+    public OrgScheduleSettingDto updateOrgSettings(@Valid @RequestBody OrgScheduleSettingRequest request) {
+        authorizeWrite();
+        return orgSettings.update(actor.orgId(), actor.userId(), request);
     }
 
     @GetMapping("/time-slots")

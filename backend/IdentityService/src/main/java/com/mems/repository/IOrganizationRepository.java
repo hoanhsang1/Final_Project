@@ -19,6 +19,14 @@ public interface IOrganizationRepository extends Repository<Account, String> {
         @Param("orgId") String orgId
     );
 
+    @Query(
+        value = "SELECT COALESCE(setup_completed, 0) FROM organization WHERE id = :orgId",
+        nativeQuery = true
+    )
+    Optional<Number> findSetupCompleted(
+        @Param("orgId") String orgId
+    );
+
     void save(Organization organization);
 
     void saveAndFlush(Organization organization);

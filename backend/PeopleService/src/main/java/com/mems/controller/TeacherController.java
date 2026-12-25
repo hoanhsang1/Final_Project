@@ -1,6 +1,7 @@
 package com.mems.controller;
 
 import com.mems.dto.*;
+import com.mems.service.TeacherConstraintService;
 import com.mems.service.TeacherService;
 import jakarta.validation.Valid;
 import org.springframework.http.*;
@@ -14,9 +15,11 @@ import java.util.Map;
 @RequestMapping("/teachers")
 public class TeacherController {
     private final TeacherService service;
+    private final TeacherConstraintService constraintService;
 
-    public TeacherController(TeacherService service) {
+    public TeacherController(TeacherService service, TeacherConstraintService constraintService) {
         this.service = service;
+        this.constraintService = constraintService;
     }
 
     @PostMapping
@@ -86,6 +89,35 @@ public class TeacherController {
         @PathVariable String staffId,
         @Valid @RequestBody TeacherSubjectUpdateRequest request) {
         return service.updateSubjectExceptions(staffId, request);
+    }
+
+    /** Định mức mặc định theo loại hợp đồng (CO_HUU / THINH_GIANG). */
+    @GetMapping("/workload-defaults")
+    @PreAuthorize("hasRole('OWNER') or hasAnyAuthority('teacher.constraint.manage','employee.view','schedule.config')")
+    public java.util.List<TeacherWorkloadDefaultDto> listWorkloadDefaults() {
+        return constraintService.listDefaults();
+    }
+
+    @PutMapping("/workload-defaults")
+    @PreAuthorize("hasRole('OWNER') or hasAuthority('teacher.constraint.manage')")
+    public java.util.List<TeacherWorkloadDefaultDto> updateWorkloadDefaults(
+        @Valid @RequestBody TeacherWorkloadDefaultsRequest request) {
+        return constraintService.updateDefaults(request);
+    }
+
+    /** Định mức riêng của từng giáo viên (null = kế thừa từ mặc định hợp đồng). */
+    @GetMapping("/{staffId}/constraints")
+    @PreAuthorize("hasRole('OWNER') or hasAnyAuthority('teacher.constraint.manage','employee.view','employee.edit')")
+    public TeacherConstraintDto getConstraints(@PathVariable String staffId) {
+        return constraintService.getConstraint(staffId);
+    }
+
+    @PutMapping("/{staffId}/constraints")
+    @PreAuthorize("hasRole('OWNER') or hasAuthority('teacher.constraint.manage')")
+    public TeacherConstraintDto updateConstraints(
+        @PathVariable String staffId,
+        @Valid @RequestBody TeacherConstraintUpdateRequest request) {
+        return constraintService.updateConstraint(staffId, request);
     }
 
     /** Đổi trạng thái giảng dạy — quyền riêng, không dùng employee.edit. */

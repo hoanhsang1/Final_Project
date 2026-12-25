@@ -242,3 +242,83 @@ export const TEACHER_AVAILABILITY_LABELS: Record<TeacherAvailabilityKind, string
   AVAILABLE: 'Có thể dạy',
   UNAVAILABLE: 'Không thể dạy',
 }
+
+// ---- Org schedule settings, availability approval & teacher constraints ----
+
+export type AvailabilityRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+
+export const AVAILABILITY_STATUS_LABELS: Record<AvailabilityRequestStatus, string> = {
+  PENDING: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Từ chối',
+}
+
+export interface OrgScheduleSetting {
+  allowedWeekdays: number[]
+  morningEndTime: string // "HH:mm:ss" or "HH:mm"
+  afternoonEndTime: string
+  updatedAt?: string | null
+}
+
+export interface TeacherAvailabilityRequestItem {
+  id: string
+  teacherId: string
+  weekday: number
+  fromPeriod: number
+  toPeriod: number
+  kind: TeacherAvailabilityKind
+  status: AvailabilityRequestStatus
+  reason?: string | null
+  requestedBy?: string | null
+  approvedBy?: string | null
+  approvedAt?: string | null
+  rejectReason?: string | null
+}
+
+export interface TeacherUnavailableTime {
+  id: string
+  teacherId: string
+  startAt: string
+  endAt: string
+  reason: string
+  status: AvailabilityRequestStatus
+  requestedBy?: string | null
+  approvedBy?: string | null
+  approvedAt?: string | null
+  rejectReason?: string | null
+  createdAt?: string | null
+}
+
+export interface PendingAvailabilityResponse {
+  weekly: TeacherAvailabilityRequestItem[]
+  adHoc: TeacherUnavailableTime[]
+}
+
+export interface TeacherWorkloadDefault {
+  contractType: 'CO_HUU' | 'THINH_GIANG'
+  maxPeriodsPerDay: number
+  maxPeriodsPerWeek: number
+  maxConsecutivePeriods: number
+  minBreakMinutes: number
+  updatedAt?: string | null
+}
+
+export interface TeacherConstraint {
+  userId: string
+  contractType?: string | null
+  maxPeriodsPerDay?: number | null
+  maxPeriodsPerWeek?: number | null
+  maxConsecutivePeriods?: number | null
+  minBreakMinutes?: number | null
+  note?: string | null
+  effective: {
+    userId: string
+    contractType: string
+    maxPeriodsPerDay: number
+    maxPeriodsPerWeek: number
+    maxConsecutivePeriods: number
+    minBreakMinutes: number
+    subjectPriorities: Record<string, number>
+  }
+  updatedAt?: string | null
+}

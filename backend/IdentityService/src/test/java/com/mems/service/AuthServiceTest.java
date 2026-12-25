@@ -37,6 +37,7 @@ class AuthServiceTest {
     private static final String PASSWORD = "CorrectHorseBattery9!";
 
     private IAccountRepository accounts;
+    private IOrganizationRepository organizations;
     private JwtService jwt;
     private RefreshTokenService refreshTokens;
     private AccessProfileService profiles;
@@ -46,11 +47,12 @@ class AuthServiceTest {
     @BeforeEach
     void setUp() {
         accounts = mock(IAccountRepository.class);
+        organizations = mock(IOrganizationRepository.class);
         jwt = mock(JwtService.class);
         refreshTokens = mock(RefreshTokenService.class);
         profiles = mock(AccessProfileService.class);
         encoder = new BCryptPasswordEncoder();
-        service = new AuthService(accounts, mock(IOrganizationRepository.class), encoder,
+        service = new AuthService(accounts, organizations, encoder,
                 jwt, refreshTokens, profiles, mock(LoginAttemptService.class));
     }
 
@@ -68,22 +70,40 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("A correct password still authenticates a SUPER_ADMIN")
-    void correctPasswordStillWorks() throws Exception {
-        Account acc = account("platform_admin");
-        when(accounts.findByUsername("platform_admin")).thenReturn(Optional.of(acc));
-        when(accounts.findRoleCodesByAccountId(anyString())).thenReturn(List.of("SUPER_ADMIN"));
+    @DisplayName("OWNER can log in even before setup is completed")
+    void ownerCanLoginBeforeSetupCompleted() throws Exception {
+        Account acc = account("owner");
+        setField(acc, "orgId", "org-1");
+        when(accounts.findByUsername("owner")).thenReturn(Optional.of(acc));
+        when(organizations.findOrganizationStatus("org-1")).thenReturn(Optional.of("active"));
+        when(accounts.findRoleCodesByAccountId(anyString())).thenReturn(List.of("OWNER"));
         when(profiles.resolve(any(), anyList()))
-                .thenReturn(new AccessProfile("SUPER_ADMIN", null, Set.of()));
+                .thenReturn(new AccessProfile("OWNER", null, Set.of()));
         when(jwt.generateAccessToken(anyString(), anyString(), any(), anyList(), any(), any(Boolean.class)))
                 .thenReturn("access-token");
         when(jwt.accessTokenSeconds()).thenReturn(900L);
         when(refreshTokens.createRefreshToken(anyString())).thenReturn("refresh-token");
 
-        LoginResponse response = service.login(new LoginRequest("platform_admin", PASSWORD));
+        LoginResponse response = service.login(new LoginRequest("owner", PASSWORD));
 
         assertThat(response.accessToken()).isEqualTo("access-token");
         assertThat(response.refreshToken()).isEqualTo("refresh-token");
+    }
+
+    @Test
+    @DisplayName("Non-OWNER user is blocked until setup is completed")
+    void staffBlockedBeforeSetupCompleted() throws Exception {
+        Account acc = account("staff1");
+        setField(acc, "orgId", "org-1");
+        when(accounts.findByUsername("staff1")).thenReturn(Optional.of(acc));
+        when(organizations.findOrganizationStatus("org-1")).thenReturn(Optional.of("active"));
+        when(organizations.findSetupCompleted("org-1")).thenReturn(Optional.of(0L));
+        when(accounts.findRoleCodesByAccountId(anyString())).thenReturn(List.of("STAFF"));
+
+        assertThatThrownBy(() -> service.login(new LoginRequest("staff1", PASSWORD)))
+                .isInstanceOf(AppException.class)
+                .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                        .isEqualTo(ErrorCode.SETUP_NOT_COMPLETED));
     }
 
     private Account account(String username) throws Exception {

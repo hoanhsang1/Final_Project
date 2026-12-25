@@ -107,7 +107,7 @@ describe('PositionsPage — CRUD chức danh và gói quyền', () => {
 
     expect(await screen.findByText('Trưởng bộ môn')).toBeInTheDocument()
     expect(screen.getByText('Phụ trách chuyên môn')).toBeInTheDocument()
-    expect(screen.getByText('HR_MANAGEMENT')).toBeInTheDocument()
+    expect(screen.getByText('Quản lý nhân sự')).toBeInTheDocument()
     expect(screen.getByText('Tổ Toán – Tin')).toBeInTheDocument()
   })
 
@@ -139,9 +139,9 @@ describe('PositionsPage — CRUD chức danh và gói quyền', () => {
       expect(departmentsApi.availablePermissions).toHaveBeenCalledWith('dept-1'),
     )
 
-    // Chỉ quyền thuộc module đang bật của phòng ban được hiển thị.
-    expect(await within(dialog).findByText('employee.view')).toBeInTheDocument()
-    expect(within(dialog).queryByText('employee.create')).not.toBeInTheDocument()
+    // Chỉ quyền thuộc module đang bật của phòng ban được hiển thị (tên tiếng Việt).
+    expect(await within(dialog).findByText('Xem danh sách nhân sự')).toBeInTheDocument()
+    expect(within(dialog).queryByText('Tạo nhân sự')).not.toBeInTheDocument()
 
     await userEvent.click(within(dialog).getByLabelText('Quản lý nhân sự'))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Tạo chức danh' }))

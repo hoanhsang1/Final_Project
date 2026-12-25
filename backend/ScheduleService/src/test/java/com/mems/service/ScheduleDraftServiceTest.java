@@ -17,8 +17,10 @@ import com.mems.dto.ScheduleDraftRequest;
 import com.mems.exception.AppException;
 import com.mems.exception.ErrorCode;
 import com.mems.repository.ClassSlotRuleRepository;
+import com.mems.repository.OrgScheduleSettingRepository;
 import com.mems.repository.ScheduleDraftRepository;
 import com.mems.repository.TeacherAvailabilityRepository;
+import com.mems.repository.TeacherUnavailableTimeRepository;
 import com.mems.repository.TimeSlotRepository;
 import com.mems.schedule.TimeSlot;
 import com.mems.scheduling.AutoScheduleSolver;
@@ -80,6 +82,8 @@ class ScheduleDraftServiceTest {
         TimeSlotRepository timeSlots = new TimeSlotRepository(jdbc);
         ClassSlotRuleRepository classRules = new ClassSlotRuleRepository(jdbc);
         TeacherAvailabilityRepository availability = new TeacherAvailabilityRepository(jdbc);
+        TeacherUnavailableTimeRepository unavailableTimes = new TeacherUnavailableTimeRepository(jdbc);
+        OrgScheduleSettingRepository orgSettings = new OrgScheduleSettingRepository(jdbc);
         ScheduleDraftRepository drafts = new ScheduleDraftRepository(jdbc);
         scheduleService = new ScheduleService(jdbc, people, facility);
         SchedulingRequirementBuilder builder =
@@ -87,7 +91,7 @@ class ScheduleDraftServiceTest {
         DraftItemValidator validator = new DraftItemValidator(timeSlots, classRules, availability,
             scheduleService, people);
         service = new ScheduleDraftService(drafts, builder, new AutoScheduleSolver(), timeSlots,
-            classRules, availability, scheduleService, validator, people, facility, mapper,
+            classRules, availability, unavailableTimes, orgSettings, scheduleService, validator, people, facility, mapper,
             transactionManager);
 
         insertSlots(timeSlots);

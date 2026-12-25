@@ -28,8 +28,17 @@ export interface SessionUser {
   mustChangePassword: boolean
 }
 
-/** Trạng thái module của tổ chức; `unknown` = chưa nạp được (không được suy đoán là tắt). */
-export type ModuleState = 'active' | 'disabled' | 'locked' | 'not_registered' | 'unknown'
+/** Trạng thái module của tổ chức theo License hoặc legacy status. */
+export type ModuleState =
+  | 'ENABLED'
+  | 'DISABLED'
+  | 'EXPIRED'
+  | 'INVALID'
+  | 'active'
+  | 'disabled'
+  | 'locked'
+  | 'not_registered'
+  | 'unknown'
 
 /** Quyền duyệt do backend quyết theo chức danh + uỷ quyền, không suy từ role. */
 export interface ApprovalCapabilities {

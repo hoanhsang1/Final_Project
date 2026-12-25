@@ -6,6 +6,7 @@ import com.mems.security.OrganizationModuleGuard;
 import com.mems.service.ScheduleService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -41,5 +42,16 @@ public class ScheduleController {
         modules.requireModuleReadable(orgId, "SCHEDULE_MANAGEMENT");
         actor.requireAnyPermission(SELF_VIEW);
         return schedules.mine(orgId, actor.userId(), actor.role(), from, to);
+    }
+
+    /** Lịch chính thức theo phòng học trên toàn tổ chức (không trả draft). */
+    @GetMapping("/rooms/{roomId}")
+    public List<ScheduleResponse> byRoom(@PathVariable String roomId,
+                                         @RequestParam(required = false) Instant from,
+                                         @RequestParam(required = false) Instant to) {
+        String orgId = actor.orgId();
+        modules.requireModuleReadable(orgId, "SCHEDULE_MANAGEMENT");
+        actor.requirePermissionIn("schedule.view", null);
+        return schedules.listByRoom(orgId, roomId, from, to);
     }
 }

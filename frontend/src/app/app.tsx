@@ -2,7 +2,7 @@ import { Route, Routes } from 'react-router-dom'
 
 import { AppShell } from '@/layouts/app-shell'
 import { SessionWatcher } from '@/layouts/session-watcher'
-import { BootSplash, GuestOnly, LandingRedirect, PermissionGuard, RequireAuth, WorkspaceGuard } from '@/routes/guards'
+import { BootSplash, GuestOnly, LandingRedirect, ModuleGuard, PermissionGuard, RequireAuth, WorkspaceGuard } from '@/routes/guards'
 import { AcademicLanding } from '@/routes/academic-landing'
 import { NotFoundPage } from '@/routes/not-found-page'
 import { PlannedPage } from '@/routes/planned-page'
@@ -16,12 +16,6 @@ import { DepartmentDetailPage } from '@/features/organization/pages/department-d
 import { EmployeesPage } from '@/features/organization/pages/employees-page'
 import { OrgModulesPage } from '@/features/organization/pages/org-modules-page'
 import { PositionsPage } from '@/features/organization/pages/positions-page'
-import { PlatformDashboard } from '@/features/platform/pages/platform-dashboard'
-import { OrganizationsPage } from '@/features/platform/pages/organizations-page'
-import { OrganizationDetailPage } from '@/features/platform/pages/organization-detail-page'
-import { AuditLogsPage } from '@/features/platform/pages/audit-logs-page'
-import { AccountsPage } from '@/features/platform/pages/accounts-page'
-import { ModuleCatalogPage } from '@/features/platform/pages/module-catalog-page'
 import { TransfersPage } from '@/features/workflows/pages/transfers-page'
 import { ApprovalsPage } from '@/features/workflows/pages/approvals-page'
 import { DelegationsPage } from '@/features/workflows/pages/delegations-page'
@@ -112,64 +106,6 @@ export function App() {
             </RequireAuth>
           }
         >
-          {/* Nền tảng */}
-          <Route
-            path="/quan-tri"
-            element={
-              <WorkspaceGuard workspaceId="platform">
-                <PlatformDashboard />
-              </WorkspaceGuard>
-            }
-          />
-          <Route
-            path="/quan-tri/to-chuc"
-            element={
-              <WorkspaceGuard workspaceId="platform">
-                <OrganizationsPage />
-              </WorkspaceGuard>
-            }
-          />
-          <Route
-            path="/quan-tri/to-chuc/cho-duyet"
-            element={
-              <WorkspaceGuard workspaceId="platform">
-                <OrganizationsPage onlyPending />
-              </WorkspaceGuard>
-            }
-          />
-          <Route
-            path="/quan-tri/to-chuc/:id"
-            element={
-              <WorkspaceGuard workspaceId="platform">
-                <OrganizationDetailPage />
-              </WorkspaceGuard>
-            }
-          />
-          <Route
-            path="/quan-tri/nhat-ky"
-            element={
-              <WorkspaceGuard workspaceId="platform">
-                <AuditLogsPage />
-              </WorkspaceGuard>
-            }
-          />
-          <Route
-            path="/quan-tri/module"
-            element={
-              <WorkspaceGuard workspaceId="platform">
-                <ModuleCatalogPage />
-              </WorkspaceGuard>
-            }
-          />
-          <Route
-            path="/quan-tri/tai-khoan"
-            element={
-              <WorkspaceGuard workspaceId="platform">
-                <AccountsPage />
-              </WorkspaceGuard>
-            }
-          />
-
           {/* Tổ chức */}
           <Route
             path="/to-chuc"
@@ -299,9 +235,11 @@ export function App() {
             path="/dao-tao/sinh-vien"
             element={
               <WorkspaceGuard workspaceId="academic">
-                <PermissionGuard permission={PERM.studentView}>
-                  <StudentsPage />
-                </PermissionGuard>
+                <ModuleGuard moduleCode="STUDENT_MANAGEMENT">
+                  <PermissionGuard permission={PERM.studentView}>
+                    <StudentsPage />
+                  </PermissionGuard>
+                </ModuleGuard>
               </WorkspaceGuard>
             }
           />
@@ -359,9 +297,11 @@ export function App() {
             path="/dao-tao/lich-hoc"
             element={
               <WorkspaceGuard workspaceId="academic">
-                <PermissionGuard permission={PERM.scheduleView}>
-                  <SchedulePage />
-                </PermissionGuard>
+                <ModuleGuard moduleCode="SCHEDULE_MANAGEMENT">
+                  <PermissionGuard permission={PERM.scheduleView}>
+                    <SchedulePage />
+                  </PermissionGuard>
+                </ModuleGuard>
               </WorkspaceGuard>
             }
           />
@@ -431,17 +371,19 @@ export function App() {
             path="/dao-tao/co-so-vat-chat"
             element={
               <WorkspaceGuard workspaceId="academic">
-                <PermissionGuard
-                  anyOf={[
-                    PERM.facilityView,
-                    PERM.facilityRoomView,
-                    PERM.facilityComputerManage,
-                    PERM.facilityEquipmentView,
-                    PERM.facilityManage,
-                  ]}
-                >
-                  <FacilityPage />
-                </PermissionGuard>
+                <ModuleGuard moduleCode="FACILITY_MANAGEMENT">
+                  <PermissionGuard
+                    anyOf={[
+                      PERM.facilityView,
+                      PERM.facilityRoomView,
+                      PERM.facilityComputerManage,
+                      PERM.facilityEquipmentView,
+                      PERM.facilityManage,
+                    ]}
+                  >
+                    <FacilityPage />
+                  </PermissionGuard>
+                </ModuleGuard>
               </WorkspaceGuard>
             }
           />

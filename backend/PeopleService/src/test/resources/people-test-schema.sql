@@ -258,6 +258,7 @@ CREATE TABLE IF NOT EXISTS teacher_subject (
  user_id VARCHAR(36) NOT NULL, subject_id VARCHAR(36) NOT NULL, org_id VARCHAR(36) NOT NULL,
  teacher_id VARCHAR(36),
  status VARCHAR(20) NOT NULL DEFAULT 'APPROVED', source VARCHAR(20) NOT NULL DEFAULT 'MANUAL',
+ priority INT NOT NULL DEFAULT 1,
  approved_by VARCHAR(36), approved_at TIMESTAMP, created_by VARCHAR(36), created_at TIMESTAMP NOT NULL,
  updated_at TIMESTAMP,
  PRIMARY KEY(user_id,subject_id),

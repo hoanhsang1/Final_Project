@@ -17,8 +17,11 @@ import java.util.Map;
 public class AccountProvisioningService {
     private final JdbcTemplate jdbc;
     private final PasswordEncoder encoder;
+    private final LicenseService licenseService;
     private final SecureRandom random=new SecureRandom();
-    public AccountProvisioningService(JdbcTemplate jdbc,PasswordEncoder encoder) { this.jdbc=jdbc;this.encoder=encoder; }
+    public AccountProvisioningService(JdbcTemplate jdbc,PasswordEncoder encoder,LicenseService licenseService) {
+        this.jdbc=jdbc;this.encoder=encoder;this.licenseService=licenseService;
+    }
     @Transactional(timeout=15)
     public Map<String,String> create(ProvisionAccountRequest request) {
         // Provisioning do People gọi: chỉ nhận role không phải Owner/legacy.
@@ -30,6 +33,7 @@ public class AccountProvisioningService {
             Integer.class,request.orgId());
         if(organizations==null || organizations!=1)
             throw new AppException(ErrorCode.ORGANIZATION_INACTIVE, HttpStatus.CONFLICT);
+        licenseService.requireUserQuotaAvailable(request.orgId());
         Integer existing=jdbc.queryForObject("SELECT COUNT(*) FROM account WHERE username=? OR id=?",
             Integer.class,request.username(),request.userId());
         if(existing!=null && existing>0) throw new AppException(ErrorCode.ACCOUNT_EXISTS);

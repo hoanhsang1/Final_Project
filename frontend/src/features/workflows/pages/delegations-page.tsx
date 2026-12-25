@@ -23,6 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ErrorState } from '@/components/ui/states'
 import { PageContainer } from '@/components/layout/page-container'
 import { usePermission } from '@/features/auth/hooks'
+import { permissionLabel } from '@/lib/permissions'
 import { useEmployeeDirectory } from '@/features/organization/hooks'
 import {
   useDelegationMutations,
@@ -85,6 +86,7 @@ export function DelegationsPage() {
     return (catalog.data ?? []).filter(
       (permission) =>
         !term ||
+        permissionLabel(permission.code, permission.description).toLowerCase().includes(term) ||
         permission.code.toLowerCase().includes(term) ||
         permission.description.toLowerCase().includes(term),
     )
@@ -409,8 +411,7 @@ export function DelegationsPage() {
                       <CheckboxRow
                         key={permission.code}
                         id={`delegation-perm-${permission.code}`}
-                        label={permission.code}
-                        description={permission.description}
+                        label={permissionLabel(permission.code, permission.description)}
                         checked={selected.includes(permission.code)}
                         onCheckedChange={() => togglePermission(permission.code)}
                       />
@@ -422,7 +423,7 @@ export function DelegationsPage() {
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {selected.map((code) => (
                     <Badge key={code} tone="brand" size="sm">
-                      {code}
+                      {permissionLabel(code)}
                     </Badge>
                   ))}
                 </div>
