@@ -26,7 +26,13 @@ function session(overrides: Partial<Session>): Session {
     permissions: [],
     permissionScopes: {},
     delegatedPermissions: [],
-    modules: [],
+    modules: ['STUDENT_MANAGEMENT', 'SCHEDULE_MANAGEMENT', 'FACILITY_MANAGEMENT'],
+    moduleStates: {
+      STUDENT_MANAGEMENT: 'active',
+      SCHEDULE_MANAGEMENT: 'active',
+      FACILITY_MANAGEMENT: 'active',
+      TEACHER_ASSIGNMENT: 'active',
+    },
     ...overrides,
   }
 }
@@ -98,14 +104,14 @@ describe('điều hướng theo quyền hiệu lực', () => {
     expect(ids).not.toContain('schedule')
   })
 
-  it('module đang tắt hoặc bị khóa vẫn hiện để đọc, chỉ chặn ghi', () => {
+  it('module đang tắt hoặc bị khóa thì ẩn hoàn toàn khỏi menu', () => {
     const readOnly = session({
       permissions: [PERM.classView, PERM.scheduleView],
       moduleStates: { STUDENT_MANAGEMENT: 'disabled', SCHEDULE_MANAGEMENT: 'locked' },
     })
     const ids = visibleItemIds(readOnly)
-    expect(ids).toContain('classes')
-    expect(ids).toContain('schedule')
+    expect(ids).not.toContain('classes')
+    expect(ids).not.toContain('schedule')
     expect(canWriteModule(readOnly, 'STUDENT_MANAGEMENT')).toBe(false)
   })
 
@@ -141,27 +147,27 @@ describe('điều hướng theo quyền hiệu lực', () => {
     expect(visibleItemIds(withoutPermission)).not.toContain('teachers')
   })
 
-  it('STUDENT_MANAGEMENT tắt/khóa: vẫn hiện lớp để đọc nhưng chặn ghi', () => {
+  it('STUDENT_MANAGEMENT tắt/khóa: ẩn lớp và chặn ghi', () => {
     const readOnly = session({
       permissions: [PERM.classView, PERM.classCreate, PERM.classSelfView],
       moduleStates: { STUDENT_MANAGEMENT: 'locked' },
     })
     const ids = visibleItemIds(readOnly)
-    expect(ids).toContain('classes')
-    expect(ids).toContain('my-classes')
+    expect(ids).not.toContain('classes')
+    expect(ids).not.toContain('my-classes')
     expect(canWriteModule(readOnly, 'STUDENT_MANAGEMENT')).toBe(false)
 
     const disabled = session({
       permissions: [PERM.classView],
       moduleStates: { STUDENT_MANAGEMENT: 'disabled' },
     })
-    expect(visibleItemIds(disabled)).toContain('classes')
+    expect(visibleItemIds(disabled)).not.toContain('classes')
     expect(canWriteModule(disabled, 'STUDENT_MANAGEMENT')).toBe(false)
   })
 
-  it('khi chưa có nguồn dữ liệu module thì không ẩn nhầm', () => {
-    const unknownModules = session({ permissions: [PERM.scheduleView], modules: [] })
-    expect(visibleItemIds(unknownModules)).toContain('schedule')
+  it('khi chưa có trạng thái active thì ẩn mục module', () => {
+    const unknownModules = session({ permissions: [PERM.scheduleView], modules: [], moduleStates: {} })
+    expect(visibleItemIds(unknownModules)).not.toContain('schedule')
   })
 
   it('mục nhân sự trong khu tổ chức cần employee.view', () => {

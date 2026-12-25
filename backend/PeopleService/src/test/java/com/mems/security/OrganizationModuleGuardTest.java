@@ -62,7 +62,7 @@ class OrganizationModuleGuardTest {
             .satisfies(ex -> {
                 AppException appEx = (AppException) ex;
                 assertThat(appEx.getErrorCode()).isEqualTo(ErrorCode.MODULE_NOT_ENABLED);
-                assertThat(appEx.getMessage()).contains("read-only");
+                assertThat(appEx.getMessage()).contains("not licensed");
             });
     }
 
@@ -78,36 +78,42 @@ class OrganizationModuleGuardTest {
             .satisfies(ex -> {
                 AppException appEx = (AppException) ex;
                 assertThat(appEx.getErrorCode()).isEqualTo(ErrorCode.MODULE_NOT_ENABLED);
-                assertThat(appEx.getMessage()).contains("locked by a system administrator");
+                assertThat(appEx.getMessage()).contains("not active");
             });
     }
 
     @Test
     @DisplayName("T-04: requireModuleReadable passes when module is 'active'")
     void readGuardPassesWhenActive() {
-        when(identityClient.moduleStatus(ORG_ID)).thenReturn(List.of(
-            Map.of("code", MODULE, "status", "active")));
+        when(identityClient.activeModules(ORG_ID)).thenReturn(List.of(MODULE));
 
         guard.requireModuleReadable(ORG_ID, MODULE);
     }
 
     @Test
-    @DisplayName("T-05: requireModuleReadable passes when module is 'disabled' (data preserved DEC-11)")
-    void readGuardPassesWhenDisabled() {
+    @DisplayName("T-05: requireModuleReadable throws MODULE_NOT_ENABLED when module is 'disabled'")
+    void readGuardThrowsWhenDisabled() {
+        when(identityClient.activeModules(ORG_ID)).thenReturn(List.of());
         when(identityClient.moduleStatus(ORG_ID)).thenReturn(List.of(
             Map.of("code", MODULE, "status", "disabled")));
 
-        // Should NOT throw — read-only mode allows reads
-        guard.requireModuleReadable(ORG_ID, MODULE);
+        assertThatThrownBy(() -> guard.requireModuleReadable(ORG_ID, MODULE))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.MODULE_NOT_ENABLED));
     }
 
     @Test
-    @DisplayName("T-06: requireModuleReadable passes when module is 'locked'")
-    void readGuardPassesWhenLocked() {
+    @DisplayName("T-06: requireModuleReadable throws MODULE_NOT_ENABLED when module is 'locked'")
+    void readGuardThrowsWhenLocked() {
+        when(identityClient.activeModules(ORG_ID)).thenReturn(List.of());
         when(identityClient.moduleStatus(ORG_ID)).thenReturn(List.of(
             Map.of("code", MODULE, "status", "locked")));
 
-        guard.requireModuleReadable(ORG_ID, MODULE);
+        assertThatThrownBy(() -> guard.requireModuleReadable(ORG_ID, MODULE))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.MODULE_NOT_ENABLED));
     }
 
     @Test
@@ -128,16 +134,16 @@ class OrganizationModuleGuardTest {
         when(identityClient.activeModules(ORG_ID)).thenReturn(List.of());
 
         when(identityClient.moduleStatus(ORG_ID)).thenReturn(List.of(
-            Map.of("code", MODULE, "status", "disabled")));
+            Map.of("code", MODULE, "status", "DISABLED")));
         AppException disabledEx = catchAppException(() -> guard.requireModuleForWrite(ORG_ID, MODULE));
-        assertThat(disabledEx.getMessage()).contains("read-only");
+        assertThat(disabledEx.getMessage()).contains("not licensed");
 
         when(identityClient.moduleStatus(ORG_ID)).thenReturn(List.of(
-            Map.of("code", MODULE, "status", "locked")));
-        AppException lockedEx = catchAppException(() -> guard.requireModuleForWrite(ORG_ID, MODULE));
-        assertThat(lockedEx.getMessage()).contains("locked by a system administrator");
+            Map.of("code", MODULE, "status", "EXPIRED")));
+        AppException expiredEx = catchAppException(() -> guard.requireModuleForWrite(ORG_ID, MODULE));
+        assertThat(expiredEx.getMessage()).contains("expired");
 
-        assertThat(disabledEx.getMessage()).isNotEqualTo(lockedEx.getMessage());
+        assertThat(disabledEx.getMessage()).isNotEqualTo(expiredEx.getMessage());
     }
 
     @Test

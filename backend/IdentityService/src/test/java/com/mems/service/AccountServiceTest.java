@@ -27,6 +27,7 @@ class AccountServiceTest {
 
     private JdbcTemplate jdbc;
     private PasswordEncoder encoder;
+    private LicenseService licenseService;
     private AccountService service;
 
     private static final String ORG_ID = "org-001";
@@ -37,8 +38,9 @@ class AccountServiceTest {
     void setUp() {
         jdbc = mock(JdbcTemplate.class);
         encoder = mock(PasswordEncoder.class);
+        licenseService = mock(LicenseService.class);
         when(encoder.encode(anyString())).thenAnswer(inv -> "ENC(" + inv.getArgument(0) + ")");
-        service = new AccountService(jdbc, encoder);
+        service = new AccountService(jdbc, encoder, licenseService);
     }
 
     // ---------------------------------------------------------------- create
@@ -74,9 +76,9 @@ class AccountServiceTest {
         }
         assertThat(insertIndex).isGreaterThanOrEqualTo(0);
         assertThat(sql.getAllValues().get(insertIndex))
-            .contains("must_change_password")
-            .contains("TRUE");
-        assertThat(args.getAllValues().get(insertIndex)).hasSize(5);
+            .contains("must_change_password");
+        assertThat(args.getAllValues().get(insertIndex)).hasSize(6);
+        assertThat(args.getAllValues().get(insertIndex)[5]).isEqualTo(true);
     }
 
     @Test
@@ -113,6 +115,21 @@ class AccountServiceTest {
                 .isEqualTo(ErrorCode.ROLE_NOT_ASSIGNABLE));
 
         verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    @DisplayName("Create refuses when maxUsers license limit is reached")
+    void createRefusesWhenMaxUsersReached() {
+        doThrow(new AppException(ErrorCode.USER_LIMIT_EXCEEDED))
+            .when(licenseService).requireUserQuotaAvailable(ORG_ID);
+
+        assertThatThrownBy(() -> service.createAccount(Map.of(
+            "email", EMAIL, "role", ROLE, "organization_id", ORG_ID)))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.USER_LIMIT_EXCEEDED));
+
+        verify(jdbc, never()).update(startsWith("INSERT INTO account ("), (Object[]) any());
     }
 
     // ------------------------------------------------------------- update role

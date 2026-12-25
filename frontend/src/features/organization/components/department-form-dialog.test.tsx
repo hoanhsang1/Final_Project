@@ -102,6 +102,20 @@ describe('DepartmentFormDialog — cảnh báo gỡ module', () => {
   })
 
   it('chỉ cho chọn module có quyền nghiệp vụ, giữ nguyên module cũ khi lưu', async () => {
+    const { useSessionStore } = await import('@/stores/session-store')
+    const prev = useSessionStore.getState().session
+    if (prev) {
+      useSessionStore.setState({
+        session: {
+          ...prev,
+          moduleStates: {
+            STUDENT_MANAGEMENT: 'active',
+            SCHEDULE_MANAGEMENT: 'active',
+            FACILITY_MANAGEMENT: 'active',
+          },
+        },
+      })
+    }
     const legacy: Department = {
       ...department,
       modules: ['STUDENT_MANAGEMENT', 'SCHEDULE_MANAGEMENT', 'CLASS_MANAGEMENT'],

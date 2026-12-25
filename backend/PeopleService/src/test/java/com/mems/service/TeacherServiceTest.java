@@ -61,6 +61,7 @@ class TeacherServiceTest {
         service = new TeacherService(
             mock(MemberService.class),
             new TeacherRepository(jdbc, specialtyRepository, new ObjectMapper()),
+            new com.mems.repository.TeacherConstraintRepository(jdbc),
             new StaffProfileRepository(jdbc),
             specialtyRepository,
             new SpecialtyService(specialtyRepository, new com.mems.repository.SubjectRepository(jdbc), actor),

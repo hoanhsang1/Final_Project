@@ -92,7 +92,7 @@ describe('DelegationsPage — uỷ quyền', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Tạo uỷ quyền' }))
     const dialog = await screen.findByRole('dialog')
     await userEvent.selectOptions(within(dialog).getByRole('combobox'), 'staff-1')
-    await userEvent.click(within(dialog).getByLabelText('employee.approve_resignation'))
+    await userEvent.click(within(dialog).getByLabelText('Duyệt nghỉ việc'))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Tạo uỷ quyền' }))
 
     await waitFor(() =>

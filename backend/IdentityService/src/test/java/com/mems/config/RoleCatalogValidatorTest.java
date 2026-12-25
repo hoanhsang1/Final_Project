@@ -39,8 +39,6 @@ class RoleCatalogValidatorTest {
             when(jdbc.queryForObject(anyString(), eq(Integer.class), eq(role), eq("organization")))
                 .thenReturn(count);
         }
-        when(jdbc.queryForObject(anyString(), eq(Integer.class), eq(RoleCatalog.SUPER_ADMIN), eq("platform")))
-            .thenReturn(1);
 
         assertThatThrownBy(() -> new RoleCatalogValidator(jdbc).run(null))
             .isInstanceOf(IllegalStateException.class)

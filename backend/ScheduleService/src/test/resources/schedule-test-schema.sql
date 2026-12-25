@@ -48,10 +48,43 @@ CREATE TABLE IF NOT EXISTS class_slot_rule (
 CREATE TABLE IF NOT EXISTS teacher_availability (
  id VARCHAR(36) PRIMARY KEY,org_id VARCHAR(36) NOT NULL,teacher_id VARCHAR(36) NOT NULL,
  weekday TINYINT NOT NULL,from_period INT NOT NULL,to_period INT NOT NULL,
- kind VARCHAR(16) NOT NULL,created_at TIMESTAMP NOT NULL,updated_at TIMESTAMP,
+ kind VARCHAR(16) NOT NULL,
+ status VARCHAR(20) NOT NULL DEFAULT 'APPROVED',
+ reason VARCHAR(500),
+ requested_by VARCHAR(36),
+ approved_by VARCHAR(36),
+ approved_at TIMESTAMP,
+ reject_reason VARCHAR(500),
+ created_at TIMESTAMP NOT NULL,updated_at TIMESTAMP,
  UNIQUE (org_id, teacher_id, weekday, from_period, to_period),
  CHECK (weekday BETWEEN 1 AND 7),CHECK (from_period >= 1),CHECK (to_period >= from_period),
- CHECK (kind IN ('AVAILABLE','UNAVAILABLE'))
+ CHECK (kind IN ('AVAILABLE','UNAVAILABLE')),
+ CHECK (status IN ('PENDING','APPROVED','REJECTED'))
+);
+CREATE TABLE IF NOT EXISTS org_schedule_setting (
+ org_id VARCHAR(36) PRIMARY KEY,
+ allowed_weekdays VARCHAR(20) NOT NULL DEFAULT '1,2,3,4,5,6',
+ morning_end_time TIME NOT NULL DEFAULT '12:00:00',
+ afternoon_end_time TIME NOT NULL DEFAULT '18:00:00',
+ updated_by VARCHAR(36),
+ updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS teacher_unavailable_time (
+ id VARCHAR(36) PRIMARY KEY,
+ org_id VARCHAR(36) NOT NULL,
+ teacher_id VARCHAR(36) NOT NULL,
+ start_at TIMESTAMP NOT NULL,
+ end_at TIMESTAMP NOT NULL,
+ reason VARCHAR(500) NOT NULL,
+ status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+ requested_by VARCHAR(36) NOT NULL,
+ approved_by VARCHAR(36),
+ approved_at TIMESTAMP,
+ reject_reason VARCHAR(500),
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP,
+ CHECK (end_at > start_at),
+ CHECK (status IN ('PENDING','APPROVED','REJECTED'))
 );
 CREATE TABLE IF NOT EXISTS schedule_draft (
  id VARCHAR(36) PRIMARY KEY,org_id VARCHAR(36) NOT NULL,department_id VARCHAR(36) NOT NULL,

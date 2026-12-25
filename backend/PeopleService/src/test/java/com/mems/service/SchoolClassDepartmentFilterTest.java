@@ -59,6 +59,7 @@ class SchoolClassDepartmentFilterTest {
             teacherRepository, classStatusService, subjectRepository, mock(ClassSubjectService.class),
             outbox, "TEACHER_ASSIGNMENT");
         when(actor.orgId()).thenReturn("org-1");
+        when(identityClient.activeModules("org-1")).thenReturn(List.of("STUDENT_MANAGEMENT"));
         when(identityClient.moduleStatus("org-1")).thenReturn(List.of(
             Map.of("code", "STUDENT_MANAGEMENT", "status", "active")));
         when(actor.forbidden(anyString()))
