@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS position_permission (
  FOREIGN KEY(position_id) REFERENCES position(id) ON DELETE CASCADE
 );
 CREATE TABLE IF NOT EXISTS department_member (
- user_id VARCHAR(36) PRIMARY KEY, org_id VARCHAR(36) NOT NULL, department_id VARCHAR(36) NOT NULL,
+ user_id VARCHAR(36) PRIMARY KEY, org_id VARCHAR(36) NOT NULL, department_id VARCHAR(36),
  role VARCHAR(20) NOT NULL, appointed_by VARCHAR(36) NOT NULL, appointed_at TIMESTAMP NOT NULL,
  username VARCHAR(100), status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE', resigned_at TIMESTAMP,
  UNIQUE(user_id,org_id), FOREIGN KEY(department_id,org_id) REFERENCES department(id,org_id)
@@ -274,7 +274,7 @@ CREATE TABLE IF NOT EXISTS class_close_event (
 );
 CREATE TABLE IF NOT EXISTS transfer_request (
  id VARCHAR(36) PRIMARY KEY, org_id VARCHAR(36) NOT NULL, user_id VARCHAR(36) NOT NULL,
- from_department_id VARCHAR(36) NOT NULL, to_department_id VARCHAR(36) NOT NULL,
+ from_department_id VARCHAR(36), to_department_id VARCHAR(36) NOT NULL,
  reason VARCHAR(1000) NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
  requested_by VARCHAR(36) NOT NULL, requested_at TIMESTAMP NOT NULL,
  applied_at TIMESTAMP, applied_by VARCHAR(36)

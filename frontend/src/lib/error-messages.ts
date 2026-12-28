@@ -60,7 +60,8 @@ const MESSAGES: Record<string, string> = {
   SELF_APPROVAL_NOT_ALLOWED: 'Bạn không thể tự duyệt yêu cầu của chính mình.',
   TRANSFER_NOT_FOUND: 'Không tìm thấy yêu cầu chuyển phòng.',
   TRANSFER_SAME_DEPARTMENT: 'Phòng ban nguồn và đích phải khác nhau.',
-  TRANSFER_HEAD_MISSING: 'Phòng ban nguồn hoặc đích chưa có Trưởng phòng nên không thể tạo yêu cầu.',
+  TRANSFER_HEAD_MISSING:
+    'Phòng ban nguồn hoặc đích chưa có nhân sự giữ chức danh Trưởng phòng đang hoạt động. Vui lòng gán Trưởng phòng cho cả hai phòng ban trước khi tạo yêu cầu.',
   TRANSFER_ALREADY_PENDING: 'Nhân sự này đang có một yêu cầu chuyển phòng chờ duyệt.',
   TRANSFER_OWNER_NOT_ALLOWED: 'Chủ tổ chức không thể chuyển phòng ban.',
   TRANSFER_STEP_NOT_ALLOWED: 'Bạn không phải người duyệt của bước này.',

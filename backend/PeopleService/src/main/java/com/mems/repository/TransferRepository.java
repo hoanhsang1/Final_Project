@@ -19,7 +19,7 @@ import java.util.*;
  */
 @Repository
 public class TransferRepository {
-    public static final List<String> STEPS = List.of("SOURCE_HEAD", "TARGET_HEAD", "HR", "EMPLOYEE");
+    public static final List<String> STEPS = List.of("SOURCE_HEAD", "TARGET_HEAD", "HR");
 
     private final JdbcTemplate jdbc;
 
@@ -35,7 +35,8 @@ public class TransferRepository {
             VALUES (?,?,?,?,?,?,'PENDING',?,?)
             """, id, orgId, userId, fromDepartmentId, toDepartmentId, reason, requestedBy,
             Timestamp.from(Instant.now()));
-        for (String step : STEPS) {
+        List<String> steps = fromDepartmentId == null ? List.of("TARGET_HEAD", "HR") : STEPS;
+        for (String step : steps) {
             jdbc.update("""
                 INSERT INTO transfer_approval(id, org_id, request_id, step, decision)
                 VALUES (?,?,?,?,'PENDING')
@@ -43,13 +44,21 @@ public class TransferRepository {
         }
     }
 
-    /** Phòng ban hiện tại (đang ACTIVE) của nhân sự — mỗi người chỉ thuộc một phòng. */
+    /** Phòng ban hiện tại (đang ACTIVE) của nhân sự — null nếu chưa thuộc phòng ban nào. */
     public Optional<String> currentDepartment(String orgId, String userId) {
         var rows = jdbc.queryForList("""
             SELECT department_id FROM department_member
             WHERE user_id=? AND org_id=? AND status='ACTIVE'
             """, String.class, userId, orgId);
-        return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
+        return rows.isEmpty() ? Optional.empty() : Optional.ofNullable(rows.get(0));
+    }
+
+    public boolean isUnassignedActiveMember(String orgId, String userId) {
+        Integer count = jdbc.queryForObject("""
+            SELECT COUNT(*) FROM department_member
+            WHERE user_id=? AND org_id=? AND department_id IS NULL AND status='ACTIVE'
+            """, Integer.class, userId, orgId);
+        return count != null && count > 0;
     }
 
     public boolean hasPending(String orgId, String userId) {
@@ -122,6 +131,7 @@ public class TransferRepository {
     /** Người đang giữ chức danh trưởng phòng (scope DEPARTMENT) của phòng. */
     public Set<String> headHolders(String orgId, String departmentId,
                                    Collection<String> headPositionNames) {
+        if (departmentId == null || departmentId.isBlank()) return Set.of();
         List<String> names = headPositionNames == null ? List.of()
             : headPositionNames.stream().filter(Objects::nonNull).distinct().toList();
         if (names.isEmpty()) return Set.of();

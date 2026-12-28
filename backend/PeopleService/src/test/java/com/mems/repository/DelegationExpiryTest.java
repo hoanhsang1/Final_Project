@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** DEL-04: chỉ ủy quyền quá hạn còn ACTIVE mới bị chuyển EXPIRED. */
 @JdbcTest
 class DelegationExpiryTest {
-    private static final Instant NOW = Instant.parse("2026-11-19T00:00:00Z");
+    private Instant NOW;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -24,6 +24,7 @@ class DelegationExpiryTest {
 
     @BeforeEach
     void setUp() {
+        NOW = Instant.now();
         repository = new DelegationRepository(jdbc);
         insert("del-expired", "ACTIVE", NOW.minusSeconds(86_400));
         insert("del-open", "ACTIVE", null);

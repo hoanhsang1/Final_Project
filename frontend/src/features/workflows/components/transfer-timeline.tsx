@@ -6,11 +6,15 @@ import {
 import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/cn'
 
-/** Tiến độ 4 bước theo đúng thứ tự SOURCE_HEAD → TARGET_HEAD → HR → EMPLOYEE. */
+/** Tiến độ duyệt chuyển/tiếp nhận phòng ban (không còn bước EMPLOYEE xác nhận). */
 export function TransferTimeline({ steps }: { steps: TransferStep[] }) {
+  const visibleOrder =
+    steps.length > 0
+      ? TRANSFER_STEP_ORDER.filter((code) => steps.some((item) => item.step === code))
+      : TRANSFER_STEP_ORDER
   return (
     <ol className="flex flex-col gap-2">
-      {TRANSFER_STEP_ORDER.map((code) => {
+      {visibleOrder.map((code) => {
         const step = steps.find((item) => item.step === code)
         const decision = step?.decision ?? 'PENDING'
         return (

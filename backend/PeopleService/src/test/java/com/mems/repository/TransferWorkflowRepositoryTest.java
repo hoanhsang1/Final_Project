@@ -90,14 +90,14 @@ class TransferWorkflowRepositoryTest {
     }
 
     @Test
-    @DisplayName("Yêu cầu chuyển phòng: 4 bước PENDING, bước chỉ quyết định một lần")
+    @DisplayName("Yêu cầu chuyển phòng: 3 bước PENDING (không cần EMPLOYEE), bước chỉ quyết định một lần")
     void transferStepsAreDecidedOnce() {
         transfers.create("r1", "org-1", "u1", "dept-old", "dept-new", "Lý do", "requester");
 
         assertThat(transfers.hasPending("org-1", "u1")).isTrue();
         assertThat(transfers.require("r1", "org-1").steps())
             .extracting(step -> step.step())
-            .containsExactly("SOURCE_HEAD", "TARGET_HEAD", "HR", "EMPLOYEE");
+            .containsExactly("SOURCE_HEAD", "TARGET_HEAD", "HR");
         assertThat(transfers.decideStep("r1", "SOURCE_HEAD", "APPROVED", "head-1", null)).isTrue();
         assertThat(transfers.decideStep("r1", "SOURCE_HEAD", "REJECTED", "head-2", null)).isFalse();
     }
@@ -113,7 +113,7 @@ class TransferWorkflowRepositoryTest {
             .hasSize(2)
             .allSatisfy(row -> assertThat(row.steps())
                 .extracting(step -> step.step())
-                .containsExactly("SOURCE_HEAD", "TARGET_HEAD", "HR", "EMPLOYEE"));
+                .containsExactly("SOURCE_HEAD", "TARGET_HEAD", "HR"));
         assertThat(transfers.listPending("org-1").get(0).steps().get(0).decision()).isEqualTo("APPROVED");
         assertThat(transfers.listRelated("org-1", "requester")).hasSize(2);
     }

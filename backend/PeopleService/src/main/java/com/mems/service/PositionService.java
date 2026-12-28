@@ -125,8 +125,9 @@ public class PositionService {
     }
 
     private void validateRequest(PositionRequest request) {
-        Set<String> validPermissions=identity.permissions().stream()
-            .map(PermissionResponse::code).collect(Collectors.toSet());
+        Map<String, PermissionResponse> permMap=identity.permissions().stream()
+            .collect(Collectors.toMap(PermissionResponse::code, p -> p, (a, b) -> a));
+        Set<String> validPermissions=permMap.keySet();
         if (!validPermissions.containsAll(request.permissions()))
             throw new AppException(ErrorCode.UNKNOWN_PERMISSION);
         Set<String> validBundles=identity.permissionBundles().stream()
@@ -140,6 +141,14 @@ public class PositionService {
                 "departmentId must be empty for an ORGANIZATION position");
         if ("ORGANIZATION".equals(request.scope()) && !actor.owner())
             throw actor.forbidden("Only the organization owner can manage ORGANIZATION-scope positions");
+
+        for (String permission : request.permissions()) {
+            PermissionResponse meta = permMap.get(permission);
+            if (meta != null && meta.allowedScopes() != null && !meta.allowedScopes().isEmpty()
+                    && !meta.allowedScopes().contains(request.scope())) {
+                throw actor.forbidden("Permission " + permission + " is not allowed in scope " + request.scope());
+            }
+        }
 
         DepartmentResponse department=null;
         if (request.departmentId()!=null)
@@ -176,6 +185,10 @@ public class PositionService {
         }
         Set<String> codes=new HashSet<>();
         for (PermissionResponse permission : identity.permissions()) {
+            if (permission.allowedScopes() != null && !permission.allowedScopes().isEmpty()
+                    && !permission.allowedScopes().contains("DEPARTMENT")) {
+                continue;
+            }
             String module=permission.moduleCode();
             if (module==null||module.isBlank()
                 || (modules.contains(module)&&activeModules.contains(module))) {

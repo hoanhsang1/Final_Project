@@ -34,6 +34,7 @@ export default defineConfig(({ mode }) => {
           [
             '/api',
             '/departments',
+            '/members',
             '/positions',
             '/permissions',
             '/permission-bundles',

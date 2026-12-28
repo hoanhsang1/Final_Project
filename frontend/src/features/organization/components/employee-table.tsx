@@ -33,9 +33,9 @@ export function EmployeeTable({
     {
       id: 'name',
       header: 'Nhân sự',
-      sortValue: (row) => row.fullName ?? row.username,
+      sortValue: (row) => row.fullName ?? row.username ?? '',
       cell: (row) => {
-        const name = row.fullName ?? row.username
+        const name = row.fullName ?? row.username ?? 'Nhân sự mới'
         return (
           <div className="flex items-center gap-2.5">
             <Avatar size="sm">
@@ -43,7 +43,9 @@ export function EmployeeTable({
             </Avatar>
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-ink-800">{name}</p>
-              <p className="truncate text-2xs text-ink-400">@{row.username}</p>
+              <p className="truncate text-2xs text-ink-400">
+                {row.username ? `@${row.username}` : 'Chưa cấp tài khoản'}
+              </p>
             </div>
           </div>
         )
@@ -106,8 +108,8 @@ export function EmployeeTable({
       header: 'Trạng thái',
       sortValue: (row) => row.status,
       cell: (row) => (
-        <div className="flex flex-col gap-1">
-          <Badge tone={row.status === 'ACTIVE' ? 'success' : 'neutral'} dot>
+        <div className="flex flex-col items-start gap-1">
+          <Badge className="w-fit" tone={row.status === 'ACTIVE' ? 'success' : 'neutral'} dot>
             {MEMBER_STATUS_LABELS[row.status] ?? row.status}
           </Badge>
           {row.teacher && row.teachingStatus ? (

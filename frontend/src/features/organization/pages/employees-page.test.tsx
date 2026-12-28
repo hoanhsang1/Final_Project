@@ -141,6 +141,7 @@ describe('EmployeesPage — danh bạ và tạo nhân sự', () => {
     await waitFor(() =>
       expect(departmentsApi.createMember).toHaveBeenCalledWith({
         departmentId: 'dept-1',
+        createAccount: true,
         username: 'ntb',
         email: 'ntb@example.test',
         role: 'STAFF',
@@ -161,7 +162,7 @@ describe('EmployeesPage — danh bạ và tạo nhân sự', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Tạo nhân sự' }))
 
     expect(await within(dialog).findByText('Nhập tên đăng nhập.')).toBeInTheDocument()
-    expect(within(dialog).getByText('Nhập email.')).toBeInTheDocument()
+    expect(within(dialog).getByText('Nhập email để cấp tài khoản.')).toBeInTheDocument()
     expect(within(dialog).getByText('Chọn ít nhất một chức vụ.')).toBeInTheDocument()
     expect(departmentsApi.createMember).not.toHaveBeenCalled()
   })
@@ -199,6 +200,7 @@ describe('EmployeesPage — danh bạ và tạo nhân sự', () => {
     await waitFor(() =>
       expect(departmentsApi.createMember).toHaveBeenCalledWith({
         departmentId: 'dept-1',
+        createAccount: true,
         username: 'gv.b',
         email: 'gv.b@example.test',
         role: 'STAFF',

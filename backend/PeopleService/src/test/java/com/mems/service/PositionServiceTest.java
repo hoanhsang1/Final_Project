@@ -63,9 +63,9 @@ class PositionServiceTest {
             new PermissionResponse("position.manage", "Manage positions", null),
             new PermissionResponse("department.view", "View departments", null),
             new PermissionResponse("department.manage", "Manage departments", null,
-                Set.of("ORGANIZATION")),
+                Set.of("ORGANIZATION", "DEPARTMENT")),
             new PermissionResponse("student.view", "View students", "STUDENT_MANAGEMENT",
-                Set.of("ORGANIZATION")),
+                Set.of("ORGANIZATION", "DEPARTMENT")),
             new PermissionResponse("facility.view", "View facilities", "FACILITY_MANAGEMENT"),
             new PermissionResponse("facility.manage", "Manage facilities", "FACILITY_MANAGEMENT")
         ));

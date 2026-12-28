@@ -43,7 +43,7 @@ export interface ApprovalInbox {
   total: number
 }
 
-export type TransferStepCode = 'SOURCE_HEAD' | 'TARGET_HEAD' | 'HR' | 'EMPLOYEE'
+export type TransferStepCode = 'SOURCE_HEAD' | 'TARGET_HEAD' | 'HR'
 
 export interface TransferDecisionInput {
   note?: string

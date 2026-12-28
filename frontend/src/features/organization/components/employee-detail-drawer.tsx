@@ -422,7 +422,7 @@ export function EmployeeDetailDrawer({
               onSuccess: (result) => {
                 setResetOpen(false)
                 setTempPassword({
-                  username: member.username,
+                  username: member.username ?? '',
                   password: result.temporaryPassword,
                   fullName: member.fullName,
                 })

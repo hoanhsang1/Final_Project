@@ -1,5 +1,5 @@
 import { ArrowLeftRight, Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { Badge } from '@/components/ui/badge'
@@ -22,7 +22,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ErrorState } from '@/components/ui/states'
 import { PageContainer } from '@/components/layout/page-container'
 import { usePermission } from '@/features/auth/hooks'
-import { useDepartments, useEmployeeDirectory } from '@/features/organization/hooks'
+import { DepartmentEmployeeSelect } from '@/features/organization/components/department-employee-select'
+import { useDepartments } from '@/features/organization/hooks'
 import {
   TRANSFER_STATUS_LABELS,
   TRANSFER_STEP_LABELS,
@@ -99,13 +100,13 @@ export function TransfersPage() {
   const currentUserId = session?.user.id ?? ''
   const workflow = useTransferWorkflow()
   const departments = useDepartments()
-  const directory = useEmployeeDirectory()
 
   const canCreate = can(PERM.employeeTransfer)
   const canViewEmployees = can(PERM.employeeView)
 
   const [tab, setTab] = useState<'inbox' | 'mine'>('inbox')
   const [createOpen, setCreateOpen] = useState(false)
+  const [sourceDeptId, setSourceDeptId] = useState('')
   const [userId, setUserId] = useState('')
   const [targetId, setTargetId] = useState('')
   const [reason, setReason] = useState('')
@@ -118,17 +119,6 @@ export function TransfersPage() {
   const inbox = workflow.inbox.data ?? []
   const mine = workflow.mine.data ?? []
 
-  const employeeOptions = useMemo(
-    () =>
-      directory.rows
-        .filter((row) => row.status === 'ACTIVE')
-        .map((row) => ({
-          id: row.userId,
-          label: `${row.fullName || row.username} · ${row.departmentName}`,
-        })),
-    [directory.rows],
-  )
-
   const submitCreate = () => {
     if (!userId) return setFormError('Chọn nhân sự cần điều chuyển.')
     if (!targetId) return setFormError('Chọn phòng ban đích.')
@@ -139,6 +129,7 @@ export function TransfersPage() {
         onSuccess: () => {
           toast.success('Đã tạo yêu cầu điều chuyển')
           setCreateOpen(false)
+          setSourceDeptId('')
           setUserId('')
           setTargetId('')
           setReason('')
@@ -267,23 +258,20 @@ export function TransfersPage() {
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="flex flex-col gap-4">
-            <Field label="Nhân sự" required error={formError && !userId ? formError : undefined}>
-              <select
-                value={userId}
-                onChange={(event) => {
-                  setUserId(event.target.value)
-                  setFormError(undefined)
-                }}
-                className="h-9.5 w-full rounded-md border border-line-strong bg-surface px-2 text-sm"
-              >
-                <option value="">Chọn nhân sự</option>
-                {employeeOptions.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <DepartmentEmployeeSelect
+              label="Nhân sự"
+              required
+              departmentId={sourceDeptId}
+              onDepartmentChange={(nextDept) => {
+                setSourceDeptId(nextDept)
+                if (targetId === nextDept) setTargetId('')
+              }}
+              value={userId}
+              onChange={(val) => {
+                setUserId(val)
+                setFormError(undefined)
+              }}
+            />
             <Field label="Phòng ban đích" required>
               <select
                 value={targetId}
@@ -294,11 +282,13 @@ export function TransfersPage() {
                 className="h-9.5 w-full rounded-md border border-line-strong bg-surface px-2 text-sm"
               >
                 <option value="">Chọn phòng ban</option>
-                {(departments.data ?? []).map((department) => (
-                  <option key={department.id} value={department.id}>
-                    {department.name}
-                  </option>
-                ))}
+                {(departments.data ?? [])
+                  .filter((department) => !sourceDeptId || department.id !== sourceDeptId)
+                  .map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.name}
+                    </option>
+                  ))}
               </select>
             </Field>
             <Field label="Lý do" required hint="Tối đa 1000 ký tự.">

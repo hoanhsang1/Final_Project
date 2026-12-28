@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @JdbcTest
 class OutboxEventRepositoryTest {
-    private static final Instant NOW = Instant.parse("2026-11-20T00:00:00Z");
+    private Instant NOW;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -25,6 +25,7 @@ class OutboxEventRepositoryTest {
 
     @BeforeEach
     void setUp() {
+        NOW = Instant.now();
         repository = new OutboxEventRepository(jdbc, new ObjectMapper());
         jdbc.update("DELETE FROM outbox_event");
     }

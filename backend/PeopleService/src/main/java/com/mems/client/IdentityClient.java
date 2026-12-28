@@ -126,8 +126,8 @@ public class IdentityClient {
             http.postForEntity("/internal/accounts", Map.of(
                 "userId", id, "orgId", orgId, "username", request.username().trim(), "email", request.email().trim(),
                 "temporaryPassword", password, "role", request.role(), "appointedBy", actorId), Void.class);
-        } catch (HttpClientErrorException.Conflict ex) {
-            throw new AppException(ErrorCode.ACCOUNT_EXISTS);
+        } catch (HttpClientErrorException ex) {
+            throw mapProvisioningClientError(ex);
         } catch (RestClientException ex) {
             throw unavailable(ex);
         }
@@ -140,11 +140,30 @@ public class IdentityClient {
             http.postForEntity("/internal/accounts", Map.of(
                 "userId", id, "orgId", orgId, "username", username, "email", email,
                 "temporaryPassword", password, "role", "STUDENT", "appointedBy", actorId), Void.class);
-        } catch (HttpClientErrorException.Conflict ex) {
-            throw new AppException(ErrorCode.ACCOUNT_EXISTS);
+        } catch (HttpClientErrorException ex) {
+            throw mapProvisioningClientError(ex);
         } catch (RestClientException ex) {
             throw unavailable(ex);
         }
+    }
+
+    private AppException mapProvisioningClientError(HttpClientErrorException ex) {
+        String body = ex.getResponseBodyAsString();
+        if (body != null) {
+            if (body.contains("\"USER_LIMIT_EXCEEDED\"")) {
+                return new AppException(ErrorCode.USER_LIMIT_EXCEEDED);
+            }
+            if (body.contains("\"EMAIL_EXISTS\"")) {
+                return new AppException(ErrorCode.EMAIL_EXISTS);
+            }
+            if (body.contains("\"LICENSE_EXPIRED\"")) {
+                return new AppException(ErrorCode.LICENSE_EXPIRED);
+            }
+        }
+        if (ex.getStatusCode().value() == HttpStatus.CONFLICT.value()) {
+            return new AppException(ErrorCode.ACCOUNT_EXISTS);
+        }
+        return unavailable(ex);
     }
 
     public void deleteAccount(String id, String orgId) {
