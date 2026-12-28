@@ -71,7 +71,9 @@ class LicenseServiceTest {
 
         assertThat(status.get("status")).isEqualTo("ENABLED");
         assertThat(status.get("orgName")).isEqualTo("ABC Company");
-        assertThat(status.get("maxUsers")).isEqualTo(50);
+        assertThat(status.get("perpetual")).isEqualTo(true);
+        assertThat(status.get("unlimitedUsers")).isEqualTo(true);
+        assertThat(status).doesNotContainKeys("maxUsers", "currentUsers", "expiresAt");
         assertThat(service.getEnabledModuleCodes(ORG_ID)).containsExactly("FACILITY_MANAGEMENT");
 
         List<Map<String, Object>> statuses = service.resolveModuleStatuses(ORG_ID);
@@ -113,14 +115,27 @@ class LicenseServiceTest {
     }
 
     @Test
-    @DisplayName("4. Expired license is rejected on activation and marks modules EXPIRED")
-    void expiredLicenseRejected() throws Exception {
-        String expiredToken = sign(keyPair.getPrivate(), validPayload(
+    @DisplayName("4. Existing license with past expiresAt remains valid (perpetual policy)")
+    void pastExpiresAtLicenseRemainsValid() throws Exception {
+        String legacyDatedToken = sign(keyPair.getPrivate(), validPayload(
             ORG_ID, List.of("FACILITY_MANAGEMENT"), Instant.now().minus(1, ChronoUnit.DAYS), 50));
 
-        assertThatThrownBy(() -> service.activateLicense(ORG_ID, expiredToken, "engineer"))
-            .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.LICENSE_EXPIRED));
+        Map<String, Object> status = service.activateLicense(ORG_ID, legacyDatedToken, "engineer");
+        assertThat(status.get("status")).isEqualTo("ENABLED");
+        assertThat(service.getEnabledModuleCodes(ORG_ID)).containsExactly("FACILITY_MANAGEMENT");
+    }
+
+    @Test
+    @DisplayName("4b. Perpetual license without expiresAt and maxUsers activates cleanly")
+    void perpetualPayloadWithoutExpiryOrMaxUsersActivates() throws Exception {
+        LicensePayload perpetual = new LicensePayload(
+            "MEMS-2026-PERP", ORG_ID, "Perpetual Org",
+            List.of("FACILITY_MANAGEMENT"), Instant.now().minus(1, ChronoUnit.HOURS),
+            null, null, 1
+        );
+        String token = sign(keyPair.getPrivate(), perpetual);
+        Map<String, Object> status = service.activateLicense(ORG_ID, token, "engineer");
+        assertThat(status.get("status")).isEqualTo("ENABLED");
     }
 
     @Test
@@ -146,17 +161,20 @@ class LicenseServiceTest {
     }
 
     @Test
-    @DisplayName("8. Enforces maxUsers quota when accounts reach limit")
-    void enforcesMaxUsersQuota() throws Exception {
+    @DisplayName("8. Allows unlimited account creation when license is valid, still blocks when license is missing")
+    void allowsUnlimitedUsersWithValidLicense() throws Exception {
+        assertThatThrownBy(() -> service.requireUserQuotaAvailable(ORG_ID))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.LICENSE_INVALID));
+
         String token = sign(keyPair.getPrivate(), validPayload(
             ORG_ID, List.of("FACILITY_MANAGEMENT"), Instant.now().plus(30, ChronoUnit.DAYS), 1));
         service.activateLicense(ORG_ID, token, "engineer");
 
         jdbc.update("INSERT INTO account(id, org_id, username, email, password_hash, status) VALUES ('acc-1', ?, 'owner', 'o@a.com', 'h', 'active')", ORG_ID);
 
-        assertThatThrownBy(() -> service.requireUserQuotaAvailable(ORG_ID))
-            .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.USER_LIMIT_EXCEEDED));
+        // No longer throws USER_LIMIT_EXCEEDED even when currentUsers >= legacy maxUsers
+        service.requireUserQuotaAvailable(ORG_ID);
     }
 
     private LicensePayload validPayload(String orgId, List<String> modules, Instant expiresAt, int maxUsers) {

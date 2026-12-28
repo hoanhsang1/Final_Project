@@ -46,7 +46,9 @@ describe('OrgModulesPage — Bản quyền & Module (chỉ đọc)', () => {
 
     expect(await screen.findByText('MEMS-2026-001')).toBeInTheDocument()
     expect(screen.getByText('ABC Company')).toBeInTheDocument()
-    expect(screen.getByText('5 / 100')).toBeInTheDocument()
+    expect(screen.getByText('Đang hoạt động · Vĩnh viễn')).toBeInTheDocument()
+    expect(screen.getByText('Không giới hạn số lượng')).toBeInTheDocument()
+    expect(screen.queryByText(/\/ 100/)).not.toBeInTheDocument()
     expect(screen.getByText('Quản lý đào tạo')).toBeInTheDocument()
     expect(screen.getByText('Đã cấp phép')).toBeInTheDocument()
     expect(screen.getByText('Chưa cấp phép')).toBeInTheDocument()

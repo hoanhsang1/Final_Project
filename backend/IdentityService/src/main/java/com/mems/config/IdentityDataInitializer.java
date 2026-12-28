@@ -66,7 +66,7 @@ public class IdentityDataInitializer implements ApplicationRunner {
             jdbc.update("""
                 INSERT INTO role_permission(role_id,permission_id)
                 SELECT r.id,p.id FROM role r JOIN permission p ON p.code=?
-                WHERE r.code IN ('OWNER','ORG_OWNER')
+                WHERE r.code = 'OWNER'
                 ON DUPLICATE KEY UPDATE permission_id=VALUES(permission_id)
                 """, permission.code());
         }

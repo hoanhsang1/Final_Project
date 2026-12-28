@@ -5,36 +5,28 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Canonical role catalog (AUTH-06).
+ * Canonical role catalog (Single-Organization MEMS).
  *
- * <p>Role chỉ quyết định <em>nguồn quyền</em> lúc đăng nhập và lớp tài khoản,
- * không cấp quyền nghiệp vụ. Quyền nghiệp vụ do chức danh (PeopleService)
- * quyết định. Các role legacy được giữ để đọc dữ liệu cũ, không cấp mới.</p>
+ * <p>Chỉ duy trì 5 role đang sử dụng: OWNER, MANAGER, STAFF, TEACHER, STUDENT.
+ * Các role legacy không còn sử dụng (ORG_OWNER, ORG_ADMIN, ACADEMIC_STAFF,
+ * FACILITY_STAFF, SUPER_ADMIN) đã được loại bỏ.</p>
  */
 public final class RoleCatalog {
-    public static final String SUPER_ADMIN = "SUPER_ADMIN";
     public static final String OWNER = "OWNER";
-    /** Alias tương thích của OWNER trong dữ liệu cũ. */
-    public static final String OWNER_ALIAS = "ORG_OWNER";
     public static final String MANAGER = "MANAGER";
     public static final String STAFF = "STAFF";
     public static final String STUDENT = "STUDENT";
-    /** Role tự phục vụ legacy; giáo viên mới là STAFF + position profile_type TEACHER. */
     public static final String TEACHER = "TEACHER";
 
     public static final List<String> REQUIRED_ORGANIZATION_ROLES =
-        List.of(OWNER, OWNER_ALIAS, MANAGER, STAFF, STUDENT, TEACHER);
+        List.of(OWNER, MANAGER, STAFF, STUDENT, TEACHER);
 
-    public static final Set<String> OWNER_ROLES = Set.of(OWNER, OWNER_ALIAS);
+    public static final Set<String> OWNER_ROLES = Set.of(OWNER);
     public static final Set<String> EMPLOYEE_ROLES = Set.of(MANAGER, STAFF);
     public static final Set<String> SELF_ROLES = Set.of(STUDENT, TEACHER);
-    public static final Set<String> LEGACY_ROLES =
-        Set.of("ORG_ADMIN", "ACADEMIC_STAFF", "FACILITY_STAFF");
+    public static final Set<String> LEGACY_ROLES = Set.of();
 
-    /**
-     * Role được phép tạo/đổi qua AccountsPage. OWNER/ORG_OWNER đến từ đăng ký
-     * tổ chức; role legacy không cấp mới.
-     */
+    /** Role được phép cấp cho nhân sự / học viên của tổ chức. */
     public static final Set<String> PLATFORM_CREATABLE =
         Set.of(MANAGER, STAFF, STUDENT, TEACHER);
 

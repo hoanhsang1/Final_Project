@@ -38,7 +38,6 @@ public class LicenseService {
     public static final String TOKEN_PREFIX = "MEMS1";
     public static final String STATUS_ENABLED = "ENABLED";
     public static final String STATUS_DISABLED = "DISABLED";
-    public static final String STATUS_EXPIRED = "EXPIRED";
     public static final String STATUS_INVALID = "INVALID";
 
     private final JdbcTemplate jdbc;
@@ -111,8 +110,6 @@ public class LicenseService {
                 || isBlank(payload.organizationId())
                 || isBlank(payload.orgName())
                 || payload.issuedAt() == null
-                || payload.expiresAt() == null
-                || payload.maxUsers() == null || payload.maxUsers() <= 0
                 || payload.licenseVersion() == null || payload.licenseVersion() < 1
                 || payload.allowedModules() == null || payload.allowedModules().isEmpty()) {
             throw new AppException(ErrorCode.LICENSE_INVALID, "Incomplete license payload");
@@ -123,12 +120,8 @@ public class LicenseService {
                 "License organizationId does not match this deployment");
         }
 
-        Instant now = Instant.now(clock);
-        if (!payload.expiresAt().isAfter(now)) {
-            throw new AppException(ErrorCode.LICENSE_EXPIRED,
-                "License expired at " + payload.expiresAt());
-        }
-
+        // Bản quyền không thời hạn & không giới hạn số lượng tài khoản:
+        // vẫn giữ expiresAt/maxUsers dạng optional trong LicensePayload để tương thích chữ ký của các license cũ.
         Set<String> validModules = new LinkedHashSet<>(jdbc.queryForList(
             "SELECT code FROM module WHERE is_active = TRUE", String.class));
         for (String mod : payload.allowedModules()) {
@@ -163,6 +156,10 @@ public class LicenseService {
             """, orgId);
 
         String rowId = UUID.randomUUID().toString();
+        Instant storedExpiresAt = payload.expiresAt() != null
+            ? payload.expiresAt()
+            : Instant.parse("2099-12-31T23:59:59Z");
+        int storedMaxUsers = payload.maxUsers() != null ? payload.maxUsers() : 0;
         jdbc.update("""
             INSERT INTO organization_license
                 (id, org_id, license_id, org_name, allowed_modules, issued_at, expires_at,
@@ -170,8 +167,8 @@ public class LicenseService {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
             """,
             rowId, orgId, payload.licenseId(), payload.orgName().trim(), modulesJson,
-            Timestamp.from(payload.issuedAt()), Timestamp.from(payload.expiresAt()),
-            payload.maxUsers(), payload.licenseVersion(), rawToken.trim(),
+            Timestamp.from(payload.issuedAt()), Timestamp.from(storedExpiresAt),
+            storedMaxUsers, payload.licenseVersion(), rawToken.trim(),
             Timestamp.from(Instant.now(clock)), activatedBy);
 
         // Bind organization name & mark deployment setup completed
@@ -214,17 +211,17 @@ public class LicenseService {
     }
 
     /**
-     * Evaluates current license status by re-verifying the stored raw token signature & expiry.
+     * Evaluates current license status by re-verifying the stored raw token signature and module list.
+     * Perpetual & unlimited accounts: no expiration or maxUsers enforcement.
      */
     @Transactional(readOnly = true)
     public Map<String, Object> getLicenseStatus(String orgId) {
         if (isBlank(orgId)) {
             orgId = resolveSingleOrgId();
         }
-        int currentUsers = countOrgAccounts(orgId);
         List<Map<String, Object>> rows = jdbc.queryForList("""
-            SELECT id, org_id, license_id, org_name, allowed_modules, issued_at, expires_at,
-                   max_users, license_version, raw_license_token, activated_at
+            SELECT id, org_id, license_id, org_name, allowed_modules, issued_at,
+                   license_version, raw_license_token, activated_at
             FROM organization_license
             WHERE org_id = ? AND status = 'active'
             ORDER BY activated_at DESC
@@ -235,7 +232,6 @@ public class LicenseService {
             Map<String, Object> res = new LinkedHashMap<>();
             res.put("status", STATUS_INVALID);
             res.put("organizationId", orgId);
-            res.put("currentUsers", currentUsers);
             res.put("allowedModules", List.of());
             res.put("reason", "No active license installed");
             return res;
@@ -245,7 +241,6 @@ public class LicenseService {
         String rawToken = (String) row.get("raw_license_token");
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("organizationId", orgId);
-        res.put("currentUsers", currentUsers);
 
         try {
             LicensePayload payload = verifyToken(rawToken, orgId);
@@ -254,23 +249,13 @@ public class LicenseService {
             res.put("orgName", payload.orgName());
             res.put("allowedModules", payload.allowedModules());
             res.put("issuedAt", payload.issuedAt().toString());
-            res.put("expiresAt", payload.expiresAt().toString());
-            res.put("maxUsers", payload.maxUsers());
             res.put("licenseVersion", payload.licenseVersion());
+            res.put("perpetual", true);
+            res.put("unlimitedUsers", true);
         } catch (AppException ex) {
-            if (ex.getErrorCode() == ErrorCode.LICENSE_EXPIRED) {
-                res.put("status", STATUS_EXPIRED);
-                res.put("licenseId", row.get("license_id"));
-                res.put("orgName", row.get("org_name"));
-                res.put("maxUsers", row.get("max_users"));
-                res.put("expiresAt", toIso(row.get("expires_at")));
-                res.put("allowedModules", List.of());
-                res.put("reason", ex.getMessage());
-            } else {
-                res.put("status", STATUS_INVALID);
-                res.put("allowedModules", List.of());
-                res.put("reason", ex.getMessage());
-            }
+            res.put("status", STATUS_INVALID);
+            res.put("allowedModules", List.of());
+            res.put("reason", ex.getMessage());
         }
         return res;
     }
@@ -311,9 +296,7 @@ public class LicenseService {
         return catalog.stream().map(mod -> {
             String code = (String) mod.get("code");
             String modStatus;
-            if (STATUS_EXPIRED.equals(licenseStatus)) {
-                modStatus = STATUS_EXPIRED;
-            } else if (STATUS_INVALID.equals(licenseStatus)) {
+            if (STATUS_INVALID.equals(licenseStatus)) {
                 modStatus = STATUS_INVALID;
             } else {
                 modStatus = allowedSet.contains(code) ? STATUS_ENABLED : STATUS_DISABLED;
@@ -328,32 +311,17 @@ public class LicenseService {
     }
 
     /**
-     * Enforces valid non-expired License and maxUsers quota before creating any new account.
+     * Enforces that a valid signed License is installed before creating any new account.
+     * Account quantity is no longer limited (maxUsers removed).
      */
     @Transactional(readOnly = true)
     public void requireUserQuotaAvailable(String orgId) {
         Map<String, Object> license = getLicenseStatus(orgId);
         String licenseStatus = (String) license.get("status");
-        if (STATUS_EXPIRED.equals(licenseStatus)) {
-            throw new AppException(ErrorCode.LICENSE_EXPIRED,
-                "Cannot create user: organization license has expired");
-        }
         if (!STATUS_ENABLED.equals(licenseStatus)) {
             throw new AppException(ErrorCode.LICENSE_INVALID,
                 "Cannot create user: no valid license installed");
         }
-        int maxUsers = ((Number) license.get("maxUsers")).intValue();
-        int currentUsers = ((Number) license.get("currentUsers")).intValue();
-        if (currentUsers >= maxUsers) {
-            throw new AppException(ErrorCode.USER_LIMIT_EXCEEDED,
-                "Maximum licensed user limit reached (" + currentUsers + "/" + maxUsers + ")");
-        }
-    }
-
-    private int countOrgAccounts(String orgId) {
-        Integer count = jdbc.queryForObject(
-            "SELECT COUNT(*) FROM account WHERE org_id = ?", Integer.class, orgId);
-        return count == null ? 0 : count;
     }
 
     public String resolveSingleOrgId() {

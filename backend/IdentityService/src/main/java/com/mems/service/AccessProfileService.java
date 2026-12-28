@@ -17,7 +17,7 @@ public class AccessProfileService {
         Set.of("student.self_view", "class.self_view", "schedule.self_view");
 
     public AccessProfile resolve(Account account,List<String> roles) {
-        if(roles.contains("OWNER") || roles.contains("ORG_OWNER"))
+        if(roles.contains("OWNER"))
             return new AccessProfile("OWNER",null,PermissionCatalog.ENTRIES.stream()
                 .map(PermissionCatalog.PermissionDefinition::code).collect(Collectors.toCollection(TreeSet::new)));
         if(roles.contains("MANAGER") || roles.contains("STAFF")) {

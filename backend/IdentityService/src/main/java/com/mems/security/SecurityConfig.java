@@ -86,6 +86,11 @@ public class SecurityConfig {
                 ).hasRole("OWNER")
 
                 .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/v1/organizations/audit-logs"
+                ).hasAnyAuthority("ROLE_OWNER", "org.audit.view")
+
+                .requestMatchers(
                     "/api/v1/accounts/**",
                     "/api/v1/audit-logs/**"
                 ).hasRole("OWNER")
