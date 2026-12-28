@@ -4,7 +4,7 @@ import { Logo } from '@/components/brand/logo'
 import { ForbiddenState } from '@/components/ui/states'
 import { useAuthStatus, useSession } from '@/features/auth/hooks'
 import { canEnter, defaultRouteFor, hasModule } from '@/routes/access'
-import { moduleState, type WorkspaceId } from '@/lib/nav'
+import { isPureStudent, isStudentRole, moduleState, type WorkspaceId } from '@/lib/nav'
 
 /** Màn hình chờ khi đang khôi phục phiên từ token. */
 export function BootSplash() {
@@ -67,15 +67,33 @@ export function PermissionGuard({
   permission,
   anyOf,
   ownerOnly,
+  studentOnly,
+  excludePureStudent,
   children,
 }: {
   permission?: string
   anyOf?: string[]
   ownerOnly?: boolean
+  studentOnly?: boolean
+  excludePureStudent?: boolean
   children: React.ReactNode
 }) {
   const session = useSession()
   if (!session) return null
+  if (studentOnly && !isStudentRole(session)) {
+    return (
+      <div className="py-10">
+        <ForbiddenState />
+      </div>
+    )
+  }
+  if (excludePureStudent && isPureStudent(session)) {
+    return (
+      <div className="py-10">
+        <ForbiddenState />
+      </div>
+    )
+  }
   const owner = session.roles.some((role) => role === 'OWNER' || role === 'ORG_OWNER')
   const codes = anyOf ?? (permission ? [permission] : [])
   const allowed = ownerOnly
@@ -100,8 +118,12 @@ export function ModuleGuard({
 }) {
   const session = useSession()
   if (!session) return null
+  const state = moduleState(session, moduleCode)
+  // Khi moduleStates chưa nạp xong (unknown), không chặn sớm để tránh nháy lỗi giả.
+  if (state === 'unknown' && !session.moduleStates) {
+    return <>{children}</>
+  }
   if (!hasModule(session, moduleCode)) {
-    const state = moduleState(session, moduleCode)
     const title =
       state === 'EXPIRED'
         ? 'License đã hết hạn'

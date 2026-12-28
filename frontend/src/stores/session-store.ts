@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 
+import { clearAppQueryCache } from '@/lib/cache-config'
 import { claimsToSession, decodeJwt, isTokenExpired } from '@/lib/jwt'
 import { tokenStorage } from '@/lib/token-storage'
 import type {
@@ -50,11 +51,20 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   refreshToken: null,
 
   loginSuccess: (response) => {
+    const previous = get().session
     const session = buildSession(response.accessToken)
     if (!session) {
+      clearAppQueryCache()
       tokenStorage.clear()
       set({ status: 'unauthenticated', session: null, accessToken: null, refreshToken: null })
       return
+    }
+    if (
+      previous &&
+      (previous.user.id !== session.user.id ||
+        previous.user.organizationId !== session.user.organizationId)
+    ) {
+      clearAppQueryCache()
     }
     tokenStorage.set(response.accessToken, response.refreshToken)
     set({
@@ -133,6 +143,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   },
 
   clear: () => {
+    clearAppQueryCache()
     tokenStorage.clear()
     set({ status: 'unauthenticated', session: null, accessToken: null, refreshToken: null })
   },

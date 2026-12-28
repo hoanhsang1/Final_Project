@@ -9,7 +9,7 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { Badge } from '@/components/ui/badge'
@@ -32,7 +32,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ErrorState } from '@/components/ui/states'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PageContainer } from '@/components/layout/page-container'
-import { useAssignableTeachers, useClasses } from '@/features/academic/hooks'
+import { useAssignableTeachers, useClasses, useSubjectCategories } from '@/features/academic/hooks'
 import { usePermission } from '@/features/auth/hooks'
 import { useDepartments } from '@/features/organization/hooks'
 import { useDepartmentScope } from '@/features/organization/use-scope'
@@ -107,11 +107,17 @@ function SessionDialog({
   departmentId: string | null
   session: ScheduleSession | null
 }) {
+  const { can } = usePermission()
+  const canLoadTeachers =
+    can(PERM.classAssignTeacher) ||
+    can(PERM.scheduleCreate) ||
+    can(PERM.scheduleUpdate) ||
+    can(PERM.scheduleEdit)
   const classes = useClasses(
-    { page: 1, size: 100, selectable: true, departmentId: departmentId || undefined },
+    { page: 1, size: 100, selectable: true },
     open && Boolean(departmentId),
   )
-  const teachers = useAssignableTeachers('', open)
+  const teachers = useAssignableTeachers('', open && canLoadTeachers)
   const mutations = useScheduleMutations(departmentId)
   const [form, setForm] = useState<SessionForm>(EMPTY_FORM)
   const [error, setError] = useState<string>()
@@ -280,8 +286,14 @@ type ScheduleTab = 'week' | 'list'
 export function SchedulePage() {
   const { can } = usePermission()
   const scope = useDepartmentScope()
-  const departments = useDepartments()
-  const classes = useClasses({ page: 1, size: 100 })
+  const departments = useDepartments({ enabled: !scope.isScoped })
+  const faculties = useSubjectCategories()
+  const [selectedFacultyId, setSelectedFacultyId] = useState('')
+  const classes = useClasses({
+    page: 1,
+    size: 100,
+    categoryId: selectedFacultyId || undefined,
+  })
   const [tab, setTab] = useState<ScheduleTab>('week')
   const [departmentId, setDepartmentId] = useState('')
   const [filterClassId, setFilterClassId] = useState('')
@@ -328,13 +340,20 @@ export function SchedulePage() {
     weekParams,
   )
 
+  const facultyClassIds = useMemo(() => {
+    if (!selectedFacultyId) return null
+    return new Set((classes.data?.items ?? []).map((item) => item.id))
+  }, [classes.data, selectedFacultyId])
+
   const weekEntries: WeekCalendarEntry[] = weekQueries.flatMap((query, index) => {
     const department = weekDepartments[index]
     if (!department || hiddenDepartmentIds.includes(department.id)) return []
-    return (query.data ?? []).map((session) => ({ session, lane: index }))
+    return (query.data ?? [])
+      .filter((session) => !facultyClassIds || facultyClassIds.has(session.classId))
+      .map((session) => ({ session, lane: index }))
   })
   const weekLoading =
-    departments.isLoading ||
+    (!scope.isScoped && departments.isLoading) ||
     (weekDepartments.length > 0 && weekQueries.some((query) => query.isPending))
   const weekFailed =
     weekDepartments.length > 0 && weekQueries.every((query) => query.isError)
@@ -348,10 +367,19 @@ export function SchedulePage() {
   )
   const listSessions = useSchedules(createDepartmentId, listBounds)
   const listMutations = useScheduleMutations(createDepartmentId)
-  const listRows = listSessions.data ?? []
+  const listRows = useMemo(
+    () =>
+      (listSessions.data ?? []).filter(
+        (session) => !facultyClassIds || facultyClassIds.has(session.classId),
+      ),
+    [facultyClassIds, listSessions.data],
+  )
+  const canUpdateSession = can(PERM.scheduleUpdate) || can(PERM.scheduleEdit)
 
+  // Giữ danh mục phòng tích lũy qua các lần tải để khi chọn lọc 1 phòng không làm mất các phòng khác trên dropdown.
+  const knownRoomsRef = useRef<Map<string, string>>(new Map())
   const roomOptions = useMemo(() => {
-    const map = new Map<string, string>()
+    const map = new Map(knownRoomsRef.current)
     for (const q of weekQueries) {
       for (const s of q.data ?? []) {
         if (s.roomId) map.set(s.roomId, s.roomCode ?? s.roomId.slice(0, 8))
@@ -360,7 +388,10 @@ export function SchedulePage() {
     for (const s of listRows) {
       if (s.roomId) map.set(s.roomId, s.roomCode ?? s.roomId.slice(0, 8))
     }
-    return Array.from(map.entries()).map(([id, code]) => ({ id, code }))
+    knownRoomsRef.current = map
+    return Array.from(map.entries())
+      .map(([id, code]) => ({ id, code }))
+      .sort((a, b) => a.code.localeCompare(b.code))
   }, [weekQueries, listRows])
 
   const labelOf = (session: ScheduleSession) => {
@@ -444,7 +475,7 @@ export function SchedulePage() {
       align: 'right',
       cell: (row) => (
         <div className="flex items-center justify-end gap-1">
-          {can(PERM.scheduleEdit) && row.status !== 'cancelled' ? (
+          {canUpdateSession && row.status !== 'cancelled' ? (
             <Button
               variant="ghost"
               size="sm"
@@ -511,24 +542,29 @@ export function SchedulePage() {
       />
 
       <Tabs value={tab} onValueChange={(value) => setTab(value as ScheduleTab)} className="mt-5">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex flex-wrap items-end gap-3">
-            {!scope.isScoped ? (
-              <Field label="Phòng ban" labelSize="sm">
-                <Select value={departmentId} onValueChange={setDepartmentId}>
-                  <SelectTrigger className="sm:w-60">
-                    <SelectValue placeholder="Chọn phòng ban" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(departments.data ?? []).map((department) => (
-                      <SelectItem key={department.id} value={department.id}>
-                        {department.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            ) : null}
+        <div className="flex flex-col-reverse gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex min-w-0 flex-1 flex-wrap items-end gap-3">
+            <Field label="Khoa" labelSize="sm">
+              <Select
+                value={selectedFacultyId || 'all'}
+                onValueChange={(value) => {
+                  setSelectedFacultyId(value === 'all' ? '' : value)
+                  setFilterClassId('')
+                }}
+              >
+                <SelectTrigger className="sm:w-56">
+                  <SelectValue placeholder="Tất cả khoa" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tất cả khoa</SelectItem>
+                  {(faculties.data ?? []).map((faculty) => (
+                    <SelectItem key={faculty.id} value={faculty.id}>
+                      {faculty.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
 
             <Field label="Lớp" labelSize="sm">
               <Select
@@ -621,7 +657,7 @@ export function SchedulePage() {
             )}
           </div>
 
-          <TabsList>
+          <TabsList className="h-9.5 shrink-0 self-end">
             <TabsTrigger value="week">
               <CalendarDays aria-hidden="true" />
               Tuần
@@ -681,7 +717,7 @@ export function SchedulePage() {
                 weekStart={anchor}
                 entries={weekEntries}
                 labelOf={labelOf}
-                canEdit={can(PERM.scheduleEdit)}
+                canEdit={canUpdateSession}
                 onSelect={(session) => {
                   setEditing(session)
                   setDialogOpen(true)

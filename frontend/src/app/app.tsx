@@ -15,6 +15,7 @@ import { DepartmentsPage } from '@/features/organization/pages/departments-page'
 import { DepartmentDetailPage } from '@/features/organization/pages/department-detail-page'
 import { EmployeesPage } from '@/features/organization/pages/employees-page'
 import { OrgModulesPage } from '@/features/organization/pages/org-modules-page'
+import { OrgAuditLogsPage } from '@/features/organization/pages/org-audit-logs-page'
 import { PositionsPage } from '@/features/organization/pages/positions-page'
 import { TransfersPage } from '@/features/workflows/pages/transfers-page'
 import { ApprovalsPage } from '@/features/workflows/pages/approvals-page'
@@ -196,15 +197,7 @@ export function App() {
             element={
               <WorkspaceGuard workspaceId="organization">
                 <PermissionGuard permission={PERM.orgAuditView}>
-                  <BackendDependencyPage
-                    eyebrow="Tổ chức · Nhật ký"
-                    title="Nhật ký tổ chức"
-                    description="Nhật ký thao tác trong phạm vi tổ chức dành cho chủ tổ chức."
-                    missing={[
-                      'GET /api/v1/organizations/audit-logs (hiện chỉ SUPER_ADMIN được đọc /api/v1/audit-logs)',
-                    ]}
-                    available={[{ label: 'Nhật ký hệ thống (quản trị)', to: '/quan-tri/nhat-ky' }]}
-                  />
+                  <OrgAuditLogsPage />
                 </PermissionGuard>
               </WorkspaceGuard>
             }
@@ -247,9 +240,11 @@ export function App() {
             path="/dao-tao/mon-hoc"
             element={
               <WorkspaceGuard workspaceId="academic">
-                <PermissionGuard anyOf={[PERM.subjectView, PERM.subjectManage]}>
-                  <SubjectsPage />
-                </PermissionGuard>
+                <ModuleGuard moduleCode="STUDENT_MANAGEMENT">
+                  <PermissionGuard anyOf={[PERM.subjectView, PERM.subjectManage]}>
+                    <SubjectsPage />
+                  </PermissionGuard>
+                </ModuleGuard>
               </WorkspaceGuard>
             }
           />
@@ -257,9 +252,11 @@ export function App() {
             path="/dao-tao/chuong-trinh-dao-tao"
             element={
               <WorkspaceGuard workspaceId="academic">
-                <PermissionGuard anyOf={[PERM.curriculumView, PERM.curriculumManage]}>
-                  <CurriculaPage />
-                </PermissionGuard>
+                <ModuleGuard moduleCode="STUDENT_MANAGEMENT">
+                  <PermissionGuard anyOf={[PERM.curriculumView, PERM.curriculumManage]}>
+                    <CurriculaPage />
+                  </PermissionGuard>
+                </ModuleGuard>
               </WorkspaceGuard>
             }
           />
@@ -267,9 +264,11 @@ export function App() {
             path="/dao-tao/chuong-trinh-dao-tao/:id"
             element={
               <WorkspaceGuard workspaceId="academic">
-                <PermissionGuard anyOf={[PERM.curriculumView, PERM.curriculumManage]}>
-                  <CurriculumDetailPage />
-                </PermissionGuard>
+                <ModuleGuard moduleCode="STUDENT_MANAGEMENT">
+                  <PermissionGuard anyOf={[PERM.curriculumView, PERM.curriculumManage]}>
+                    <CurriculumDetailPage />
+                  </PermissionGuard>
+                </ModuleGuard>
               </WorkspaceGuard>
             }
           />
@@ -277,9 +276,11 @@ export function App() {
             path="/dao-tao/lop-hoc"
             element={
               <WorkspaceGuard workspaceId="academic">
-                <PermissionGuard anyOf={[PERM.classView, PERM.classCreate]}>
-                  <ClassesPage />
-                </PermissionGuard>
+                <ModuleGuard moduleCode="STUDENT_MANAGEMENT">
+                  <PermissionGuard anyOf={[PERM.classView, PERM.classCreate]}>
+                    <ClassesPage />
+                  </PermissionGuard>
+                </ModuleGuard>
               </WorkspaceGuard>
             }
           />
@@ -287,9 +288,11 @@ export function App() {
             path="/dao-tao/lop-cua-toi"
             element={
               <WorkspaceGuard workspaceId="academic">
-                <PermissionGuard permission={PERM.classSelfView}>
-                  <MyClassesPage />
-                </PermissionGuard>
+                <ModuleGuard moduleCode="STUDENT_MANAGEMENT">
+                  <PermissionGuard permission={PERM.classSelfView} excludePureStudent>
+                    <MyClassesPage />
+                  </PermissionGuard>
+                </ModuleGuard>
               </WorkspaceGuard>
             }
           />
@@ -309,9 +312,11 @@ export function App() {
             path="/dao-tao/tu-dong-xep-lich"
             element={
               <WorkspaceGuard workspaceId="academic">
-                <PermissionGuard permission={PERM.scheduleCreate}>
-                  <AutoSchedulePage />
-                </PermissionGuard>
+                <ModuleGuard moduleCode="SCHEDULE_MANAGEMENT">
+                  <PermissionGuard permission={PERM.scheduleCreate}>
+                    <AutoSchedulePage />
+                  </PermissionGuard>
+                </ModuleGuard>
               </WorkspaceGuard>
             }
           />
@@ -319,9 +324,17 @@ export function App() {
             path="/dao-tao/cau-hinh-lich"
             element={
               <WorkspaceGuard workspaceId="academic">
-                <PermissionGuard permission={PERM.scheduleConfig}>
-                  <ScheduleConfigPage />
-                </PermissionGuard>
+                <ModuleGuard moduleCode="SCHEDULE_MANAGEMENT">
+                  <PermissionGuard
+                    anyOf={[
+                      PERM.scheduleConfig,
+                      PERM.teacherConstraintManage,
+                      PERM.scheduleAvailabilityApprove,
+                    ]}
+                  >
+                    <ScheduleConfigPage />
+                  </PermissionGuard>
+                </ModuleGuard>
               </WorkspaceGuard>
             }
           />
@@ -553,9 +566,11 @@ export function App() {
             path="/lich-cua-toi"
             element={
               <WorkspaceGuard workspaceId="self">
-                <PermissionGuard anyOf={[PERM.scheduleSelfView, PERM.scheduleView]}>
-                  <MySchedulePage />
-                </PermissionGuard>
+                <ModuleGuard moduleCode="SCHEDULE_MANAGEMENT">
+                  <PermissionGuard anyOf={[PERM.scheduleSelfView, PERM.scheduleView]}>
+                    <MySchedulePage />
+                  </PermissionGuard>
+                </ModuleGuard>
               </WorkspaceGuard>
             }
           />
@@ -563,7 +578,7 @@ export function App() {
             path="/sinh-vien"
             element={
               <WorkspaceGuard workspaceId="self">
-                <PermissionGuard permission={PERM.studentSelfView}>
+                <PermissionGuard permission={PERM.studentSelfView} studentOnly>
                   <StudentPortalPage />
                 </PermissionGuard>
               </WorkspaceGuard>
@@ -581,7 +596,9 @@ export function App() {
             path="/bao-su-co"
             element={
               <WorkspaceGuard workspaceId="self">
-                <FacilityReportIssuePage />
+                <ModuleGuard moduleCode="FACILITY_MANAGEMENT">
+                  <FacilityReportIssuePage />
+                </ModuleGuard>
               </WorkspaceGuard>
             }
           />

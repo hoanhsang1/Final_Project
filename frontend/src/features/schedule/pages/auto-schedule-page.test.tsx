@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { classesApi, teachersApi } from '@/features/academic/api'
+import { classesApi, subjectCategoriesApi, teachersApi } from '@/features/academic/api'
 import type * as AcademicApi from '@/features/academic/api'
 import type { SchoolClass, TeacherItem } from '@/features/academic/types'
 import { scheduleConfigApi, scheduleDraftsApi, schedulesApi } from '@/features/schedule/api'
@@ -21,7 +21,7 @@ vi.mock('@/features/schedule/api', async (importOriginal) => {
   const actual = await importOriginal<typeof ScheduleApi>()
   return {
     ...actual,
-    schedulesApi: { ...actual.schedulesApi, roomSuggestions: vi.fn() },
+    schedulesApi: { ...actual.schedulesApi, list: vi.fn(), roomSuggestions: vi.fn() },
     scheduleConfigApi: { ...actual.scheduleConfigApi, timeSlots: vi.fn() },
     scheduleDraftsApi: {
       ...actual.scheduleDraftsApi,
@@ -40,6 +40,7 @@ vi.mock('@/features/academic/api', async (importOriginal) => {
   return {
     ...actual,
     classesApi: { ...actual.classesApi, list: vi.fn() },
+    subjectCategoriesApi: { ...actual.subjectCategoriesApi, list: vi.fn() },
     teachersApi: { ...actual.teachersApi, list: vi.fn() },
   }
 })
@@ -164,8 +165,19 @@ const summary: ScheduleDraftSummary = {
 }
 
 beforeEach(() => {
+  vi.mocked(subjectCategoriesApi.list).mockResolvedValue([
+    {
+      id: 'cat-1',
+      name: 'Khoa Công nghệ thông tin',
+      active: true,
+      subjectCount: 1,
+      createdAt: '',
+      updatedAt: null,
+    },
+  ])
   vi.mocked(classesApi.list).mockResolvedValue({ items: [schoolClass], total: 1, page: 1, size: 100 })
   vi.mocked(teachersApi.list).mockResolvedValue({ items: [teacher], total: 1, page: 1, size: 100 })
+  vi.mocked(schedulesApi.list).mockResolvedValue([])
   vi.mocked(scheduleConfigApi.timeSlots).mockResolvedValue(slots)
   vi.mocked(schedulesApi.roomSuggestions).mockResolvedValue([
     { id: 'room-1', code: 'R1', name: 'Phòng 1', capacity: 40, status: 'active' },
@@ -186,8 +198,14 @@ beforeEach(() => {
   })
 })
 
+async function selectFirstFaculty() {
+  await userEvent.click(await screen.findByRole('combobox', { name: 'Chọn Khoa' }))
+  await userEvent.click(await screen.findByRole('option', { name: 'Khoa Công nghệ thông tin' }))
+}
+
 async function openDraft() {
   renderPage(<AutoSchedulePage />)
+  await selectFirstFaculty()
   await userEvent.click(await screen.findByRole('button', { name: 'Mở' }))
   return screen.findByRole('table', { name: 'Lưới lịch nháp' })
 }
@@ -197,20 +215,27 @@ describe('AutoSchedulePage — xếp lịch nháp', () => {
     vi.mocked(classesApi.list).mockResolvedValue({ items: [], total: 0, page: 1, size: 100 })
 
     renderPage(<AutoSchedulePage />)
+    expect(
+      await screen.findByText(/Vui lòng chọn Khoa ở bước 1 để hiển thị các lớp thuộc Khoa đó/),
+    ).toBeInTheDocument()
+    expect(classesApi.list).not.toHaveBeenCalled()
+
+    await selectFirstFaculty()
 
     expect(
-      await screen.findByText(/Chưa có lớp nào được gán chương trình đào tạo/),
+      await screen.findByText(/Khoa này chưa có lớp nào được gán chương trình đào tạo/),
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Gán chương trình cho lớp' })).toBeInTheDocument()
     await waitFor(() =>
       expect(classesApi.list).toHaveBeenCalledWith(
-        expect.objectContaining({ hasSubjects: true, selectable: true }),
+        expect.objectContaining({ hasSubjects: true, selectable: true, categoryId: 'cat-1' }),
       ),
     )
   })
 
   it('tạo lịch nháp với lớp đã chọn rồi hiển thị lưới tuần', async () => {
     renderPage(<AutoSchedulePage />)
+    await selectFirstFaculty()
 
     await userEvent.click(await screen.findByRole('checkbox'))
     await userEvent.click(screen.getByRole('button', { name: 'Tạo lịch nháp' }))

@@ -1,6 +1,8 @@
 import { authApi } from '@/features/auth/api'
 import { orgModulesApi } from '@/features/organization/api'
+import { appQueryClient } from '@/lib/cache-config'
 import { moduleStatesFrom } from '@/lib/modules'
+import { queryKeys } from '@/lib/query-keys'
 import { useSessionStore } from '@/stores/session-store'
 
 /**
@@ -35,7 +37,11 @@ export async function refreshEffectivePermissions(): Promise<void> {
       scopes: payload.permissionScopes,
       delegatedPermissions: payload.delegatedPermissions,
     })
-    await hydrateSessionContext()
+    await Promise.all([
+      hydrateSessionContext(),
+      appQueryClient.invalidateQueries({ queryKey: queryKeys.departments }),
+      appQueryClient.invalidateQueries({ queryKey: queryKeys.positions }),
+    ])
   } catch {
     // Giữ quyền hiện có; hành động sẽ được backend chặn nếu thực sự thiếu quyền.
   }

@@ -11,6 +11,7 @@ import {
   teacherSubjectsApi,
   teachersApi,
 } from '@/features/academic/api'
+import { CACHE_TTL } from '@/lib/cache-config'
 import type {
   ApplyCurriculumRequest,
   ClassInput,
@@ -195,6 +196,7 @@ export function useClasses(
     needsReassignment?: boolean
     departmentId?: string
     hasSubjects?: boolean
+    categoryId?: string
   },
   enabled = true,
 ) {
@@ -342,7 +344,7 @@ export function useSubjects(params: { q?: string; includeInactive?: boolean } = 
   return useQuery({
     queryKey: academicKeys.subjects(params),
     queryFn: () => subjectsApi.list(params),
-    staleTime: 5 * 60_000,
+    staleTime: CACHE_TTL.STATIC,
   })
 }
 
@@ -385,7 +387,7 @@ export function useSubjectCategories(includeInactive = false) {
   return useQuery({
     queryKey: academicKeys.subjectCategories({ includeInactive }),
     queryFn: () => subjectCategoriesApi.list({ includeInactive }),
-    staleTime: 60_000,
+    staleTime: CACHE_TTL.STATIC,
   })
 }
 

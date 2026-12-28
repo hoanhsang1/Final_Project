@@ -224,11 +224,14 @@ public final class AutoScheduleSolver {
         private void solveStage(List<ResultPlan> stagePlans) {
             StageState state = new StageState(stagePlans);
             if (state.totalCells == 0) return;
-            boolean solved;
+            boolean solved = false;
             try {
                 solved = state.search();
             } catch (BudgetExceeded exceeded) {
                 state.restoreBest();
+                for (int index = 0; index < stagePlans.size(); index++) {
+                    stagePlans.get(index).cells = state.assignment[index];
+                }
                 throw exceeded;
             }
             if (!solved) state.restoreBest();
@@ -521,6 +524,8 @@ public final class AutoScheduleSolver {
             private final WeeklyTemplateBoard classBoard = new WeeklyTemplateBoard();
             private final WeeklyTemplateBoard teacherBoard = new WeeklyTemplateBoard();
             private final WeeklyTemplateBoard roomBoard = new WeeklyTemplateBoard();
+            private final Map<String, Map<LocalDate, Integer>> stateClassSessions = new HashMap<>();
+            private final Map<String, Map<LocalDate, Integer>> stateClassMinutes = new HashMap<>();
             private final Map<Integer, List<LocalDate>> datesByCell = new HashMap<>();
             private final int totalCells;
             private int assigned;
@@ -622,28 +627,16 @@ public final class AutoScheduleSolver {
                 return !roomBoard.roomConflict(candidate.roomId(), candidate.weekday(), candidate.periods());
             }
 
-            /** Trần buổi/phút của một lớp trên từng ngày thật, tính cả các ô đã đặt trong giai đoạn. */
+            /** Trần buổi/phút của một lớp trên từng ngày thật, tra cứu O(1) theo map tích luỹ. */
             private boolean withinClassDayCap(int planIndex, WeeklyCandidate candidate) {
                 String classId = plans.get(planIndex).requirement.classId();
                 if (classId == null) return true;
                 List<LocalDate> dates = datesOf(planIndex, candidate);
                 if (dates.isEmpty()) return true;
-                Set<LocalDate> candidateDates = new HashSet<>(dates);
+                Map<LocalDate, Integer> sessions = stateClassSessions.get(classId);
+                Map<LocalDate, Integer> minutes = stateClassMinutes.get(classId);
+                if (sessions == null || sessions.isEmpty()) return true;
                 int candidateMinutes = sessionMinutes(candidate.periods());
-                Map<LocalDate, Integer> sessions = new HashMap<>();
-                Map<LocalDate, Integer> minutes = new HashMap<>();
-                for (int index = 0; index < plans.size(); index++) {
-                    if (!classId.equals(plans.get(index).requirement.classId())) continue;
-                    for (WeeklyCandidate placed : assignment[index]) {
-                        if (placed == null) continue;
-                        int placedMinutes = sessionMinutes(placed.periods());
-                        for (LocalDate date : datesOf(index, placed)) {
-                            if (!candidateDates.contains(date)) continue;
-                            sessions.merge(date, 1, Integer::sum);
-                            minutes.merge(date, placedMinutes, Integer::sum);
-                        }
-                    }
-                }
                 for (LocalDate date : dates) {
                     if (sessions.getOrDefault(date, 0) + 1 > options.maxSessionsPerDayPerClass()) return false;
                     if (minutes.getOrDefault(date, 0) + candidateMinutes > options.maxMinutesPerDayPerClass()) {
@@ -673,17 +666,39 @@ public final class AutoScheduleSolver {
                 assignment[planIndex][cellIndex] = candidate;
                 assigned++;
                 ResultPlan resultPlan = plans.get(planIndex);
-                classBoard.addClass(resultPlan.requirement.classId(), candidate.weekday(), candidate.periods());
+                String classId = resultPlan.requirement.classId();
+                classBoard.addClass(classId, candidate.weekday(), candidate.periods());
                 teacherBoard.addTeacher(candidate.teacherId(), candidate.weekday(), candidate.periods());
                 roomBoard.addRoom(candidate.roomId(), candidate.weekday(), candidate.periods());
+                if (classId != null) {
+                    int mins = sessionMinutes(candidate.periods());
+                    Map<LocalDate, Integer> sessions = stateClassSessions.computeIfAbsent(classId, k -> new HashMap<>());
+                    Map<LocalDate, Integer> minutes = stateClassMinutes.computeIfAbsent(classId, k -> new HashMap<>());
+                    for (LocalDate date : datesOf(planIndex, candidate)) {
+                        sessions.merge(date, 1, Integer::sum);
+                        minutes.merge(date, mins, Integer::sum);
+                    }
+                }
             }
 
             private void unassign(int planIndex, int cellIndex, WeeklyCandidate candidate) {
                 assignment[planIndex][cellIndex] = null;
                 assigned--;
-                classBoard.removeLastClass(plans.get(planIndex).requirement.classId());
+                String classId = plans.get(planIndex).requirement.classId();
+                classBoard.removeLastClass(classId);
                 teacherBoard.removeLastTeacher(candidate.teacherId());
                 roomBoard.removeLastRoom(candidate.roomId());
+                if (classId != null) {
+                    int mins = sessionMinutes(candidate.periods());
+                    Map<LocalDate, Integer> sessions = stateClassSessions.get(classId);
+                    Map<LocalDate, Integer> minutes = stateClassMinutes.get(classId);
+                    if (sessions != null && minutes != null) {
+                        for (LocalDate date : datesOf(planIndex, candidate)) {
+                            sessions.computeIfPresent(date, (k, v) -> v > 1 ? v - 1 : null);
+                            minutes.computeIfPresent(date, (k, v) -> v > mins ? v - mins : null);
+                        }
+                    }
+                }
             }
 
             private void adoptIfBest() {

@@ -363,6 +363,15 @@ export function FacilityPage() {
   const readOnly = facilityState === 'disabled' || facilityState === 'locked'
   const writable = !readOnly && facilityState !== 'not_registered'
   const scope = useDepartmentScope()
+  const canViewRooms =
+    can(PERM.facilityRoomView) || can(PERM.facilityView) || can(PERM.facilityManage)
+  const canViewEquipment =
+    can(PERM.facilityEquipmentView) ||
+    can(PERM.facilityComputerManage) ||
+    can(PERM.facilityView) ||
+    can(PERM.facilityManage)
+  const isEquipmentOnlyViewer = canViewEquipment && !canViewRooms
+  const showRoomsSection = !isEquipmentOnlyViewer
   const departments = useDepartments({ enabled: !scope.isScoped })
   const [departmentId, setDepartmentId] = useState('')
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null)
@@ -392,7 +401,7 @@ export function FacilityPage() {
     setEquipmentSearch('')
   }, [effectiveDepartmentId])
 
-  const rooms = useRooms(effectiveDepartmentId)
+  const rooms = useRooms(effectiveDepartmentId, showRoomsSection)
   const equipment = useEquipment(effectiveDepartmentId)
   const issues = useIssues(effectiveDepartmentId)
   const mutations = useFacilityMutations(effectiveDepartmentId)
@@ -401,9 +410,11 @@ export function FacilityPage() {
     roomTypeFilter === 'all' ? true : room.roomType === roomTypeFilter,
   )
   const selectedRoom = (rooms.data ?? []).find((room) => room.id === selectedRoomId) ?? null
-  const roomEquipment = selectedRoom
-    ? (equipment.data ?? []).filter((item) => item.roomId === selectedRoom.id)
-    : []
+  const roomEquipment = isEquipmentOnlyViewer
+    ? (equipment.data ?? [])
+    : selectedRoom
+      ? (equipment.data ?? []).filter((item) => item.roomId === selectedRoom.id)
+      : []
   const searchTerm = equipmentSearch.trim().toLowerCase()
   const equipmentRows = roomEquipment.filter((item) => {
     if (!searchTerm) return true
@@ -658,46 +669,48 @@ export function FacilityPage() {
         <p className="mt-6 text-sm text-ink-500">Chọn phòng ban để xem cơ sở vật chất.</p>
       ) : (
         <div className="mt-5 space-y-6">
-          <div>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <Select value={roomTypeFilter} onValueChange={setRoomTypeFilter}>
-                <SelectTrigger className="w-48">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Mọi loại phòng</SelectItem>
-                  <SelectItem value="classroom">Phòng học</SelectItem>
-                  <SelectItem value="computer_room">Phòng máy</SelectItem>
-                </SelectContent>
-              </Select>
-              {writable && (can(PERM.facilityRoomCreate) || can(PERM.facilityManage)) ? (
-                <Button size="sm" onClick={() => setRoomDialog({ open: true, room: null })}>
-                  <Plus aria-hidden="true" />
-                  Thêm phòng
-                </Button>
-              ) : null}
+          {showRoomsSection ? (
+            <div>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <Select value={roomTypeFilter} onValueChange={setRoomTypeFilter}>
+                  <SelectTrigger className="w-48">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Mọi loại phòng</SelectItem>
+                    <SelectItem value="classroom">Phòng học</SelectItem>
+                    <SelectItem value="computer_room">Phòng máy</SelectItem>
+                  </SelectContent>
+                </Select>
+                {writable && (can(PERM.facilityRoomCreate) || can(PERM.facilityManage)) ? (
+                  <Button size="sm" onClick={() => setRoomDialog({ open: true, room: null })}>
+                    <Plus aria-hidden="true" />
+                    Thêm phòng
+                  </Button>
+                ) : null}
+              </div>
+              <DataTable
+                columns={roomColumns}
+                data={roomRows}
+                rowKey={(row) => row.id}
+                onRowClick={selectRoom}
+                isLoading={rooms.isLoading}
+                error={
+                  rooms.isError ? (
+                    <ErrorState
+                      title="Không tải được danh sách phòng"
+                      description={ApiError.from(rooms.error).message}
+                      onRetry={() => void rooms.refetch()}
+                    />
+                  ) : undefined
+                }
+                empty={<p className="py-8 text-center text-sm text-ink-500">Chưa có phòng nào.</p>}
+                initialPageSize={20}
+              />
             </div>
-            <DataTable
-              columns={roomColumns}
-              data={roomRows}
-              rowKey={(row) => row.id}
-              onRowClick={selectRoom}
-              isLoading={rooms.isLoading}
-              error={
-                rooms.isError ? (
-                  <ErrorState
-                    title="Không tải được danh sách phòng"
-                    description={ApiError.from(rooms.error).message}
-                    onRetry={() => void rooms.refetch()}
-                  />
-                ) : undefined
-              }
-              empty={<p className="py-8 text-center text-sm text-ink-500">Chưa có phòng nào.</p>}
-              initialPageSize={20}
-            />
-          </div>
+          ) : null}
 
-          {!selectedRoom ? (
+          {showRoomsSection && !selectedRoom ? (
             <p className="text-sm text-ink-500">
               Nhấn vào một phòng học ở trên để xem danh sách thiết bị của phòng đó.
             </p>
@@ -706,23 +719,29 @@ export function FacilityPage() {
               <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
                 <div>
                   <CardTitle>
-                    Thiết bị phòng {selectedRoom.code} · {selectedRoom.name}
+                    {selectedRoom
+                      ? `Thiết bị phòng ${selectedRoom.code} · ${selectedRoom.name}`
+                      : 'Thiết bị thuộc phòng ban'}
                   </CardTitle>
                   <p className="mt-0.5 text-xs text-ink-500">
-                    {roomEquipment.length} thiết bị trong phòng này
+                    {selectedRoom
+                      ? `${roomEquipment.length} thiết bị trong phòng này`
+                      : `${roomEquipment.length} thiết bị đang quản lý`}
                   </p>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setSelectedRoomId(null)
-                    setEquipmentSearch('')
-                  }}
-                >
-                  <X aria-hidden="true" />
-                  Đóng
-                </Button>
+                {selectedRoom ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedRoomId(null)
+                      setEquipmentSearch('')
+                    }}
+                  >
+                    <X aria-hidden="true" />
+                    Đóng
+                  </Button>
+                ) : null}
               </CardHeader>
               <CardContent>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -755,7 +774,9 @@ export function FacilityPage() {
                   }
                   empty={
                     <p className="py-8 text-center text-sm text-ink-500">
-                      Phòng này chưa có thiết bị nào.
+                      {selectedRoom
+                        ? 'Phòng này chưa có thiết bị nào.'
+                        : 'Phòng ban này chưa có thiết bị nào.'}
                     </p>
                   }
                   initialPageSize={20}

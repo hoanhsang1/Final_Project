@@ -258,8 +258,7 @@ public class FacilityReportService {
                    COALESCE(SUM(CASE WHEN m.movement_type='ISSUE_TO_REPAIR' THEN m.quantity ELSE 0 END), 0) AS issued_qty,
                    COALESCE(SUM(CASE WHEN m.movement_type='CONSUME' THEN m.quantity ELSE 0 END), 0) AS consumed_qty
             FROM stock_item si
-            LEFT JOIN stock_movement m""" + moveJoin + """
-            WHERE si.org_id=? AND si.is_active=TRUE
+            LEFT JOIN stock_movement m""" + moveJoin + " WHERE si.org_id=? AND si.is_active=TRUE " + """
             GROUP BY si.id, si.item_code, si.name, si.unit, si.quantity_on_hand, si.minimum_quantity
             ORDER BY si.item_code ASC
             """, (rs, n) -> {

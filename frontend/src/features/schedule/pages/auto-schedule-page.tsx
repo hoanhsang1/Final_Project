@@ -19,7 +19,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ErrorState } from '@/components/ui/states'
 import { PageContainer } from '@/components/layout/page-container'
-import { useClasses } from '@/features/academic/hooks'
+import { useClasses, useSubjectCategories } from '@/features/academic/hooks'
 import { useDepartments } from '@/features/organization/hooks'
 import { useDepartmentScope } from '@/features/organization/use-scope'
 import { DraftItemDialog } from '@/features/schedule/components/draft-item-dialog'
@@ -29,6 +29,7 @@ import {
   useScheduleDraftMutations,
   useScheduleDrafts,
   useScheduleTimeSlots,
+  useSchedules,
 } from '@/features/schedule/hooks'
 import {
   DRAFT_STATUS_LABELS,
@@ -62,8 +63,12 @@ export function AutoSchedulePage() {
   const { can } = usePermission()
   const scope = useDepartmentScope()
   const departments = useDepartments()
+  const faculties = useSubjectCategories()
   const [departmentId, setDepartmentId] = useState<string>(scope.departmentId ?? '')
-  const effectiveDepartmentId = scope.isScoped ? scope.departmentId : departmentId
+  const [selectedFacultyId, setSelectedFacultyId] = useState<string>('')
+  const effectiveDepartmentId = scope.isScoped
+    ? scope.departmentId
+    : departmentId || departments.data?.[0]?.id || ''
 
   // ---- Form tạo lịch nháp ----
   const [selectedClassIds, setSelectedClassIds] = useState<string[]>([])
@@ -82,21 +87,31 @@ export function AutoSchedulePage() {
   const [discardOpen, setDiscardOpen] = useState(false)
   const [confirmFailures, setConfirmFailures] = useState<ScheduleDraftConfirmResult['failed']>([])
 
-  // Lớp không thuộc phòng ban nào: lấy toàn bộ lớp org có môn học (server tự giới hạn
-  // theo phạm vi xem). Phòng ban đang chọn chỉ dùng cho lịch nháp + cấu hình tiết.
+  // Chỉ tải lớp thuộc Khoa đã chọn (không cho phép gộp lớp nhiều Khoa trong 1 đợt).
   const classes = useClasses(
     {
       page: 1,
       size: 100,
       selectable: true,
       hasSubjects: true,
+      categoryId: selectedFacultyId || undefined,
     },
-    true,
+    Boolean(selectedFacultyId),
+  )
+  const existingSchedules = useSchedules(
+    effectiveDepartmentId || null,
+    useMemo(
+      () => ({
+        from: `${dateFrom}T00:00:00.000Z`,
+        to: `${dateTo}T23:59:59.999Z`,
+      }),
+      [dateFrom, dateTo],
+    ),
   )
   const timeSlots = useScheduleTimeSlots()
-  const drafts = useScheduleDrafts(effectiveDepartmentId ?? null)
-  const detail = useScheduleDraftDetail(effectiveDepartmentId ?? null, activeDraftId, week)
-  const mutations = useScheduleDraftMutations(effectiveDepartmentId ?? null)
+  const drafts = useScheduleDrafts(effectiveDepartmentId || null)
+  const detail = useScheduleDraftDetail(effectiveDepartmentId || null, activeDraftId, week)
+  const mutations = useScheduleDraftMutations(effectiveDepartmentId || null)
 
   function changeDepartment(id: string) {
     setDepartmentId(id)
@@ -107,6 +122,21 @@ export function AutoSchedulePage() {
     setConfirmOpen(false)
     setDiscardOpen(false)
   }
+
+  function changeFaculty(id: string) {
+    setSelectedFacultyId(id)
+    setSelectedClassIds([])
+  }
+
+  const classSessionCountById = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const s of existingSchedules.data ?? []) {
+      if (s.status !== 'cancelled') {
+        map.set(s.classId, (map.get(s.classId) ?? 0) + 1)
+      }
+    }
+    return map
+  }, [existingSchedules.data])
 
   const classItems = useMemo(() => classes.data?.items ?? [], [classes.data])
   const classNameById = useMemo(
@@ -225,7 +255,28 @@ export function AutoSchedulePage() {
     })
   }
 
-  const canRun = canCreate && Boolean(effectiveDepartmentId) && selectedClassIds.length > 0
+  const draftClassBreakdown = useMemo(() => {
+    if (!detailData) return null
+    const scheduledIds = new Set(detailData.items.map((item) => item.classId))
+    const unscheduledIds = new Set(detailData.unscheduled.map((item) => item.classId))
+    let completeClasses = 0
+    let partialClasses = 0
+    for (const cid of detailData.classIds) {
+      if (scheduledIds.has(cid) && !unscheduledIds.has(cid)) completeClasses++
+      else if (scheduledIds.has(cid) && unscheduledIds.has(cid)) partialClasses++
+    }
+    return {
+      totalClasses: detailData.classIds.length,
+      completeClasses,
+      partialClasses,
+    }
+  }, [detailData])
+
+  const canRun =
+    canCreate &&
+    Boolean(effectiveDepartmentId) &&
+    Boolean(selectedFacultyId) &&
+    selectedClassIds.length > 0
 
   return (
     <PageContainer>
@@ -236,11 +287,31 @@ export function AutoSchedulePage() {
       />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <div>
+          <Field label="1 · Chọn Khoa" labelSize="sm" required>
+            <Select value={selectedFacultyId} onValueChange={changeFaculty}>
+              <SelectTrigger className="sm:w-80" aria-label="Chọn Khoa">
+                <SelectValue placeholder="Chọn Khoa để tải danh sách lớp" />
+              </SelectTrigger>
+              <SelectContent>
+                {(faculties.data ?? []).map((faculty) => (
+                  <SelectItem key={faculty.id} value={faculty.id}>
+                    {faculty.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <p className="mt-1 text-xs text-ink-500">
+            Mỗi đợt xếp lịch chỉ xử lý các lớp thuộc cùng một Khoa.
+          </p>
+        </div>
+
         {!scope.isScoped && (
-          <div className="lg:col-span-2">
-            <Field label="Phòng ban" labelSize="sm">
-              <Select value={departmentId} onValueChange={changeDepartment}>
-                <SelectTrigger className="sm:w-72">
+          <div>
+            <Field label="Đơn vị lưu lịch nháp (Phòng ban)" labelSize="sm">
+              <Select value={effectiveDepartmentId ?? ''} onValueChange={changeDepartment}>
+                <SelectTrigger className="sm:w-80">
                   <SelectValue placeholder="Chọn phòng ban" />
                 </SelectTrigger>
                 <SelectContent>
@@ -252,10 +323,6 @@ export function AutoSchedulePage() {
                 </SelectContent>
               </Select>
             </Field>
-            <p className="mt-1 text-xs text-ink-500">
-              Phòng ban dùng để lưu lịch nháp và cấu hình tiết; danh sách lớp bên dưới gồm toàn bộ
-              lớp của tổ chức.
-            </p>
           </div>
         )}
 
@@ -290,39 +357,75 @@ export function AutoSchedulePage() {
 
         <div className="lg:col-span-2">
           <p className="mb-1.5 text-sm font-medium text-ink-700">
-            Chọn lớp cần xếp lịch
+            2 · Chọn lớp thuộc Khoa cần xếp lịch
             {selectedClassIds.length > 0 && (
               <span className="ml-2 rounded-full bg-jade-100 px-2 py-0.5 text-xs font-semibold text-jade-800">
                 {selectedClassIds.length} đã chọn
               </span>
             )}
           </p>
-          {classes.isLoading ? (
-            <p className="text-sm text-ink-500">Đang tải danh sách lớp...</p>
+          {!selectedFacultyId ? (
+            <div className="rounded-lg border border-dashed border-line-strong bg-surface-muted px-4 py-6 text-center text-sm text-ink-500">
+              Vui lòng chọn Khoa ở bước 1 để hiển thị các lớp thuộc Khoa đó.
+            </div>
+          ) : classes.isLoading ? (
+            <p className="text-sm text-ink-500">Đang tải danh sách lớp của Khoa...</p>
           ) : classes.isError ? (
             <p className="py-4 text-center text-sm text-danger-600">
               Không tải được danh sách lớp. Vui lòng tải lại trang.
             </p>
           ) : (
-            <div className="flex max-h-56 flex-col gap-1 overflow-y-auto rounded-lg border border-line p-2">
-              {classItems.map((schoolClass) => (
-                <label
-                  key={schoolClass.id}
-                  className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-ink-50"
-                >
-                  <input
-                    type="checkbox"
-                    className="size-4 rounded border-line-strong"
-                    checked={selectedClassIds.includes(schoolClass.id)}
-                    onChange={() => toggleClass(schoolClass.id)}
-                  />
-                  <span className="text-sm font-medium">{schoolClass.name}</span>
-                  <span className="text-xs text-ink-500">({schoolClass.classCode})</span>
-                </label>
-              ))}
+            <div className="flex max-h-64 flex-col gap-1 overflow-y-auto rounded-lg border border-line p-2">
+              {classItems.map((schoolClass) => {
+                const existingCount = classSessionCountById.get(schoolClass.id) ?? 0
+                return (
+                  <label
+                    key={schoolClass.id}
+                    className="flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-md px-2.5 py-2 hover:bg-ink-50"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        className="size-4 rounded border-line-strong"
+                        checked={selectedClassIds.includes(schoolClass.id)}
+                        onChange={() => toggleClass(schoolClass.id)}
+                      />
+                      <div>
+                        <p className="text-sm font-medium text-ink-900">
+                          {schoolClass.classCode} · {schoolClass.name}
+                        </p>
+                        <p className="text-2xs text-ink-500">
+                          {schoolClass.curriculumName ?? 'Chưa gán CTĐT'}
+                          {schoolClass.academicYear ? ` · ${schoolClass.academicYear}` : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {existingCount > 0 ? (
+                        <>
+                          <Badge tone="warning" size="sm">
+                            Xếp lịch một phần ({existingCount} buổi)
+                          </Badge>
+                          <Link
+                            to="/lich-hoc"
+                            onClick={(event) => event.stopPropagation()}
+                            className="text-2xs font-medium text-jade-700 hover:underline"
+                          >
+                            Xem lịch
+                          </Link>
+                        </>
+                      ) : (
+                        <Badge tone="neutral" size="sm">
+                          Chưa xếp lịch
+                        </Badge>
+                      )}
+                    </div>
+                  </label>
+                )
+              })}
               {classItems.length === 0 && (
                 <p className="py-4 text-center text-sm text-ink-500">
-                  Chưa có lớp nào được gán chương trình đào tạo kèm môn học.{' '}
+                  Khoa này chưa có lớp nào được gán chương trình đào tạo kèm môn học.{' '}
                   <Link to="/dao-tao/lop-hoc" className="font-medium text-jade-700 underline">
                     Gán chương trình cho lớp
                   </Link>{' '}
@@ -400,15 +503,37 @@ export function AutoSchedulePage() {
         <section className="mt-8 space-y-4">
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-ink-900">Lịch nháp</h2>
+              <h2 className="text-sm font-semibold text-ink-900">Bản nháp lịch học (Draft)</h2>
               <Badge tone={STATUS_TONES[detailData.status]}>
                 {DRAFT_STATUS_LABELS[detailData.status]}
               </Badge>
             </div>
-            <span className="text-xs text-ink-500">
-              {detailData.totalItems} buổi · {detailData.exceptionCount} ngoại lệ ·{' '}
-              {detailData.unscheduledCount} chưa xếp được
-            </span>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-600">
+              <span>
+                <strong>{draftClassBreakdown?.totalClasses ?? detailData.classIds.length}</strong> lớp
+                chọn
+              </span>
+              <span>·</span>
+              <span>
+                <strong>{draftClassBreakdown?.completeClasses ?? 0}</strong> lớp đủ môn
+              </span>
+              <span>·</span>
+              <span>
+                <strong>{draftClassBreakdown?.partialClasses ?? 0}</strong> lớp xếp một phần
+              </span>
+              <span>·</span>
+              <span className="text-success-600">
+                <strong>{detailData.totalItems}</strong> buổi xếp được
+              </span>
+              <span>·</span>
+              <span>
+                <strong>{detailData.exceptionCount}</strong> ngoại lệ
+              </span>
+              <span>·</span>
+              <span className={detailData.unscheduledCount > 0 ? 'text-danger-600' : ''}>
+                <strong>{detailData.unscheduledCount}</strong> yêu cầu chưa xếp được
+              </span>
+            </div>
 
             <div className="ml-auto flex items-center gap-2">
               <Button

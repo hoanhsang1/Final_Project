@@ -26,6 +26,7 @@ import type {
   StockReturnInput,
 } from '@/features/facility/types'
 import { useAuthStatus } from '@/features/auth/hooks'
+import { CACHE_TTL } from '@/lib/cache-config'
 
 export const facilityKeys = {
   rooms: (departmentId: string) => ['facilities', departmentId, 'rooms'] as const,
@@ -48,27 +49,27 @@ export const facilityKeys = {
   reports: (kind: string, params: unknown) => ['facility', 'reports', kind, params] as const,
 }
 
-export function useRooms(departmentId: string | null) {
+export function useRooms(departmentId: string | null, enabled = true) {
   return useQuery({
     queryKey: facilityKeys.rooms(departmentId ?? ''),
     queryFn: () => roomsApi.list(departmentId!),
-    enabled: Boolean(departmentId),
+    enabled: Boolean(departmentId) && enabled,
   })
 }
 
-export function useEquipment(departmentId: string | null) {
+export function useEquipment(departmentId: string | null, enabled = true) {
   return useQuery({
     queryKey: facilityKeys.equipment(departmentId ?? ''),
     queryFn: () => equipmentApi.list(departmentId!),
-    enabled: Boolean(departmentId),
+    enabled: Boolean(departmentId) && enabled,
   })
 }
 
-export function useIssues(departmentId: string | null, status = '') {
+export function useIssues(departmentId: string | null, status = '', enabled = true) {
   return useQuery({
     queryKey: facilityKeys.issues(departmentId ?? '', status),
     queryFn: () => issuesApi.list(departmentId!, status || undefined),
-    enabled: Boolean(departmentId),
+    enabled: Boolean(departmentId) && enabled,
   })
 }
 
@@ -175,6 +176,7 @@ export function useStockItems(enabled = true) {
   return useQuery({
     queryKey: facilityKeys.stockItems,
     queryFn: () => stockApi.items(),
+    staleTime: CACHE_TTL.OPERATIONAL,
     enabled,
   })
 }
