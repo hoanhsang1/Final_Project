@@ -9,17 +9,24 @@ import type { Delegation } from '@/features/workflows/types'
 import { renderPage, signInAs } from '@/tests/render-page'
 
 vi.mock('@/features/organization/hooks', () => ({
-  useEmployeeDirectory: () => ({
-    rows: [
-      {
-        userId: 'staff-1',
-        username: 'nhan.su',
-        fullName: 'Nguyễn Văn A',
-        departmentId: null,
-        departmentName: 'Trường Test',
-        status: 'ACTIVE',
-      },
-    ],
+  useDepartments: () => ({
+    data: [{ id: 'dept-1', name: 'Phòng Giáo vụ' }],
+    isLoading: false,
+  }),
+  useDepartmentMembers: (deptId?: string) => ({
+    data:
+      deptId === 'dept-1'
+        ? [
+            {
+              userId: 'staff-1',
+              username: 'nhan.su',
+              fullName: 'Nguyễn Văn A',
+              staffCode: 'NS001',
+              departmentId: 'dept-1',
+              status: 'ACTIVE',
+            },
+          ]
+        : [],
     isLoading: false,
     isError: false,
   }),
@@ -91,7 +98,9 @@ describe('DelegationsPage — uỷ quyền', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Tạo uỷ quyền' }))
     const dialog = await screen.findByRole('dialog')
-    await userEvent.selectOptions(within(dialog).getByRole('combobox'), 'staff-1')
+    await userEvent.click(within(dialog).getByRole('combobox'))
+    await userEvent.click(await screen.findByRole('option', { name: 'Phòng Giáo vụ' }))
+    await userEvent.selectOptions(within(dialog).getByLabelText('Nhân sự nhận uỷ quyền'), 'staff-1')
     await userEvent.click(within(dialog).getByLabelText('Duyệt nghỉ việc'))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Tạo uỷ quyền' }))
 

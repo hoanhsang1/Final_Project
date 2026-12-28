@@ -108,13 +108,21 @@ public class TransferService {
     @Transactional
     public TransferResponse create(TransferCreateRequest request) {
         String orgId = actor.orgId();
-        String fromDepartmentId = transfers.currentDepartment(orgId, request.userId())
-            .orElseThrow(() -> new AppException(ErrorCode.MEMBER_NOT_FOUND));
+        Optional<String> currentDept = transfers.currentDepartment(orgId, request.userId());
+        String fromDepartmentId;
+        if (currentDept.isPresent()) {
+            fromDepartmentId = currentDept.get();
+        } else if (transfers.isUnassignedActiveMember(orgId, request.userId())) {
+            fromDepartmentId = null;
+        } else {
+            throw new AppException(ErrorCode.MEMBER_NOT_FOUND);
+        }
         departments.require(request.toDepartmentId(), orgId, false);
-        if (fromDepartmentId.equals(request.toDepartmentId()))
+        if (fromDepartmentId != null && fromDepartmentId.equals(request.toDepartmentId()))
             throw new AppException(ErrorCode.TRANSFER_SAME_DEPARTMENT);
-        if (!policy.hasPermission(fromDepartmentId, "employee.transfer")
-            && !policy.hasPermission(request.toDepartmentId(), "employee.transfer"))
+        boolean allowed = (fromDepartmentId != null && policy.hasPermission(fromDepartmentId, "employee.transfer"))
+            || policy.hasPermission(request.toDepartmentId(), "employee.transfer");
+        if (!allowed)
             throw actor.forbidden("Missing permission in department: employee.transfer");
         return createInternal(request.userId(), fromDepartmentId, request.toDepartmentId(), request.reason());
     }
@@ -125,10 +133,17 @@ public class TransferService {
         if (!actor.userId().equals(request.userId()))
             throw actor.forbidden("You can only request your own transfer");
         String orgId = actor.orgId();
-        String fromDepartmentId = transfers.currentDepartment(orgId, actor.userId())
-            .orElseThrow(() -> new AppException(ErrorCode.MEMBER_NOT_FOUND));
+        Optional<String> currentDept = transfers.currentDepartment(orgId, actor.userId());
+        String fromDepartmentId;
+        if (currentDept.isPresent()) {
+            fromDepartmentId = currentDept.get();
+        } else if (transfers.isUnassignedActiveMember(orgId, actor.userId())) {
+            fromDepartmentId = null;
+        } else {
+            throw new AppException(ErrorCode.MEMBER_NOT_FOUND);
+        }
         departments.require(request.toDepartmentId(), orgId, false);
-        if (fromDepartmentId.equals(request.toDepartmentId()))
+        if (fromDepartmentId != null && fromDepartmentId.equals(request.toDepartmentId()))
             throw new AppException(ErrorCode.TRANSFER_SAME_DEPARTMENT);
         return createInternal(request.userId(), fromDepartmentId, request.toDepartmentId(), request.reason());
     }
@@ -153,9 +168,11 @@ public class TransferService {
         TransferResponse created = decorate(transfers.require(id, orgId));
         notifications.notifyAll(orgId, parties(created), "TRANSFER_REQUESTED",
             "Yêu cầu chuyển phòng ban cần duyệt", summary(created), "TRANSFER_REQUEST", id);
-        audit.record(orgId, actor.userId(), "TRANSFER_REQUESTED", userId,
-            Map.of("requestId", id, "fromDepartmentId", fromDepartmentId,
-                "toDepartmentId", toDepartmentId));
+        Map<String, Object> auditDetails = new LinkedHashMap<>();
+        auditDetails.put("requestId", id);
+        auditDetails.put("fromDepartmentId", fromDepartmentId);
+        auditDetails.put("toDepartmentId", toDepartmentId);
+        audit.record(orgId, actor.userId(), "TRANSFER_REQUESTED", userId, auditDetails);
         return created;
     }
 
@@ -168,8 +185,8 @@ public class TransferService {
 
         TransferResponse request = transfers.requireForUpdate(id, orgId);
         requirePending(request);
-        // TRF-02: người được chuyển không được duyệt bước của chính mình (trừ bước tự xác nhận).
-        if (!"EMPLOYEE".equals(normalized) && actor.userId().equals(request.userId()))
+        // TRF-02: người được chuyển không được tự duyệt yêu cầu của chính mình.
+        if (actor.userId().equals(request.userId()))
             throw new AppException(ErrorCode.SELF_APPROVAL_NOT_ALLOWED);
         if (!canDecide(request, normalized))
             throw new AppException(ErrorCode.TRANSFER_STEP_NOT_ALLOWED);
@@ -224,9 +241,12 @@ public class TransferService {
         if (!"ACTIVE".equals(member.status()))
             throw new AppException(ErrorCode.MEMBER_NOT_ACTIVE);
 
-        int revoked = members.transferToDepartment(request.userId(), orgId,
-            request.fromDepartmentId(), request.toDepartmentId(), actor.userId(),
-            "Chuyển phòng ban: " + request.reason());
+        int revoked = request.fromDepartmentId() == null
+            ? members.assignToDepartment(request.userId(), orgId, request.toDepartmentId(),
+                actor.userId(), "Tiếp nhận vào phòng ban: " + request.reason())
+            : members.transferToDepartment(request.userId(), orgId,
+                request.fromDepartmentId(), request.toDepartmentId(), actor.userId(),
+                "Chuyển phòng ban: " + request.reason());
         transfers.markApplied(request.id(), actor.userId());
         int flaggedClasses = reassignments.flagAndNotify(orgId, request.userId(),
             "Giáo viên được chuyển phòng ban");
@@ -251,7 +271,7 @@ public class TransferService {
     }
 
     private void requireHeads(String orgId, String fromDepartmentId, String toDepartmentId) {
-        if (transfers.headHolders(orgId, fromDepartmentId, HEAD_POSITION_NAMES).isEmpty()
+        if ((fromDepartmentId != null && transfers.headHolders(orgId, fromDepartmentId, HEAD_POSITION_NAMES).isEmpty())
             || transfers.headHolders(orgId, toDepartmentId, HEAD_POSITION_NAMES).isEmpty())
             throw new AppException(ErrorCode.TRANSFER_HEAD_MISSING);
     }
@@ -270,23 +290,22 @@ public class TransferService {
                 .contains(actor.userId())
             || transfers.headHolders(orgId, request.toDepartmentId(), HEAD_POSITION_NAMES)
                 .contains(actor.userId())) return true;
-        return policy.hasPermission(request.fromDepartmentId(), "employee.approve_transfer")
+        return (request.fromDepartmentId() != null && policy.hasPermission(request.fromDepartmentId(), "employee.approve_transfer"))
             || policy.hasPermission(request.toDepartmentId(), "employee.approve_transfer");
     }
 
     private boolean canDecide(TransferResponse request, String step) {
         String orgId = actor.orgId();
-        if (!"EMPLOYEE".equals(step) && actor.userId().equals(request.userId())) return false;
+        if (actor.userId().equals(request.userId())) return false;
         return switch (step) {
-            case "SOURCE_HEAD" -> transfers
+            case "SOURCE_HEAD" -> request.fromDepartmentId() != null && transfers
                 .headHolders(orgId, request.fromDepartmentId(), HEAD_POSITION_NAMES)
                 .contains(actor.userId());
             case "TARGET_HEAD" -> transfers
                 .headHolders(orgId, request.toDepartmentId(), HEAD_POSITION_NAMES)
                 .contains(actor.userId());
-            case "HR" -> policy.hasPermission(request.fromDepartmentId(), "employee.approve_transfer")
+            case "HR" -> (request.fromDepartmentId() != null && policy.hasPermission(request.fromDepartmentId(), "employee.approve_transfer"))
                 || policy.hasPermission(request.toDepartmentId(), "employee.approve_transfer");
-            case "EMPLOYEE" -> actor.userId().equals(request.userId());
             default -> false;
         };
     }
@@ -325,7 +344,10 @@ public class TransferService {
         result.addAll(transfers.headHolders(orgId, request.fromDepartmentId(), HEAD_POSITION_NAMES));
         result.addAll(transfers.headHolders(orgId, request.toDepartmentId(), HEAD_POSITION_NAMES));
         result.add(request.userId());
-        result.addAll(approvers(orgId, List.of(request.fromDepartmentId(), request.toDepartmentId())));
+        List<String> deptIds = new ArrayList<>();
+        if (request.fromDepartmentId() != null) deptIds.add(request.fromDepartmentId());
+        if (request.toDepartmentId() != null) deptIds.add(request.toDepartmentId());
+        result.addAll(approvers(orgId, deptIds));
         return result;
     }
 
@@ -352,7 +374,9 @@ public class TransferService {
     private String summary(TransferResponse request) {
         String name = request.fullName() == null || request.fullName().isBlank()
             ? request.username() : request.fullName();
-        return name + " chuyển từ " + request.fromDepartmentName()
+        String fromLabel = request.fromDepartmentName() == null || request.fromDepartmentName().isBlank()
+            ? "Chưa thuộc phòng ban" : request.fromDepartmentName();
+        return name + " chuyển từ " + fromLabel
             + " sang " + request.toDepartmentName() + ". Lý do: " + request.reason();
     }
 

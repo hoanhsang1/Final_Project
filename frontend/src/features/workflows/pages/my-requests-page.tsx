@@ -1,4 +1,4 @@
-import { ArrowLeftRight, CheckCircle2, FileText, XCircle } from 'lucide-react'
+import { ArrowLeftRight, FileText } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -56,11 +56,6 @@ export function MyRequestsPage() {
   const [transferReason, setTransferReason] = useState('')
   const [formError, setFormError] = useState<string>()
 
-  const [decisionTarget, setDecisionTarget] = useState<{
-    request: TransferRequest
-    decision: 'approve' | 'reject'
-  } | null>(null)
-  const [decisionNote, setDecisionNote] = useState('')
   const [cancelTarget, setCancelTarget] = useState<TransferRequest | null>(null)
 
   const targets = (departments.data ?? []).filter((department) => department.id !== departmentId)
@@ -227,43 +222,15 @@ export function MyRequestsPage() {
                   </div>
                   <p className="text-xs text-ink-500">{request.reason}</p>
                   <TransferTimeline steps={request.steps} />
-                  {request.actionableSteps.includes('EMPLOYEE') ||
-                  (request.status === 'PENDING' && request.requestedBy === userId) ? (
+                  {request.status === 'PENDING' && request.requestedBy === userId ? (
                     <div className="flex flex-wrap justify-end gap-2">
-                      {request.status === 'PENDING' && request.requestedBy === userId ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setCancelTarget(request)}
-                        >
-                          Huỷ yêu cầu
-                        </Button>
-                      ) : null}
-                      {request.actionableSteps.includes('EMPLOYEE') ? (
-                        <>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              setDecisionNote('')
-                              setDecisionTarget({ request, decision: 'reject' })
-                            }}
-                          >
-                            <XCircle aria-hidden="true" />
-                            Từ chối
-                          </Button>
-                          <Button
-                            size="sm"
-                            onClick={() => {
-                              setDecisionNote('')
-                              setDecisionTarget({ request, decision: 'approve' })
-                            }}
-                          >
-                            <CheckCircle2 aria-hidden="true" />
-                            Xác nhận chuyển
-                          </Button>
-                        </>
-                      ) : null}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCancelTarget(request)}
+                      >
+                        Huỷ yêu cầu
+                      </Button>
                     </div>
                   ) : null}
                 </CardContent>
@@ -309,7 +276,7 @@ export function MyRequestsPage() {
           <DialogHeader>
             <DialogTitle>Gửi yêu cầu điều chuyển</DialogTitle>
             <DialogDescription>
-              Yêu cầu đi qua 4 bước: Trưởng phòng cũ → Trưởng phòng mới → Nhân sự → Bạn xác nhận.
+              Yêu cầu đi qua 3 bước: Trưởng phòng cũ → Trưởng phòng mới → Nhân sự.
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="space-y-3">
@@ -343,74 +310,6 @@ export function MyRequestsPage() {
             </Button>
             <Button isLoading={transfer.createMine.isPending} onClick={submitTransfer}>
               Gửi yêu cầu
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={Boolean(decisionTarget)}
-        onOpenChange={(open) => {
-          if (!open) setDecisionTarget(null)
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {decisionTarget?.decision === 'approve'
-                ? 'Xác nhận chuyển phòng ban'
-                : 'Từ chối điều chuyển'}
-            </DialogTitle>
-            <DialogDescription>
-              {decisionTarget
-                ? `${decisionTarget.request.fromDepartmentName} → ${decisionTarget.request.toDepartmentName}`
-                : ''}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <Field
-              label="Ghi chú"
-              hint="Tuỳ chọn, tối đa 1000 ký tự. Backend kiểm tra lại bước EMPLOYEE và thứ tự 4 bước."
-            >
-              <Textarea
-                rows={3}
-                maxLength={1000}
-                value={decisionNote}
-                onChange={(event) => setDecisionNote(event.target.value)}
-              />
-            </Field>
-          </DialogBody>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDecisionTarget(null)}>
-              Huỷ
-            </Button>
-            <Button
-              variant={decisionTarget?.decision === 'reject' ? 'danger' : 'primary'}
-              isLoading={transfer.decide.isPending}
-              onClick={() => {
-                if (!decisionTarget) return
-                transfer.decide.mutate(
-                  {
-                    id: decisionTarget.request.id,
-                    step: 'EMPLOYEE',
-                    decision: decisionTarget.decision,
-                    input: { note: decisionNote.trim() || undefined },
-                  },
-                  {
-                    onSuccess: () => {
-                      toast.success(
-                        decisionTarget.decision === 'approve'
-                          ? 'Đã xác nhận chuyển phòng ban.'
-                          : 'Đã từ chối điều chuyển.',
-                      )
-                      setDecisionTarget(null)
-                    },
-                    onError: (error) => toast.error(ApiError.from(error).message),
-                  },
-                )
-              }}
-            >
-              {decisionTarget?.decision === 'approve' ? 'Xác nhận' : 'Từ chối'}
             </Button>
           </DialogFooter>
         </DialogContent>

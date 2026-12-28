@@ -62,7 +62,6 @@ const pendingTransfer: TransferRequest = {
     { step: 'SOURCE_HEAD', decision: 'PENDING', decidedBy: null, decidedByName: null, decidedAt: null, note: null },
     { step: 'TARGET_HEAD', decision: 'PENDING', decidedBy: null, decidedByName: null, decidedAt: null, note: null },
     { step: 'HR', decision: 'PENDING', decidedBy: null, decidedByName: null, decidedAt: null, note: null },
-    { step: 'EMPLOYEE', decision: 'PENDING', decidedBy: null, decidedByName: null, decidedAt: null, note: null },
   ],
   actionableSteps: ['SOURCE_HEAD'],
 }
@@ -171,56 +170,9 @@ describe('MyRequestsPage — tự phục vụ nghỉ việc/điều chuyển', (
     expect(screen.getByText(/Trưởng phòng cũ/)).toBeInTheDocument()
     expect(screen.getByText(/Trưởng phòng mới/)).toBeInTheDocument()
     expect(screen.getByText(/Nhân sự/)).toBeInTheDocument()
-    expect(screen.getByText(/Nhân viên xác nhận/)).toBeInTheDocument()
-    // Chưa tới bước EMPLOYEE thì không có nút xác nhận chuyển.
+    // Không còn bước EMPLOYEE xác nhận.
+    expect(screen.queryByText(/Nhân viên xác nhận/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Xác nhận chuyển' })).not.toBeInTheDocument()
-  })
-
-  it('nhân sự xác nhận bước EMPLOYEE khi backend trả đúng bước', async () => {
-    vi.mocked(transferWorkflowApi.mine).mockResolvedValue([
-      {
-        ...pendingTransfer,
-        steps: pendingTransfer.steps.map((step) =>
-          step.step === 'EMPLOYEE' ? { ...step } : { ...step, decision: 'APPROVED' as const },
-        ),
-        actionableSteps: ['EMPLOYEE'],
-      },
-    ])
-    vi.mocked(transferWorkflowApi.decide).mockResolvedValue(pendingTransfer)
-
-    renderPage(<MyRequestsPage />)
-    await userEvent.click(await screen.findByRole('tab', { name: /Điều chuyển/ }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Xác nhận chuyển' }))
-
-    const dialog = await screen.findByRole('dialog')
-    await userEvent.type(within(dialog).getByRole('textbox'), 'Tôi đồng ý')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận' }))
-
-    await waitFor(() =>
-      expect(transferWorkflowApi.decide).toHaveBeenCalledWith('tr-1', 'EMPLOYEE', 'approve', {
-        note: 'Tôi đồng ý',
-      }),
-    )
-  })
-
-  it('từ chối bước EMPLOYEE gửi quyết định reject', async () => {
-    vi.mocked(transferWorkflowApi.mine).mockResolvedValue([
-      { ...pendingTransfer, steps: pendingTransfer.steps, actionableSteps: ['EMPLOYEE'] },
-    ])
-    vi.mocked(transferWorkflowApi.decide).mockResolvedValue(pendingTransfer)
-
-    renderPage(<MyRequestsPage />)
-    await userEvent.click(await screen.findByRole('tab', { name: /Điều chuyển/ }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Từ chối' }))
-    await userEvent.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Từ chối' }),
-    )
-
-    await waitFor(() =>
-      expect(transferWorkflowApi.decide).toHaveBeenCalledWith('tr-1', 'EMPLOYEE', 'reject', {
-        note: undefined,
-      }),
-    )
   })
 
   it('người tạo huỷ được yêu cầu; nhân sự không huỷ thay yêu cầu do HR tạo', async () => {

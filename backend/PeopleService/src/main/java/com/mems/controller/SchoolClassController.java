@@ -44,10 +44,11 @@ public class SchoolClassController {
         @RequestParam(defaultValue = "false") boolean selectable,
         @RequestParam(required = false) Boolean needsReassignment,
         @RequestParam(required = false) String departmentId,
-        @RequestParam(defaultValue = "false") boolean hasSubjects
+        @RequestParam(defaultValue = "false") boolean hasSubjects,
+        @RequestParam(required = false) String categoryId
     ) {
         return service.list(page, size, q, status, selectable, needsReassignment, departmentId,
-            hasSubjects);
+            hasSubjects, categoryId);
     }
 
     @GetMapping("/{id}")

@@ -15,6 +15,8 @@ public enum ErrorCode {
     ACCOUNT_EXISTS(2001, HttpStatus.CONFLICT, "Account already exists or organization is inactive"),
     ACCOUNT_NOT_FOUND(2002, HttpStatus.NOT_FOUND, "Identity account not found"),
     IDENTITY_UNAVAILABLE(2003, HttpStatus.SERVICE_UNAVAILABLE, "Identity service unavailable"),
+    USER_LIMIT_EXCEEDED(2025, HttpStatus.CONFLICT, "Maximum licensed user limit reached"),
+    LICENSE_EXPIRED(2026, HttpStatus.FORBIDDEN, "License has expired"),
     STAFF_CODE_EXISTS(2004, HttpStatus.CONFLICT, "Staff code already exists in organization"),
     EMAIL_EXISTS(2005, HttpStatus.CONFLICT, "Email already exists in organization"),
     MEMBER_NOT_FOUND(2006, HttpStatus.NOT_FOUND, "Department member not found"),

@@ -46,33 +46,87 @@ public class MemberService {
         departments.require(departmentId,actor.orgId(),false);
         return members.list(actor.orgId(),departmentId);
     }
+    @Transactional(readOnly=true)
+    public List<MemberResponse> listUnassigned() {
+        return members.listUnassigned(actor.orgId());
+    }
+
+    public CreatedMemberResponse createUnassigned(MemberRequest request) {
+        return create(null, request);
+    }
+
     public CreatedMemberResponse create(String departmentId,MemberRequest request) {
         String orgId=actor.orgId(),actorId=actor.userId();
         MemberRequest resolved=withGeneratedStaffCode(request);
         tx.executeWithoutResult(status -> validate(departmentId,resolved));
         String userId=UUID.randomUUID().toString();
-        byte[] bytes=new byte[24];random.nextBytes(bytes);
-        String password=Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        compensation.register(userId,orgId);
+        boolean withAccount=resolved.accountRequested();
+        String password=null;
+        if(withAccount) {
+            byte[] bytes=new byte[24];random.nextBytes(bytes);
+            password=Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+            compensation.register(userId,orgId);
+        }
         try {
-            identity.createAccount(userId,orgId,resolved,password,actorId);
+            if(withAccount) identity.createAccount(userId,orgId,resolved,password,actorId);
+            String uname=trimToNull(resolved.username());
             MemberResponse result=tx.execute(status -> {
-                compensation.lock(userId);
+                if(withAccount) compensation.lock(userId);
                 validate(departmentId,resolved);
-                members.create(userId,orgId,departmentId,resolved.role(),actorId,resolved.username().trim());
-                members.assign(userId,orgId,departmentId,resolved.positionIds(),actorId,"Tạo nhân viên");
+                members.create(userId,orgId,departmentId,resolved.role(),actorId,uname);
+                if(departmentId!=null && resolved.positionIds()!=null && !resolved.positionIds().isEmpty()) {
+                    members.assign(userId,orgId,departmentId,resolved.positionIds(),actorId,"Tạo nhân viên");
+                }
                 boolean teacher=persistProfile(userId,orgId,actorId,resolved);
                 var member=members.require(userId,orgId,departmentId,false);
                 audit.record(orgId,actorId,"MEMBER_APPOINTED",userId,member);
                 if(teacher) audit.record(orgId,actorId,"TEACHER_CREATED",userId,teacherSnapshot(userId,orgId,resolved));
-                compensation.complete(userId);
+                if(withAccount) compensation.complete(userId);
                 return member;
             });
-            return new CreatedMemberResponse(result,password,true);
+            return new CreatedMemberResponse(result,password,withAccount);
         } catch(RuntimeException ex) {
-            // A timed-out request may still finish in Identity. Keep the durable entry for the grace period.
-            if (!(ex instanceof AppException api &&
+            if (withAccount && !(ex instanceof AppException api &&
                     api.getStatus() == HttpStatus.SERVICE_UNAVAILABLE))
+                compensation.compensate(userId);
+            throw ex;
+        }
+    }
+
+    /** Cấp tài khoản đăng nhập sau cho nhân sự chưa có tài khoản (bắt buộc username + email). */
+    public CreatedMemberResponse provisionAccount(String userId, String rawUsername, String rawEmail) {
+        String orgId = actor.orgId();
+        String actorId = actor.userId();
+        String username = requireText(rawUsername, "username");
+        String email = requireText(rawEmail, "email").toLowerCase(Locale.ROOT);
+        var profile = staff.find(userId, orgId).orElseThrow(() -> new AppException(ErrorCode.MEMBER_NOT_FOUND));
+        if (staff.existsEmail(orgId, email, userId)) {
+            throw new AppException(ErrorCode.EMAIL_EXISTS);
+        }
+        String deptId = members.findDepartmentId(userId, orgId).orElse(null);
+        var current = members.require(userId, orgId, deptId, false);
+        if (current.username() != null && !current.username().isBlank()) {
+            throw new AppException(ErrorCode.ACCOUNT_EXISTS);
+        }
+        byte[] bytes = new byte[24];
+        random.nextBytes(bytes);
+        String password = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        MemberRequest req = new MemberRequest(username, email, current.role(), current.positionIds(),
+            profile.staffCode(), profile.fullName(), profile.phone(), null, true);
+        compensation.register(userId, orgId);
+        try {
+            identity.createAccount(userId, orgId, req, password, actorId);
+            tx.executeWithoutResult(status -> {
+                compensation.lock(userId);
+                members.attachUsername(userId, orgId, username);
+                staff.updateDetails(userId, orgId, profile.fullName(), profile.phone(), email, actorId, profile.version());
+                compensation.complete(userId);
+            });
+            var updated = members.require(userId, orgId, deptId, false);
+            audit.record(orgId, actorId, "MEMBER_ACCOUNT_PROVISIONED", userId, Map.of("username", username));
+            return new CreatedMemberResponse(updated, password, true);
+        } catch (RuntimeException ex) {
+            if (!(ex instanceof AppException api && api.getStatus() == HttpStatus.SERVICE_UNAVAILABLE))
                 compensation.compensate(userId);
             throw ex;
         }
@@ -148,12 +202,25 @@ public class MemberService {
         audit.record(orgId,actorId,"MEMBER_REMOVED",userId,before);
     }
     private void validate(String departmentId,MemberRequest request) {
-        departments.require(departmentId,actor.orgId(),true);
-        policy.requirePermission(departmentId, "employee.create");
-        policy.check(departmentId,request.role(),request.positionIds());
+        if (departmentId != null) {
+            departments.require(departmentId,actor.orgId(),true);
+            policy.requirePermission(departmentId, "employee.create");
+            Set<String> pos = request.positionIds() == null ? Set.of() : request.positionIds();
+            if (pos.isEmpty()) throw invalid("positionIds", "must not be empty");
+            policy.check(departmentId,request.role(),pos);
+        } else {
+            if (request.positionIds() != null && !request.positionIds().isEmpty()) {
+                throw invalid("positionIds", "must be empty when creating an unassigned member");
+            }
+        }
         String orgId=actor.orgId();
-        // Email là duy nhất trong toàn tổ chức, với MỌI nhân viên (không riêng giáo viên).
-        if(staff.existsEmail(orgId,request.email().trim().toLowerCase(Locale.ROOT),""))
+        if (request.accountRequested()) {
+            if (trimToNull(request.username()) == null) throw invalid("username", "USERNAME_REQUIRED");
+            if (trimToNull(request.email()) == null) throw invalid("email", "EMAIL_REQUIRED");
+        }
+        String email = trimToNull(request.email());
+        // Email là duy nhất trong toàn tổ chức nếu được cung cấp.
+        if(email != null && staff.existsEmail(orgId,email.toLowerCase(Locale.ROOT),""))
             throw new AppException(ErrorCode.EMAIL_EXISTS);
         if(!isTeacher(request)) return;
 
@@ -167,25 +234,31 @@ public class MemberService {
             throw new AppException(ErrorCode.STAFF_CODE_EXISTS);
     }
     private boolean isTeacher(MemberRequest request) {
+        if (request.positionIds() == null || request.positionIds().isEmpty()) return false;
         return positions.profileTypes(actor.orgId(),request.positionIds()).contains("TEACHER");
     }
     /** Mã nhân sự luôn do hệ thống sinh: GV cho giáo viên, NS cho nhân viên còn lại. */
     private MemberRequest withGeneratedStaffCode(MemberRequest request) {
         if(trimToNull(request.staffCode())!=null) return request;
         String prefix=isTeacher(request)?"GV":"NS";
-        return new MemberRequest(request.username(),request.email(),request.role(),request.positionIds(),
+        return new MemberRequest(request.username(),request.email(),request.role(),
+            request.positionIds() == null ? Set.of() : request.positionIds(),
             staff.nextStaffCode(actor.orgId(),prefix),request.fullName(),request.phone(),
-            request.teacherProfile());
+            request.teacherProfile(), request.createAccount());
     }
     private boolean persistProfile(String userId,String orgId,String actorId,MemberRequest request) {
         boolean teacher=isTeacher(request);
         String staffCode=trimToNull(request.staffCode());
         if(staffCode==null) staffCode=staff.nextStaffCode(orgId,teacher?"GV":"NS");
         String fullName=trimToNull(request.fullName());
-        if(fullName==null) fullName=request.username().trim();
+        if(fullName==null) {
+            String uname = trimToNull(request.username());
+            fullName = uname != null ? uname : staffCode;
+        }
+        String email = trimToNull(request.email());
         try {
             staff.create(userId,orgId,staffCode,fullName,trimToNull(request.phone()),
-                request.email().trim().toLowerCase(Locale.ROOT),actorId);
+                email == null ? null : email.toLowerCase(Locale.ROOT),actorId);
         } catch(DuplicateKeyException ex) {
             throw new AppException(ErrorCode.STAFF_CODE_EXISTS);
         }

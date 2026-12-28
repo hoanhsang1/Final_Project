@@ -35,6 +35,7 @@ import { ApiError } from '@/lib/api-error'
 
 interface FormState {
   departmentId: string
+  createAccount: boolean
   username: string
   email: string
   role: 'MANAGER' | 'STAFF'
@@ -46,8 +47,11 @@ interface FormState {
   specialtyIds: string[]
 }
 
+const UNASSIGNED_DEPT = '__UNASSIGNED__'
+
 const EMPTY_FORM: FormState = {
   departmentId: '',
+  createAccount: true,
   username: '',
   email: '',
   role: 'STAFF',
@@ -98,18 +102,24 @@ export function EmployeeCreateDrawer({
     setErrors((current) => ({ ...current, [key]: undefined, form: undefined }))
   }
 
+  const isUnassigned = form.departmentId === UNASSIGNED_DEPT
+
   const validate = (): Errors => {
     const next: Errors = {}
-    if (!form.departmentId) next.departmentId = 'Chọn phòng ban cho nhân sự.'
-    if (!form.username.trim()) next.username = 'Nhập tên đăng nhập.'
-    else if (!/^[a-zA-Z0-9._-]{3,100}$/.test(form.username.trim())) {
-      next.username = 'Từ 3–100 ký tự, chỉ gồm chữ, số và . _ -'
-    }
-    if (!form.email.trim()) next.email = 'Nhập email.'
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim())) {
+    if (!form.departmentId) next.departmentId = 'Chọn phòng ban hoặc trạng thái chưa thuộc phòng ban.'
+    if (form.createAccount) {
+      if (!form.username.trim()) next.username = 'Nhập tên đăng nhập.'
+      else if (!/^[a-zA-Z0-9._-]{3,100}$/.test(form.username.trim())) {
+        next.username = 'Từ 3–100 ký tự, chỉ gồm chữ, số và . _ -'
+      }
+      if (!form.email.trim()) next.email = 'Nhập email để cấp tài khoản.'
+      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim())) {
+        next.email = 'Email không hợp lệ.'
+      }
+    } else if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim())) {
       next.email = 'Email không hợp lệ.'
     }
-    if (form.positionIds.length === 0) next.positionIds = 'Chọn ít nhất một chức vụ.'
+    if (!isUnassigned && form.positionIds.length === 0) next.positionIds = 'Chọn ít nhất một chức vụ.'
     if (needsTeacher) {
       if (!form.staffCode.trim()) next.staffCode = 'Giáo viên cần mã nhân viên.'
       if (!form.fullName.trim()) next.fullName = 'Nhập họ tên giáo viên.'
@@ -127,11 +137,12 @@ export function EmployeeCreateDrawer({
 
     createMember.mutate(
       {
-        departmentId: form.departmentId,
-        username: form.username.trim(),
-        email: form.email.trim(),
+        departmentId: isUnassigned ? null : form.departmentId,
+        createAccount: form.createAccount,
+        username: form.createAccount ? form.username.trim() : undefined,
+        email: form.email.trim() || undefined,
         role: form.role,
-        positionIds: form.positionIds,
+        positionIds: isUnassigned ? [] : form.positionIds,
         ...(needsTeacher
           ? {
               staffCode: form.staffCode.trim(),
@@ -142,17 +153,23 @@ export function EmployeeCreateDrawer({
                 ...(form.contractType ? { contractType: form.contractType } : {}),
               },
             }
-          : {}),
+          : form.fullName.trim()
+            ? { fullName: form.fullName.trim() }
+            : {}),
       },
       {
         onSuccess: (result) => {
           onOpenChange(false)
-          setTempPassword({
-            username: result.member.username,
-            password: result.temporaryPassword,
-            fullName: needsTeacher ? form.fullName.trim() : null,
-          })
-          toast.success('Đã tạo nhân sự và tài khoản đăng nhập')
+          if (result.temporaryPassword && result.member.username) {
+            setTempPassword({
+              username: result.member.username,
+              password: result.temporaryPassword,
+              fullName: form.fullName.trim() || null,
+            })
+            toast.success('Đã tạo nhân sự và tài khoản đăng nhập')
+          } else {
+            toast.success('Đã tạo hồ sơ nhân sự (chưa cấp tài khoản)')
+          }
           setForm(EMPTY_FORM)
         },
         onError: (error) => {
@@ -195,21 +212,40 @@ export function EmployeeCreateDrawer({
             ) : null}
 
             <section className="flex flex-col gap-3">
-              <h3 className="text-2xs font-semibold uppercase tracking-[0.12em] text-ink-400">
-                1 · Tài khoản đăng nhập
-              </h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-2xs font-semibold uppercase tracking-[0.12em] text-ink-400">
+                  1 · Hồ sơ &amp; tài khoản đăng nhập
+                </h3>
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-700">
+                  <Checkbox
+                    checked={form.createAccount}
+                    onCheckedChange={(checked) => update('createAccount', checked === true)}
+                  />
+                  <span>Cấp tài khoản ngay</span>
+                </label>
+              </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Tên đăng nhập" htmlFor="new-username" required error={errors.username}>
+                <Field
+                  label="Họ và tên"
+                  htmlFor="new-member-fullname"
+                  required={needsTeacher}
+                  error={errors.fullName}
+                >
                   <Input
-                    id="new-username"
-                    value={form.username}
-                    autoComplete="off"
-                    onChange={(event) => update('username', event.target.value)}
-                    placeholder="nguyen.van.a"
-                    aria-invalid={Boolean(errors.username)}
+                    id="new-member-fullname"
+                    value={form.fullName}
+                    onChange={(event) => update('fullName', event.target.value)}
+                    placeholder="Nguyễn Văn A"
+                    aria-invalid={Boolean(errors.fullName)}
                   />
                 </Field>
-                <Field label="Email" htmlFor="new-email" required error={errors.email}>
+                <Field
+                  label="Email liên hệ"
+                  htmlFor="new-email"
+                  required={form.createAccount}
+                  error={errors.email}
+                  hint={form.createAccount ? undefined : 'Không bắt buộc khi chưa cấp tài khoản.'}
+                >
                   <Input
                     id="new-email"
                     type="email"
@@ -220,6 +256,18 @@ export function EmployeeCreateDrawer({
                     aria-invalid={Boolean(errors.email)}
                   />
                 </Field>
+                {form.createAccount ? (
+                  <Field label="Tên đăng nhập" htmlFor="new-username" required error={errors.username}>
+                    <Input
+                      id="new-username"
+                      value={form.username}
+                      autoComplete="off"
+                      onChange={(event) => update('username', event.target.value)}
+                      placeholder="nguyen.van.a"
+                      aria-invalid={Boolean(errors.username)}
+                    />
+                  </Field>
+                ) : null}
               </div>
               <Field
                 label="Vai trò tài khoản"
@@ -248,12 +296,16 @@ export function EmployeeCreateDrawer({
               <Field label="Phòng ban" htmlFor="new-department" required error={errors.departmentId}>
                 <Select
                   value={form.departmentId}
-                  onValueChange={(value) => update('departmentId', value)}
+                  onValueChange={(value) => {
+                    update('departmentId', value)
+                    if (value === UNASSIGNED_DEPT) update('positionIds', [])
+                  }}
                 >
                   <SelectTrigger id="new-department" aria-invalid={Boolean(errors.departmentId)}>
                     <SelectValue placeholder="Chọn phòng ban" />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value={UNASSIGNED_DEPT}>Chưa thuộc phòng ban</SelectItem>
                     {(departments.data ?? []).map((department) => (
                       <SelectItem key={department.id} value={department.id}>
                         {department.name}
@@ -262,20 +314,27 @@ export function EmployeeCreateDrawer({
                   </SelectContent>
                 </Select>
               </Field>
-              <Field
-                label="Chức vụ"
-                required
-                error={errors.positionIds}
-                hint="Có thể gán nhiều chức vụ. Chức vụ quyết định quyền hiệu lực."
-              >
-                <PositionPicker
-                  positions={positions.data ?? []}
-                  selected={form.positionIds}
-                  onChange={(ids) => update('positionIds', ids)}
-                  canAssignOrgScope={isOwner}
-                  disabled={createMember.isPending}
-                />
-              </Field>
+              {isUnassigned ? (
+                <Alert tone="info" title="Chưa phân phòng ban">
+                  Nhân sự chưa thuộc phòng ban sẽ không được cấp quyền nghiệp vụ phòng ban mặc
+                  định. Bạn có thể tiếp nhận vào phòng ban qua mục Điều chuyển.
+                </Alert>
+              ) : (
+                <Field
+                  label="Chức vụ"
+                  required
+                  error={errors.positionIds}
+                  hint="Có thể gán nhiều chức vụ. Chức vụ quyết định quyền hiệu lực."
+                >
+                  <PositionPicker
+                    positions={positions.data ?? []}
+                    selected={form.positionIds}
+                    onChange={(ids) => update('positionIds', ids)}
+                    canAssignOrgScope={isOwner}
+                    disabled={createMember.isPending}
+                  />
+                </Field>
+              )}
               <p className="flex items-start gap-1.5 text-2xs leading-relaxed text-ink-400">
                 <Info className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
                 HR chỉ gán được chức vụ có quyền không vượt quá quyền của mình; chức vụ cấp tổ chức
@@ -301,15 +360,6 @@ export function EmployeeCreateDrawer({
                       onChange={(event) => update('staffCode', event.target.value)}
                       placeholder="GV010"
                       aria-invalid={Boolean(errors.staffCode)}
-                    />
-                  </Field>
-                  <Field label="Họ và tên" htmlFor="new-full-name" required error={errors.fullName}>
-                    <Input
-                      id="new-full-name"
-                      value={form.fullName}
-                      onChange={(event) => update('fullName', event.target.value)}
-                      placeholder="Nguyễn Văn A"
-                      aria-invalid={Boolean(errors.fullName)}
                     />
                   </Field>
                   <Field label="Số điện thoại" htmlFor="new-phone" required error={errors.phone}>

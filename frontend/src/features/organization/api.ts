@@ -71,6 +71,11 @@ export const departmentsApi = {
     return data
   },
 
+  async unassignedMembers(): Promise<Member[]> {
+    const { data } = await api.get<Member[]>('/members/unassigned')
+    return data
+  },
+
   async memberDetail(departmentId: string, userId: string): Promise<MemberDetail> {
     const { data } = await api.get<MemberDetail>(`/departments/${departmentId}/members/${userId}`)
     return data
@@ -78,7 +83,19 @@ export const departmentsApi = {
 
   async createMember(input: CreateMemberInput): Promise<CreatedMember> {
     const { departmentId, ...rest } = input
+    if (!departmentId) {
+      const { data } = await api.post<CreatedMember>('/members', rest)
+      return data
+    }
     const { data } = await api.post<CreatedMember>(`/departments/${departmentId}/members`, rest)
+    return data
+  },
+
+  async provisionAccount(
+    userId: string,
+    input: { username: string; email: string },
+  ): Promise<CreatedMember> {
+    const { data } = await api.post<CreatedMember>(`/members/${userId}/account`, input)
     return data
   },
 

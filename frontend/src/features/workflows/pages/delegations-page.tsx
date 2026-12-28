@@ -23,8 +23,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ErrorState } from '@/components/ui/states'
 import { PageContainer } from '@/components/layout/page-container'
 import { usePermission } from '@/features/auth/hooks'
+import { DepartmentEmployeeSelect } from '@/features/organization/components/department-employee-select'
 import { permissionLabel } from '@/lib/permissions'
-import { useEmployeeDirectory } from '@/features/organization/hooks'
 import {
   useDelegationMutations,
   useDelegations,
@@ -49,23 +49,15 @@ function toIso(value: string): string | undefined {
 export function DelegationsPage() {
   const { isOwner, session } = usePermission()
   const catalog = usePermissionCatalog()
-  const directory = useEmployeeDirectory()
   const delegations = useDelegations(false, isOwner)
   const mine = useMyDelegations()
   const delegationMutations = useDelegationMutations()
-
-  const delegateCandidates = useMemo(
-    () =>
-      directory.rows.filter(
-        (member) => member.status === 'ACTIVE' && member.userId !== session?.user.id,
-      ),
-    [directory.rows, session?.user.id],
-  )
 
   const [activeOnly, setActiveOnly] = useState(false)
   const [permissionSearch, setPermissionSearch] = useState('')
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Delegation | null>(null)
+  const [delegateDeptId, setDelegateDeptId] = useState('')
   const [delegateId, setDelegateId] = useState('')
   const [selected, setSelected] = useState<string[]>([])
   const [effectiveFrom, setEffectiveFrom] = useState('')
@@ -94,6 +86,7 @@ export function DelegationsPage() {
 
   const openCreate = () => {
     setEditing(null)
+    setDelegateDeptId('')
     setDelegateId('')
     setSelected([])
     setEffectiveFrom('')
@@ -166,7 +159,7 @@ export function DelegationsPage() {
         description="Chủ tổ chức uỷ quyền từng quyền có thời hạn cho nhân sự đang hoạt động."
         actions={
           isOwner ? (
-            <Button size="sm" onClick={openCreate} disabled={delegateCandidates.length === 0}>
+            <Button size="sm" onClick={openCreate}>
               <Plus aria-hidden="true" />
               Tạo uỷ quyền
             </Button>
@@ -345,24 +338,27 @@ export function DelegationsPage() {
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="flex flex-col gap-4">
-            <Field label="Nhân sự nhận uỷ quyền" required>
-              <select
+            {editing ? (
+              <Field label="Nhân sự nhận uỷ quyền">
+                <Input
+                  disabled
+                  value={editing.delegateName || editing.delegateUsername || editing.delegateId}
+                />
+              </Field>
+            ) : (
+              <DepartmentEmployeeSelect
+                label="Nhân sự nhận uỷ quyền"
+                required
+                departmentId={delegateDeptId}
+                onDepartmentChange={setDelegateDeptId}
                 value={delegateId}
-                disabled={Boolean(editing)}
-                onChange={(event) => {
-                  setDelegateId(event.target.value)
+                onChange={(val) => {
+                  setDelegateId(val)
                   setFormError(undefined)
                 }}
-                className="h-9.5 w-full rounded-md border border-line-strong bg-surface px-2 text-sm disabled:bg-ink-50"
-              >
-                <option value="">Chọn nhân sự</option>
-                {delegateCandidates.map((candidate) => (
-                  <option key={candidate.userId} value={candidate.userId}>
-                    {candidate.fullName || candidate.username} · {candidate.departmentName || '—'}
-                  </option>
-                ))}
-              </select>
-            </Field>
+                excludeUserId={session?.user.id}
+              />
+            )}
 
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Hiệu lực từ" hint="Bỏ trống = ngay khi lưu.">
@@ -400,7 +396,7 @@ export function DelegationsPage() {
                 placeholder="Tìm mã hoặc mô tả quyền…"
                 aria-label="Tìm quyền"
               />
-              <div className="mems-scroll mt-2 max-h-64 overflow-y-auto rounded-md border border-line p-3">
+              <div className="mems-scroll mt-2 max-h-52 overflow-y-auto rounded-md border border-line p-3">
                 {catalog.isLoading ? (
                   <p className="text-sm text-ink-500">Đang tải danh mục quyền…</p>
                 ) : permissionOptions.length === 0 ? (
@@ -420,10 +416,18 @@ export function DelegationsPage() {
                 )}
               </div>
               {selected.length > 0 ? (
-                <div className="mt-2 flex flex-wrap gap-1.5">
+                <div className="mems-scroll mt-2 flex max-h-24 flex-wrap gap-1.5 overflow-y-auto rounded-md border border-line bg-surface-muted p-2">
                   {selected.map((code) => (
-                    <Badge key={code} tone="brand" size="sm">
-                      {permissionLabel(code)}
+                    <Badge key={code} tone="brand" size="sm" className="gap-1 pr-1">
+                      <span>{permissionLabel(code)}</span>
+                      <button
+                        type="button"
+                        onClick={() => togglePermission(code)}
+                        className="rounded-full px-1 text-jade-800 hover:bg-jade-100 focus-visible:outline-2 focus-visible:outline-jade-600"
+                        aria-label={`Bỏ chọn ${permissionLabel(code)}`}
+                      >
+                        ×
+                      </button>
                     </Badge>
                   ))}
                 </div>

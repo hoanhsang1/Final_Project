@@ -141,17 +141,15 @@ class TransferServiceTest {
     }
 
     @Test
-    @DisplayName("TRF-02: bước tự xác nhận của nhân sự không bị chặn bởi quy tắc tự duyệt")
-    void employeeStillConfirmsOwnEmployeeStep() {
+    @DisplayName("TRF-02: bước EMPLOYEE đã bị loại bỏ khỏi quy trình điều chuyển")
+    void employeeStepIsRejectedAsInvalid() {
         currentUser.set("emp-1");
-        installState(request(Map.of("SOURCE_HEAD", "APPROVED", "TARGET_HEAD", "APPROVED",
-            "HR", "APPROVED")));
-        when(members.transferToDepartment(eq("emp-1"), eq(ORG), eq("dept-old"), eq("dept-new"),
-            anyString(), anyString())).thenReturn(0);
+        installState(request(Map.of("SOURCE_HEAD", "APPROVED", "TARGET_HEAD", "APPROVED")));
 
-        service.decide(REQUEST, "EMPLOYEE", true, "Đồng ý");
-
-        verify(transfers).decideStep(eq(REQUEST), eq("EMPLOYEE"), eq("APPROVED"), eq("emp-1"), any());
+        assertThatThrownBy(() -> service.decide(REQUEST, "EMPLOYEE", true, "Đồng ý"))
+            .isInstanceOf(AppException.class)
+            .extracting(e -> ((AppException) e).getErrorCode())
+            .isEqualTo(ErrorCode.INVALID_TRANSFER_STEP);
     }
 
     @Test
@@ -169,7 +167,7 @@ class TransferServiceTest {
     }
 
     @Test
-    @DisplayName("Trưởng phòng không được duyệt bước xác nhận của nhân sự")
+    @DisplayName("Trưởng phòng không được gửi bước EMPLOYEE không còn tồn tại")
     void headCannotDecideEmployeeStep() {
         currentUser.set("source-head");
         installState(request(Map.of()));
@@ -177,13 +175,13 @@ class TransferServiceTest {
         assertThatThrownBy(() -> service.decide(REQUEST, "EMPLOYEE", true, null))
             .isInstanceOf(AppException.class)
             .extracting(e -> ((AppException) e).getErrorCode())
-            .isEqualTo(ErrorCode.TRANSFER_STEP_NOT_ALLOWED);
+            .isEqualTo(ErrorCode.INVALID_TRANSFER_STEP);
         verify(transfers, never()).decideStep(anyString(), anyString(), anyString(),
             anyString(), any());
     }
 
     @ParameterizedTest(name = "Chấp thuận bước {0} khi bước trước chưa xong → 409 OUT_OF_ORDER")
-    @ValueSource(strings = {"TARGET_HEAD", "HR", "EMPLOYEE"})
+    @ValueSource(strings = {"TARGET_HEAD", "HR"})
     void approvalRequiresEarlierStepsApproved(String step) {
         configureActorFor(step);
         installState(request(Map.of()));
@@ -197,35 +195,20 @@ class TransferServiceTest {
     }
 
     @Test
-    @DisplayName("Nhân sự chỉ thấy bước EMPLOYEE khi ba bước trước đã chấp thuận")
-    void employeeStepActionableOnlyAfterEarlierApprovals() {
-        currentUser.set("emp-1");
-        when(transfers.listRelated(ORG, "emp-1")).thenAnswer(invocation -> List.of(state.get()));
-
-        state.set(request(Map.of("SOURCE_HEAD", "APPROVED", "TARGET_HEAD", "APPROVED")));
-        assertThat(service.mine().get(0).actionableSteps()).doesNotContain("EMPLOYEE");
-
-        state.set(request(Map.of("SOURCE_HEAD", "APPROVED", "TARGET_HEAD", "APPROVED",
-            "HR", "APPROVED")));
-        assertThat(service.mine().get(0).actionableSteps()).containsExactly("EMPLOYEE");
-    }
-
-    @Test
-    @DisplayName("Nhân sự xác nhận bước EMPLOYEE sau khi đủ ba bước và yêu cầu được áp dụng")
-    void employeeApprovesAfterEarlierSteps() {
-        currentUser.set("emp-1");
-        installState(request(Map.of("SOURCE_HEAD", "APPROVED", "TARGET_HEAD", "APPROVED",
-            "HR", "APPROVED")));
+    @DisplayName("HR duyệt xong bước cuối → yêu cầu được áp dụng ngay không cần EMPLOYEE xác nhận")
+    void hrApprovesFinalStepAndAppliesTransfer() {
+        currentUser.set("hr-user");
+        installState(request(Map.of("SOURCE_HEAD", "APPROVED", "TARGET_HEAD", "APPROVED")));
         when(members.transferToDepartment(eq("emp-1"), eq(ORG), eq("dept-old"), eq("dept-new"),
             anyString(), anyString())).thenReturn(0);
 
-        TransferResponse response = service.decide(REQUEST, "EMPLOYEE", true, "Đồng ý chuyển");
+        TransferResponse response = service.decide(REQUEST, "HR", true, "Đồng ý chuyển");
 
         assertThat(response.steps()).anySatisfy(step -> {
-            assertThat(step.step()).isEqualTo("EMPLOYEE");
+            assertThat(step.step()).isEqualTo("HR");
             assertThat(step.decision()).isEqualTo("APPROVED");
         });
-        verify(transfers).markApplied(eq(REQUEST), eq("emp-1"));
+        verify(transfers).markApplied(eq(REQUEST), eq("hr-user"));
     }
 
     @Test
@@ -247,7 +230,7 @@ class TransferServiceTest {
     }
 
     @ParameterizedTest(name = "Từ chối ở bước {0} → REJECTED, không áp dụng")
-    @ValueSource(strings = {"SOURCE_HEAD", "TARGET_HEAD", "HR", "EMPLOYEE"})
+    @ValueSource(strings = {"SOURCE_HEAD", "TARGET_HEAD", "HR"})
     void anyRejectionStopsFlow(String step) {
         configureActorFor(step);
         installState(request(Map.of()));

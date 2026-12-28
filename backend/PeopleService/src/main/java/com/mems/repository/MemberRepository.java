@@ -34,13 +34,25 @@ public class MemberRepository {
         ).stream().map(id -> require(id, orgId, departmentId, false)).toList();
     }
 
+    public List<MemberResponse> listUnassigned(String orgId) {
+        return jdbc.queryForList(
+            "SELECT user_id FROM department_member WHERE org_id=? AND department_id IS NULL ORDER BY appointed_at",
+            String.class, orgId
+        ).stream().map(id -> require(id, orgId, null, false)).toList();
+    }
+
     public MemberResponse require(String id, String orgId, String departmentId, boolean lock) {
+        String deptClause = departmentId == null ? "department_id IS NULL" : "department_id=?";
+        List<Object> params = departmentId == null
+            ? List.of(id, orgId)
+            : List.of(id, orgId, departmentId);
         var rows = jdbc.query("""
             SELECT user_id, username, department_id, role, status, appointed_by, appointed_at
-            FROM department_member WHERE user_id=? AND org_id=? AND department_id=?
-            """ + (lock ? " FOR UPDATE" : ""),
+            FROM department_member WHERE user_id=? AND org_id=? AND\s""" + deptClause + (lock ? " FOR UPDATE" : ""),
             (rs, n) -> {
-                Set<String> effective = effectivePermissions.resolve(orgId, id, departmentId).permissions();
+                Set<String> effective = departmentId == null
+                    ? Set.of()
+                    : effectivePermissions.resolve(orgId, id, departmentId).permissions();
                 return new MemberResponse(
                     rs.getString("user_id"),
                     rs.getString("username"),
@@ -53,7 +65,7 @@ public class MemberRepository {
                     effective
                 );
             },
-            id, orgId, departmentId
+            params.toArray()
         );
         if (rows.isEmpty()) throw new AppException(ErrorCode.MEMBER_NOT_FOUND);
         return rows.get(0);
@@ -145,6 +157,24 @@ public class MemberRepository {
             """, toDepartmentId, actorId, Timestamp.from(Instant.now()),
             userId, orgId, fromDepartmentId);
         return revoked;
+    }
+
+    /** Tiếp nhận nhân sự chưa thuộc phòng ban vào phòng ban đích. */
+    public int assignToDepartment(String userId, String orgId, String toDepartmentId,
+                                  String actorId, String reason) {
+        jdbc.update("""
+            UPDATE department_member SET department_id=?, appointed_by=?, appointed_at=?
+            WHERE user_id=? AND org_id=? AND department_id IS NULL AND status='ACTIVE'
+            """, toDepartmentId, actorId, Timestamp.from(Instant.now()),
+            userId, orgId);
+        return 0;
+    }
+
+    public void attachUsername(String userId, String orgId, String username) {
+        jdbc.update("""
+            UPDATE department_member SET username=?
+            WHERE user_id=? AND org_id=?
+            """, username, userId, orgId);
     }
 
     public Set<String> positionIds(String id) {

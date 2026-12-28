@@ -23,7 +23,7 @@ public class TeacherController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('employee.create')")
+    @PreAuthorize("hasRole('OWNER') or hasAuthority('employee.create')")
     public ResponseEntity<CreatedTeacherResponse> create(@Valid @RequestBody TeacherCreateRequest request) {
         var created = service.create(request);
         // HR-02: mật khẩu tạm trong body ⇒ cấm cache.
@@ -42,7 +42,7 @@ public class TeacherController {
     }
 
     @GetMapping("/assignable")
-    @PreAuthorize("hasRole('OWNER') or hasAuthority('class.assign_teacher')")
+    @PreAuthorize("hasRole('OWNER') or hasAnyAuthority('class.assign_teacher','schedule.create','schedule.update','schedule.edit')")
     public Map<String, Object> assignable(@RequestParam(defaultValue = "1") int page,
                                           @RequestParam(defaultValue = "20") int size,
                                           @RequestParam(required = false) String q) {
@@ -69,7 +69,7 @@ public class TeacherController {
     }
 
     @PutMapping("/{staffId}")
-    @PreAuthorize("hasAuthority('employee.edit')")
+    @PreAuthorize("hasRole('OWNER') or hasAuthority('employee.edit')")
     public TeacherDetailResponse update(@PathVariable String staffId,
                                         @Valid @RequestBody TeacherUpdateRequest request) {
         return service.update(staffId, request);
@@ -84,7 +84,7 @@ public class TeacherController {
 
     /** Ghi đè tập ngoại lệ môn học (APPROVED/MANUAL). */
     @PutMapping("/{staffId}/subjects")
-    @PreAuthorize("hasAuthority('employee.edit')")
+    @PreAuthorize("hasRole('OWNER') or hasAuthority('employee.edit')")
     public java.util.List<TeacherSubjectResponse> updateSubjectExceptions(
         @PathVariable String staffId,
         @Valid @RequestBody TeacherSubjectUpdateRequest request) {

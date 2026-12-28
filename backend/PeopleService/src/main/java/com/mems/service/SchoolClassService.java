@@ -85,11 +85,22 @@ public class SchoolClassService {
     public Map<String, Object> list(int page, int size, String q, String status, boolean selectable,
                                     Boolean needsReassignment, String departmentId,
                                     boolean hasSubjects) {
+        return list(page, size, q, status, selectable, needsReassignment, departmentId, hasSubjects, null);
+    }
+
+    @Transactional
+    public Map<String, Object> list(int page, int size, String q, String status, boolean selectable,
+                                    Boolean needsReassignment, String departmentId,
+                                    boolean hasSubjects, String categoryId) {
         String orgId = actor.orgId();
         moduleGuard.requireModuleReadable(orgId, "STUDENT_MANAGEMENT");
         classStatusService.refreshOrganization(orgId);
+        if (categoryId == null || categoryId.isBlank()) {
+            return repository.list(orgId, page, size, q, status, selectable, needsReassignment,
+                null, departmentViewScope(departmentId), hasSubjects);
+        }
         return repository.list(orgId, page, size, q, status, selectable, needsReassignment,
-            null, departmentViewScope(departmentId), hasSubjects);
+            null, departmentViewScope(departmentId), hasSubjects, categoryId);
     }
 
     /** Lọc theo một phòng ban cụ thể nhưng không vượt quá phạm vi xem lớp của người dùng. */

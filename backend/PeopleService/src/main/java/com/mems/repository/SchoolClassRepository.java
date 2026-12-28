@@ -83,6 +83,14 @@ public class SchoolClassRepository {
                                     boolean selectable, Boolean needsReassignment,
                                     String teacherId, Set<String> departmentIds,
                                     boolean hasSubjects) {
+        return list(orgId, page, size, q, status, selectable, needsReassignment,
+            teacherId, departmentIds, hasSubjects, null);
+    }
+
+    public Map<String, Object> list(String orgId, int page, int size, String q, String status,
+                                    boolean selectable, Boolean needsReassignment,
+                                    String teacherId, Set<String> departmentIds,
+                                    boolean hasSubjects, String categoryId) {
         if (page < 1) page = 1;
         if (size < 1) size = 20;
         if (size > 100) size = 100;
@@ -115,6 +123,17 @@ public class SchoolClassRepository {
             // class_subject không có org_id trên schema thật; class_id đã thuộc lớp trong org.
             where.append(" AND EXISTS (SELECT 1 FROM class_subject csx "
                 + "WHERE csx.class_id = c.id) ");
+        }
+
+        if (categoryId != null && !categoryId.isBlank()) {
+            where.append(" AND ("
+                + "EXISTS (SELECT 1 FROM class_subject csc JOIN subject scs ON scs.id = csc.subject_id WHERE csc.class_id = c.id AND scs.category_id = ?) "
+                + "OR EXISTS (SELECT 1 FROM curriculum_subject curs JOIN subject sc2 ON sc2.id = curs.subject_id WHERE curs.curriculum_id = c.curriculum_id AND sc2.category_id = ?) "
+                + "OR EXISTS (SELECT 1 FROM subject sc3 WHERE sc3.id = c.subject_id AND sc3.category_id = ?)"
+                + ") ");
+            params.add(categoryId);
+            params.add(categoryId);
+            params.add(categoryId);
         }
 
         if (q != null && !q.isBlank()) {

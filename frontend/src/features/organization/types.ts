@@ -84,8 +84,8 @@ export interface SpecialtyInput {
 
 export interface Member {
   userId: string
-  username: string
-  departmentId: string
+  username: string | null
+  departmentId: string | null
   role: 'OWNER' | 'MANAGER' | 'STAFF'
   status: 'ACTIVE' | 'RESIGNED'
   appointedBy: string | null
@@ -126,14 +126,15 @@ export interface MemberDetail extends Member {
 }
 
 export interface CreateMemberInput {
-  departmentId: string
-  username: string
-  email: string
+  departmentId: string | null
+  username?: string
+  email?: string
   role: 'MANAGER' | 'STAFF'
   positionIds: string[]
   staffCode?: string
   fullName?: string
   phone?: string
+  createAccount?: boolean
   teacherProfile?: {
     specialtyIds: string[]
     contractType?: 'CO_HUU' | 'THINH_GIANG'
@@ -142,12 +143,12 @@ export interface CreateMemberInput {
 
 export interface CreatedMember {
   member: Member
-  temporaryPassword: string
+  temporaryPassword: string | null
   mustChangePassword: boolean
 }
 
 export interface TransferStep {
-  step: 'SOURCE_HEAD' | 'TARGET_HEAD' | 'HR' | 'EMPLOYEE'
+  step: 'SOURCE_HEAD' | 'TARGET_HEAD' | 'HR'
   decision: 'PENDING' | 'APPROVED' | 'REJECTED'
   decidedBy: string | null
   decidedByName: string | null
@@ -158,10 +159,10 @@ export interface TransferStep {
 export interface TransferRequest {
   id: string
   userId: string
-  username: string
+  username: string | null
   fullName: string | null
-  fromDepartmentId: string
-  fromDepartmentName: string
+  fromDepartmentId: string | null
+  fromDepartmentName: string | null
   toDepartmentId: string
   toDepartmentName: string
   reason: string
@@ -230,12 +231,10 @@ export const TRANSFER_STEP_LABELS: Record<string, string> = {
   SOURCE_HEAD: 'Trưởng phòng cũ',
   TARGET_HEAD: 'Trưởng phòng mới',
   HR: 'Nhân sự',
-  EMPLOYEE: 'Nhân viên xác nhận',
 }
 
 export const TRANSFER_STEP_ORDER: TransferStep['step'][] = [
   'SOURCE_HEAD',
   'TARGET_HEAD',
   'HR',
-  'EMPLOYEE',
 ]

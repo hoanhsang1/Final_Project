@@ -123,14 +123,23 @@ export function PositionsPage() {
 
   const filteredPermissions = useMemo(() => {
     const term = permissionSearch.trim().toLowerCase()
-    return permissionSource.filter(
-      (permission) =>
+    const targetScope = input.scope
+    return permissionSource.filter((permission) => {
+      if (
+        permission.allowedScopes &&
+        permission.allowedScopes.length > 0 &&
+        !permission.allowedScopes.includes(targetScope)
+      ) {
+        return false
+      }
+      return (
         !term ||
         permissionLabel(permission.code, permission.description).toLowerCase().includes(term) ||
         permission.code.toLowerCase().includes(term) ||
-        permission.description.toLowerCase().includes(term),
-    )
-  }, [permissionSource, permissionSearch])
+        permission.description.toLowerCase().includes(term)
+      )
+    })
+  }, [input.scope, permissionSource, permissionSearch])
 
   const openCreate = () => {
     setEditing(null)
@@ -410,21 +419,22 @@ export function PositionsPage() {
               />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Phạm vi" required>
+              <Field label="Phạm vi chức danh" required>
                 <select
                   value={input.scope}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    const nextScope = event.target.value as 'ORGANIZATION' | 'DEPARTMENT'
                     setInput((current) => ({
                       ...current,
-                      scope: event.target.value as 'ORGANIZATION' | 'DEPARTMENT',
-                      departmentId:
-                        event.target.value === 'ORGANIZATION' ? null : current.departmentId,
+                      scope: nextScope,
+                      departmentId: nextScope === 'ORGANIZATION' ? null : current.departmentId,
+                      permissions: [],
                     }))
-                  }
+                  }}
                   className="h-9.5 w-full rounded-md border border-line-strong bg-surface px-2 text-sm"
                 >
-                  <option value="DEPARTMENT">Phòng ban</option>
-                  <option value="ORGANIZATION">Toàn tổ chức</option>
+                  <option value="DEPARTMENT">A · Quyền theo phòng ban</option>
+                  {isOwner ? <option value="ORGANIZATION">B · Quyền toàn tổ chức</option> : null}
                 </select>
               </Field>
               <Field label="Phòng ban" required={input.scope === 'DEPARTMENT'}>
@@ -468,27 +478,35 @@ export function PositionsPage() {
               </div>
             </div>
 
-            <div>
-              <p className="mb-2 text-sm font-medium text-ink-700">
-                Quyền trực tiếp ({input.permissions.length} đã chọn)
+            <div className="rounded-md border border-line p-3">
+              <p className="mb-1 text-sm font-semibold text-ink-800">
+                {input.scope === 'ORGANIZATION'
+                  ? 'B · Quyền toàn tổ chức'
+                  : 'A · Quyền theo phòng ban'}
               </p>
-              {input.scope === 'DEPARTMENT' && input.departmentId ? (
-                <p className="mb-2 text-2xs text-ink-400">
-                  Đang lọc theo module đang bật của phòng ban đã chọn.
-                </p>
-              ) : null}
+              <p className="mb-2 text-2xs text-ink-500">
+                {input.scope === 'ORGANIZATION'
+                  ? 'Các quyền này có hiệu lực trên toàn bộ tổ chức (chỉ Chủ tổ chức được cấp).'
+                  : input.departmentId
+                    ? 'Chỉ hiển thị các quyền thuộc module đang bật của phòng ban đã chọn.'
+                    : 'Chọn phòng ban trước để lọc danh sách quyền hợp lệ theo module phòng ban.'}
+              </p>
               <SearchInput
                 value={permissionSearch}
                 onValueChange={setPermissionSearch}
                 placeholder="Tìm tên hoặc mô tả quyền…"
                 aria-label="Tìm quyền"
               />
-              <div className="mems-scroll mt-2 max-h-64 overflow-y-auto rounded-md border border-line p-3">
+              <div className="mems-scroll mt-2 max-h-56 overflow-y-auto rounded-md border border-line p-3">
                 {catalog.isLoading || availableForDepartment.isFetching ? (
                   <p className="text-sm text-ink-500">Đang tải danh mục quyền…</p>
                 ) : availableForDepartment.isError ? (
                   <p className="text-sm text-danger-500">
                     {ApiError.from(availableForDepartment.error).message}
+                  </p>
+                ) : input.scope === 'DEPARTMENT' && !input.departmentId ? (
+                  <p className="text-sm text-ink-500">
+                    Vui lòng chọn phòng ban để tải danh sách quyền theo module phòng ban.
                   </p>
                 ) : filteredPermissions.length === 0 ? (
                   <p className="text-sm text-ink-500">Không có quyền khớp từ khoá.</p>
@@ -504,6 +522,30 @@ export function PositionsPage() {
                       />
                     ))}
                   </div>
+                )}
+              </div>
+              <div className="mt-3">
+                <p className="mb-1.5 text-xs font-medium text-ink-700">
+                  Quyền trực tiếp ({input.permissions.length} đã chọn)
+                </p>
+                {input.permissions.length > 0 ? (
+                  <div className="mems-scroll flex max-h-24 flex-wrap gap-1.5 overflow-y-auto rounded-md border border-line bg-surface-muted p-2">
+                    {input.permissions.map((code) => (
+                      <Badge key={code} tone="brand" size="sm" className="gap-1 pr-1">
+                        <span>{permissionLabel(code)}</span>
+                        <button
+                          type="button"
+                          onClick={() => togglePermission(code)}
+                          className="rounded-full px-1 text-jade-800 hover:bg-jade-100 focus-visible:outline-2 focus-visible:outline-jade-600"
+                          aria-label={`Bỏ chọn ${permissionLabel(code)}`}
+                        >
+                          ×
+                        </button>
+                      </Badge>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-2xs text-ink-400">Chưa chọn quyền trực tiếp nào.</p>
                 )}
               </div>
             </div>

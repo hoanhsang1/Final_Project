@@ -18,6 +18,7 @@ import type {
   SpecialtyInput,
 } from '@/features/organization/types'
 import { hydrateSessionContext, refreshEffectivePermissions } from '@/features/auth/module-hydration'
+import { CACHE_TTL } from '@/lib/cache-config'
 import { queryKeys } from '@/lib/query-keys'
 import { useDepartmentScope } from '@/features/organization/use-scope'
 
@@ -28,7 +29,7 @@ export function useDepartments(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: queryKeys.departments,
     queryFn: () => departmentsApi.list(),
-    staleTime: 60_000,
+    staleTime: CACHE_TTL.SEMI_STATIC,
     enabled: options?.enabled ?? true,
   })
 }
@@ -68,7 +69,7 @@ export function usePositions() {
   return useQuery({
     queryKey: queryKeys.positions,
     queryFn: () => positionsApi.list(),
-    staleTime: 5 * 60_000,
+    staleTime: CACHE_TTL.SEMI_STATIC,
   })
 }
 
@@ -76,7 +77,7 @@ export function useSpecialties() {
   return useQuery({
     queryKey: ['specialties'],
     queryFn: () => specialtiesApi.list(),
-    staleTime: 10 * 60_000,
+    staleTime: CACHE_TTL.STATIC,
   })
 }
 
@@ -105,7 +106,7 @@ export function useOrgModules() {
   return useQuery({
     queryKey: queryKeys.orgModules,
     queryFn: () => orgModulesApi.mine(),
-    staleTime: 30_000,
+    staleTime: CACHE_TTL.STATIC,
   })
 }
 
@@ -228,16 +229,26 @@ export function useEmployeeDirectory() {
     })),
   })
 
+  const unassignedQuery = useQuery({
+    queryKey: ['members', 'unassigned'],
+    queryFn: () => departmentsApi.unassignedMembers(),
+    enabled: departmentsQuery.isSuccess && !isScoped,
+    staleTime: 60_000,
+  })
+
   const members = useMemo(
-    () => memberQueries.flatMap((query) => query.data ?? []),
-    [memberQueries],
+    () => [
+      ...memberQueries.flatMap((query) => query.data ?? []),
+      ...(unassignedQuery.data ?? []),
+    ],
+    [memberQueries, unassignedQuery.data],
   )
 
-  const enrichTargets = members.slice(0, ENRICH_LIMIT)
+  const enrichTargets = members.filter((m) => Boolean(m.departmentId)).slice(0, ENRICH_LIMIT)
   const detailQueries = useQueries({
     queries: enrichTargets.map((member) => ({
-      queryKey: queryKeys.member(member.departmentId, member.userId),
-      queryFn: () => departmentsApi.memberDetail(member.departmentId, member.userId),
+      queryKey: queryKeys.member(member.departmentId!, member.userId),
+      queryFn: () => departmentsApi.memberDetail(member.departmentId!, member.userId),
       enabled: members.length > 0,
       staleTime: 5 * 60_000,
     })),
@@ -260,13 +271,18 @@ export function useEmployeeDirectory() {
     const departmentMap = new Map(departments.map((department) => [department.id, department.name]))
     return members.map((member) => {
       const detail = detailMap.get(member.userId)
+      const hasTeacherPosition = member.positionIds.some(
+        (id) => positionMap.get(id)?.profileType === 'TEACHER',
+      )
       return {
         ...member,
-        departmentName: departmentMap.get(member.departmentId) ?? '—',
+        departmentName: member.departmentId
+          ? (departmentMap.get(member.departmentId) ?? '—')
+          : 'Chưa thuộc phòng ban',
         fullName: detail?.fullName ?? null,
         staffCode: detail?.staffCode ?? null,
         email: detail?.email ?? null,
-        teacher: detail?.teacher ?? false,
+        teacher: detail?.teacher ?? hasTeacherPosition,
         teachingStatus: detail?.teachingStatus ?? null,
         positionNames: member.positionIds
           .map((id) => positionMap.get(id)?.name)
@@ -296,6 +312,7 @@ export function useEmployeeDirectory() {
     error,
     refetch: () => {
       void departmentsQuery.refetch()
+      void unassignedQuery.refetch()
       memberQueries.forEach((query) => void query.refetch())
     },
   }
@@ -314,7 +331,7 @@ export function useNotifications(enabled = true) {
   return useQuery({
     queryKey: queryKeys.notifications,
     queryFn: () => notificationsApi.list(),
-    staleTime: 30_000,
+    staleTime: CACHE_TTL.REALTIME,
     enabled,
   })
 }

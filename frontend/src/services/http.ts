@@ -24,6 +24,7 @@ const API_PATH_PREFIXES = [
   '/api',
   '/users',
   '/departments',
+  '/members',
   '/positions',
   '/permissions',
   '/permission-bundles',
