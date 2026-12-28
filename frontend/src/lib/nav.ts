@@ -56,6 +56,10 @@ export interface NavItem {
   capability?: 'approvals'
   /** Chỉ Chủ tổ chức (OWNER) mới thấy và truy cập. */
   ownerOnly?: boolean
+  /** Chỉ tài khoản có vai trò STUDENT mới thấy (Cổng sinh viên /students/me). */
+  studentOnly?: boolean
+  /** Ẩn với tài khoản chỉ có vai trò STUDENT (VD: Lớp giáo viên phụ trách /classes/me). */
+  excludePureStudent?: boolean
   description?: string
 }
 
@@ -78,7 +82,7 @@ export interface Workspace {
   canEnter: (session: Session) => boolean
 }
 
-const OWNER_ROLES = new Set(['OWNER', 'ORG_OWNER'])
+const OWNER_ROLES = new Set(['OWNER'])
 
 export function isOwner(session: Session | null | undefined): boolean {
   return Boolean(session?.roles.some((role) => OWNER_ROLES.has(role)))
@@ -86,6 +90,18 @@ export function isOwner(session: Session | null | undefined): boolean {
 
 export function isSuperAdmin(session: Session | null | undefined): boolean {
   return Boolean(session?.roles.includes('SUPER_ADMIN'))
+}
+
+export function isStudentRole(session: Session | null | undefined): boolean {
+  return Boolean(session?.roles.includes('STUDENT'))
+}
+
+export function isPureStudent(session: Session | null | undefined): boolean {
+  return Boolean(
+    session &&
+      session.roles.includes('STUDENT') &&
+      !session.roles.some((role) => role !== 'STUDENT'),
+  )
 }
 
 export function hasPermission(session: Session | null | undefined, code: string): boolean {
@@ -120,6 +136,8 @@ export function canWriteModule(session: Session | null | undefined, code: string
 export function canSeeItem(session: Session | null, item: NavItem): boolean {
   if (!session) return false
   if (item.ownerOnly && !isOwner(session)) return false
+  if (item.studentOnly && !isStudentRole(session)) return false
+  if (item.excludePureStudent && isPureStudent(session)) return false
   if (item.capability === 'approvals' && session.approvals?.any) return true
   if (item.modules?.length && !item.modules.some((code) => hasModule(session, code))) return false
   if (!item.permissions?.length) return true
@@ -154,9 +172,25 @@ export function canEnterOrganizationWorkspace(session: Session): boolean {
   return hasPrefixPermission(session, ORG_PREFIXES)
 }
 
+const SELF_ONLY_PERMISSIONS = new Set<string>([
+  PERM.studentSelfView,
+  PERM.classSelfView,
+  PERM.scheduleSelfView,
+  PERM.scheduleAvailabilitySelf,
+  PERM.attendanceSelfView,
+])
+
 export function canEnterAcademicWorkspace(session: Session): boolean {
   if (isOwner(session)) return true
-  return hasPrefixPermission(session, ACADEMIC_PREFIXES)
+  const hasBusinessAcademicPerm = session.permissions.some(
+    (code) =>
+      !SELF_ONLY_PERMISSIONS.has(code) &&
+      ACADEMIC_PREFIXES.some((prefix) => code.startsWith(prefix)),
+  )
+  if (hasBusinessAcademicPerm) return true
+  // Giáo viên/nhân sự có class.self_view vào khu Đào tạo để xem "Lớp tôi phụ trách" (/dao-tao/lop-cua-toi);
+  // tài khoản thuần STUDENT xem lớp tại Cổng sinh viên (/sinh-vien).
+  return !isPureStudent(session) && session.permissions.includes(PERM.classSelfView)
 }
 
 export const WORKSPACES: Workspace[] = [
@@ -321,7 +355,7 @@ export const WORKSPACES: Workspace[] = [
             to: '/to-chuc/nhat-ky',
             icon: ScrollText,
             permissions: [PERM.orgAuditView],
-            status: 'api-missing',
+            status: 'ready',
           },
         ],
       },
@@ -395,6 +429,7 @@ export const WORKSPACES: Workspace[] = [
             icon: BookOpen,
             permissions: [PERM.classSelfView],
             modules: ['STUDENT_MANAGEMENT'],
+            excludePureStudent: true,
             status: 'ready',
           },
         ],
@@ -426,7 +461,11 @@ export const WORKSPACES: Workspace[] = [
             label: 'Cấu hình lịch',
             to: '/dao-tao/cau-hinh-lich',
             icon: CalendarClock,
-            permissions: [PERM.scheduleConfig],
+            permissions: [
+              PERM.scheduleConfig,
+              PERM.teacherConstraintManage,
+              PERM.scheduleAvailabilityApprove,
+            ],
             modules: ['SCHEDULE_MANAGEMENT'],
             status: 'ready',
           },
@@ -625,6 +664,7 @@ export const WORKSPACES: Workspace[] = [
             to: '/sinh-vien',
             icon: GraduationCap,
             permissions: [PERM.studentSelfView],
+            studentOnly: true,
             status: 'ready',
           },
           {

@@ -14,16 +14,15 @@ import { ApiError } from '@/lib/api-error'
 import { api } from '@/services/http'
 
 interface LicenseStatusResponse {
-  status: 'ENABLED' | 'EXPIRED' | 'INVALID'
+  status: 'ENABLED' | 'INVALID'
   licenseId?: string
   orgName?: string
   organizationId?: string
   allowedModules?: string[]
   issuedAt?: string
-  expiresAt?: string
-  maxUsers?: number
-  currentUsers?: number
   licenseVersion?: number
+  perpetual?: boolean
+  unlimitedUsers?: boolean
   reason?: string
 }
 
@@ -32,7 +31,6 @@ const STATUS_LABEL: Record<string, string> = {
   active: 'Đang kích hoạt',
   DISABLED: 'Chưa cấp phép',
   disabled: 'Chưa cấp phép',
-  EXPIRED: 'Hết hạn License',
   INVALID: 'License không hợp lệ',
 }
 
@@ -76,7 +74,7 @@ export function OrgModulesPage() {
       <PageHeader
         eyebrow="Tổ chức · Bản quyền"
         title="Bản quyền & Module"
-        description="Thông tin License On-Premise và danh sách module được phép sử dụng. Chỉ kỹ sư triển khai mới có quyền kích hoạt hoặc gia hạn License."
+        description="Thông tin License On-Premise và danh sách module được phép sử dụng. Chỉ kỹ sư triển khai mới có quyền kích hoạt hoặc cập nhật License."
         actions={
           <Button
             variant="outline"
@@ -96,13 +94,7 @@ export function OrgModulesPage() {
         }
       />
 
-      {license?.status === 'EXPIRED' ? (
-        <Alert tone="danger" className="mt-5" title="License đã hết hạn">
-          Bản quyền sử dụng phần mềm đã hết hạn vào{' '}
-          {license.expiresAt ? new Date(license.expiresAt).toLocaleDateString('vi-VN') : '—'}. Dữ
-          liệu vẫn được bảo toàn nguyên vẹn; vui lòng liên hệ nhà cung cấp để gia hạn License.
-        </Alert>
-      ) : license?.status === 'INVALID' ? (
+      {license?.status === 'INVALID' ? (
         <Alert tone="warning" className="mt-5" title="Chưa kích hoạt License hợp lệ">
           {license.reason ?? 'Hệ thống chưa có License Key hợp lệ.'} Vui lòng liên hệ kỹ sư triển
           khai để nạp License.
@@ -134,36 +126,21 @@ export function OrgModulesPage() {
                 </p>
               </div>
               <div>
-                <p className="text-2xs uppercase tracking-wider text-ink-400">Trạng thái & Hết hạn</p>
+                <p className="text-2xs uppercase tracking-wider text-ink-400">Trạng thái bản quyền</p>
                 <div className="mt-1 flex items-center gap-2">
                   <Badge
-                    tone={
-                      license?.status === 'ENABLED'
-                        ? 'success'
-                        : license?.status === 'EXPIRED'
-                          ? 'danger'
-                          : 'warning'
-                    }
+                    tone={license?.status === 'ENABLED' ? 'success' : 'warning'}
                     dot
                   >
-                    {license?.status === 'ENABLED'
-                      ? 'Đang hoạt động'
-                      : license?.status === 'EXPIRED'
-                        ? 'Hết hạn'
-                        : 'Chưa hợp lệ'}
+                    {license?.status === 'ENABLED' ? 'Đang hoạt động · Vĩnh viễn' : 'Chưa hợp lệ'}
                   </Badge>
-                  {license?.expiresAt ? (
-                    <span className="text-xs text-ink-500">
-                      {new Date(license.expiresAt).toLocaleDateString('vi-VN')}
-                    </span>
-                  ) : null}
                 </div>
               </div>
               <div>
-                <p className="text-2xs uppercase tracking-wider text-ink-400">Giới hạn tài khoản</p>
+                <p className="text-2xs uppercase tracking-wider text-ink-400">Phạm vi tài khoản</p>
                 <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-ink-900">
                   <Users className="size-4 text-ink-400" aria-hidden="true" />
-                  {license?.currentUsers ?? 0} / {license?.maxUsers ?? 0}
+                  Không giới hạn số lượng
                 </p>
               </div>
             </div>
@@ -178,7 +155,6 @@ export function OrgModulesPage() {
             ))
           : modules.map((module) => {
               const isEnabled = module.status === 'ENABLED' || module.status === 'active'
-              const isExpired = module.status === 'EXPIRED'
               return (
                 <Card key={module.code} className="overflow-hidden">
                   <CardContent className="flex items-start gap-3 py-4">
@@ -194,7 +170,7 @@ export function OrgModulesPage() {
                             Đã cấp phép
                           </Badge>
                         ) : (
-                          <Badge tone={isExpired ? 'danger' : 'neutral'} size="sm">
+                          <Badge tone="neutral" size="sm">
                             <ShieldAlert className="size-3" aria-hidden="true" />
                             {STATUS_LABEL[module.status] ?? module.status}
                           </Badge>
@@ -203,9 +179,7 @@ export function OrgModulesPage() {
                       <p className="mt-1 text-xs text-ink-500">
                         {isEnabled
                           ? 'Đã kích hoạt trong gói License hiện tại'
-                          : isExpired
-                            ? 'Tạm ngưng do License đã hết hạn'
-                            : 'Không nằm trong gói License hiện tại'}
+                          : 'Không nằm trong gói License hiện tại'}
                       </p>
                     </div>
                   </CardContent>

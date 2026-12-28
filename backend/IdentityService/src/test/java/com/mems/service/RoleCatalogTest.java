@@ -16,19 +16,19 @@ class RoleCatalogTest {
     }
 
     @Test
-    @DisplayName("OWNER and ORG_OWNER are the same owner class")
-    void ownerAliasSharesOwnerClass() {
+    @DisplayName("OWNER is recognized and legacy roles are removed")
+    void ownerClassAndRemovedLegacyRoles() {
         assertThat(RoleCatalog.isOwner("owner")).isTrue();
-        assertThat(RoleCatalog.isOwner("ORG_OWNER")).isTrue();
+        assertThat(RoleCatalog.isOwner("ORG_OWNER")).isFalse();
         assertThat(RoleCatalog.isOwner("MANAGER")).isFalse();
     }
 
     @Test
-    @DisplayName("legacy roles are recognized but never platform-creatable")
-    void legacyRolesAreReadOnly() {
-        assertThat(RoleCatalog.isLegacy("ACADEMIC_STAFF")).isTrue();
-        assertThat(RoleCatalog.LEGACY_ROLES)
-            .allSatisfy(role -> assertThat(RoleCatalog.PLATFORM_CREATABLE).doesNotContain(role));
+    @DisplayName("legacy roles are no longer present in catalog")
+    void legacyRolesAreRemoved() {
+        assertThat(RoleCatalog.LEGACY_ROLES).isEmpty();
+        assertThat(RoleCatalog.PLATFORM_CREATABLE)
+            .doesNotContain("ACADEMIC_STAFF", "FACILITY_STAFF", "ORG_ADMIN", "ORG_OWNER", "SUPER_ADMIN");
     }
 
     @Test
@@ -41,10 +41,10 @@ class RoleCatalogTest {
     }
 
     @Test
-    @DisplayName("required organization roles cover every runtime role plus the owner alias")
+    @DisplayName("required organization roles cover exactly the 5 active MEMS roles")
     void requiredRolesCoverRuntimeSet() {
         assertThat(RoleCatalog.REQUIRED_ORGANIZATION_ROLES)
-            .contains("OWNER", "ORG_OWNER", "MANAGER", "STAFF", "STUDENT", "TEACHER");
+            .containsExactlyInAnyOrder("OWNER", "MANAGER", "STAFF", "STUDENT", "TEACHER");
         assertThat(RoleCatalog.PLATFORM_CREATABLE)
             .containsExactlyInAnyOrder("MANAGER", "STAFF", "STUDENT", "TEACHER");
     }

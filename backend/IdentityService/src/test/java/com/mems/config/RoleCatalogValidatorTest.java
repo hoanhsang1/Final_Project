@@ -35,13 +35,13 @@ class RoleCatalogValidatorTest {
     @DisplayName("fails fast and names the missing role")
     void failsFastOnMissingRole() {
         for (String role : RoleCatalog.REQUIRED_ORGANIZATION_ROLES) {
-            int count = "ORG_OWNER".equals(role) ? 0 : 1;
+            int count = "STUDENT".equals(role) ? 0 : 1;
             when(jdbc.queryForObject(anyString(), eq(Integer.class), eq(role), eq("organization")))
                 .thenReturn(count);
         }
 
         assertThatThrownBy(() -> new RoleCatalogValidator(jdbc).run(null))
             .isInstanceOf(IllegalStateException.class)
-            .hasMessageContaining("ORG_OWNER");
+            .hasMessageContaining("STUDENT");
     }
 }
