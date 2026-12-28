@@ -151,10 +151,22 @@ public class IncidentWorkflowService {
             equipment.departmentId(), nowInstant);
     }
 
+    private List<RepairerCandidate> resolveRepairerCandidates(String orgId, String equipmentDepartmentId) {
+        List<RepairerCandidate> scoped = people.repairers(orgId, equipmentDepartmentId);
+        if (scoped != null && !scoped.isEmpty()) {
+            return scoped;
+        }
+        if (equipmentDepartmentId != null && !equipmentDepartmentId.isBlank()) {
+            List<RepairerCandidate> orgWide = people.repairers(orgId, null);
+            return orgWide == null ? List.of() : orgWide;
+        }
+        return scoped == null ? List.of() : scoped;
+    }
+
     private void autoAssignAfterReport(String orgId, CreatedIncident created) {
         List<RepairerCandidate> candidates;
         try {
-            candidates = people.repairers(orgId, created.departmentId());
+            candidates = resolveRepairerCandidates(orgId, created.departmentId());
         } catch (RuntimeException ex) {
             handleAutoAssignFallback(orgId, created, "PEOPLE_UNAVAILABLE", ex.getMessage());
             return;
@@ -348,7 +360,7 @@ public class IncidentWorkflowService {
             throw new AppException(ErrorCode.INVALID_INCIDENT_STATUS);
         }
         String targetUserId = request.assignedTo().trim();
-        List<RepairerCandidate> candidates = people.repairers(orgId, row.departmentId());
+        List<RepairerCandidate> candidates = resolveRepairerCandidates(orgId, row.departmentId());
         boolean eligible = candidates.stream().anyMatch(c -> targetUserId.equals(c.userId()));
         if (!eligible) {
             throw new AppException(ErrorCode.INVALID_REPAIRER);

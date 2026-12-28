@@ -148,6 +148,8 @@ export const classesApi = {
     departmentId?: string
     /** Chỉ lớp đã có môn học trong lớp (điều kiện xếp lịch được). */
     hasSubjects?: boolean
+    /** Lọc theo Khoa (subject_category.id). */
+    categoryId?: string
   }): Promise<PageResponse<SchoolClass>> {
     const { data } = await api.get<PageResponse<SchoolClass>>('/classes', { params })
     return data

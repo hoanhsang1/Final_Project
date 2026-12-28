@@ -60,6 +60,13 @@ export function ScheduleConfigPage() {
   const canConfig = can(PERM.scheduleConfig)
   const canManageConstraints = can(PERM.teacherConstraintManage)
   const canApproveAvailability = can(PERM.scheduleAvailabilityApprove)
+  const defaultTab = canConfig
+    ? 'time-slots'
+    : canManageConstraints
+      ? 'workload-defaults'
+      : canApproveAvailability
+        ? 'availability-approval'
+        : 'time-slots'
   const mutations = useScheduleConfigMutations()
 
   return (
@@ -76,7 +83,7 @@ export function ScheduleConfigPage() {
         </p>
       )}
 
-      <Tabs defaultValue="time-slots" className="mt-6">
+      <Tabs defaultValue={defaultTab} className="mt-6">
         <TabsList>
           <TabsTrigger value="time-slots">Khung tiết</TabsTrigger>
           <TabsTrigger value="org-settings">Thời gian học tổ chức</TabsTrigger>

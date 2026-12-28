@@ -24,7 +24,7 @@ services:
     container_name: mems-identity-org
     restart: unless-stopped
     environment:
-      DB_URL: jdbc:mysql://host.docker.internal:3306/mems_identity_db
+      DB_URL: jdbc:mysql://host.docker.internal:3306/mems_identity_db?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET_BASE64: ${JWT_SECRET_BASE64}
@@ -60,7 +60,7 @@ services:
     container_name: mems-people
     restart: unless-stopped
     environment:
-      DB_URL: jdbc:mysql://host.docker.internal:3306/mems_people_db
+      DB_URL: jdbc:mysql://host.docker.internal:3306/mems_people_db?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET_BASE64: ${JWT_SECRET_BASE64}
@@ -85,7 +85,7 @@ services:
     container_name: mems-schedule
     restart: unless-stopped
     environment:
-      DB_URL: jdbc:mysql://host.docker.internal:3306/mems_schedule_db
+      DB_URL: jdbc:mysql://host.docker.internal:3306/mems_schedule_db?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET_BASE64: ${JWT_SECRET_BASE64}
@@ -110,7 +110,7 @@ services:
     container_name: mems-facility
     restart: unless-stopped
     environment:
-      DB_URL: jdbc:mysql://host.docker.internal:3306/mems_facility_db
+      DB_URL: jdbc:mysql://host.docker.internal:3306/mems_facility_db?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET_BASE64: ${JWT_SECRET_BASE64}

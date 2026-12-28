@@ -404,12 +404,12 @@ export function CurriculumDetailPage() {
       {/* Header */}
       <PageHeader
         eyebrow={
-          <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-2">
             <span className="font-mono text-xs bg-ink-100 px-2 py-0.5 rounded text-ink-600">{curriculum.code}</span>
             <Badge tone={curriculum.isActive ? 'success' : 'neutral'}>
               {curriculum.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động'}
             </Badge>
-          </div>
+          </span>
         }
         title={curriculum.name}
         description={curriculum.description ?? undefined}
