@@ -15,7 +15,7 @@ import {
 interface DraftWeekGridProps {
   detail: ScheduleDraftDetail
   timeSlots: ScheduleTimeSlot[]
-  classNameOf: (classId: string) => string
+  classNameOf: (classId: string, item?: ScheduleDraftItem) => string
   canEdit: boolean
   onEdit: (item: ScheduleDraftItem) => void
 }
@@ -93,7 +93,7 @@ export function DraftWeekGrid({ detail, timeSlots, classNameOf, canEdit, onEdit 
                       type="button"
                       disabled={!canEdit}
                       onClick={() => onEdit(item)}
-                      title={[classNameOf(item.classId), item.subjectName, item.teacherName, item.roomCode]
+                      title={[classNameOf(item.classId, item), item.subjectName, item.teacherName, item.roomCode]
                         .filter(Boolean)
                         .join(' · ')}
                       className={cn(
@@ -108,7 +108,7 @@ export function DraftWeekGrid({ detail, timeSlots, classNameOf, canEdit, onEdit 
                     >
                       <span className="flex items-center justify-between gap-1">
                         <span className="truncate font-semibold text-ink-900">
-                          {classNameOf(item.classId)}
+                          {classNameOf(item.classId, item)}
                         </span>
                         {item.manualEdit && (
                           <Pencil className="size-3 shrink-0 text-info-500" aria-label="Sửa tay" />

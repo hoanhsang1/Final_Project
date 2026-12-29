@@ -119,7 +119,7 @@ CREATE TABLE IF NOT EXISTS curriculum (
 );
 CREATE TABLE IF NOT EXISTS curriculum_subject (
  curriculum_id VARCHAR(36) NOT NULL, subject_id VARCHAR(36) NOT NULL, org_id VARCHAR(36) NOT NULL,
- sequence_no SMALLINT NOT NULL, required_sessions SMALLINT NOT NULL,
+ sequence_no SMALLINT NOT NULL, stage_no SMALLINT NOT NULL DEFAULT 1, required_sessions SMALLINT NOT NULL,
  sessions_per_week SMALLINT,
  theory_sessions SMALLINT NOT NULL DEFAULT 0, practice_sessions SMALLINT NOT NULL DEFAULT 0,
  session_minutes SMALLINT NOT NULL, is_required BOOLEAN NOT NULL DEFAULT TRUE, note VARCHAR(500),

@@ -6,6 +6,7 @@ import com.mems.client.EligibleTeacherInfo;
 import com.mems.client.FacilityClient;
 import com.mems.client.PeopleClient;
 import com.mems.client.RoomInfo;
+import com.mems.dto.AvailableRoomResponse;
 import com.mems.dto.ScheduleDraftConfirmResponse;
 import com.mems.dto.ScheduleDraftDetailResponse;
 import com.mems.dto.ScheduleDraftItemResponse;
@@ -54,6 +55,7 @@ import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -140,8 +142,11 @@ public class ScheduleDraftService {
 
         List<SolverRoom> rooms;
         try {
+            Set<String> allowedRoomIds = request.roomIds() == null || request.roomIds().isEmpty()
+                ? null : new HashSet<>(request.roomIds());
             rooms = facility.roomsOfOrg(orgId).stream()
                 .filter(room -> "ACTIVE".equalsIgnoreCase(room.status()) && room.brokenEquipmentCount() == 0)
+                .filter(room -> allowedRoomIds == null || allowedRoomIds.contains(room.id()))
                 .map(room -> new SolverRoom(room.id(), room.code(), room.capacity(), room.roomType()))
                 .toList();
         } catch (AppException ex) {
@@ -266,10 +271,15 @@ public class ScheduleDraftService {
 
         List<TimeSlot> slots = timeSlots.listByOrg(orgId);
         List<ItemRow> all = drafts.listItems(orgId, draftId);
+        Map<String, com.mems.client.ClassInfo> classCache = new HashMap<>();
         List<ScheduleDraftItemResponse> items = new ArrayList<>();
         for (ItemRow item : all) {
             if (item.weekNo() != currentWeek) continue;
-            items.add(new ScheduleDraftItemResponse(item.id(), item.classId(), item.subjectId(),
+            var classInfo = resolveClassInfo(orgId, item.classId(), classCache);
+            items.add(new ScheduleDraftItemResponse(item.id(), item.classId(),
+                classInfo == null ? null : classInfo.classCode(),
+                classInfo == null ? null : classInfo.name(),
+                item.subjectId(),
                 item.subjectName(), item.teacherId(), item.teacherName(), item.roomId(),
                 item.roomCode(), item.start(), item.end(),
                 item.start().atZone(ZONE).toLocalDate(), periodsOf(item.start(), item.end(), slots),
@@ -334,7 +344,11 @@ public class ScheduleDraftService {
             teacherName, start, end);
         ItemRow updated = drafts.findItem(orgId, draftId, itemId);
         List<TimeSlot> slots = timeSlots.listByOrg(orgId);
-        return new ScheduleDraftItemResponse(updated.id(), updated.classId(), updated.subjectId(),
+        var classInfo = resolveClassInfo(orgId, updated.classId(), new HashMap<>());
+        return new ScheduleDraftItemResponse(updated.id(), updated.classId(),
+            classInfo == null ? null : classInfo.classCode(),
+            classInfo == null ? null : classInfo.name(),
+            updated.subjectId(),
             updated.subjectName(), updated.teacherId(), updated.teacherName(), updated.roomId(),
             updated.roomCode(), updated.start(), updated.end(),
             updated.start().atZone(ZONE).toLocalDate(),
@@ -396,6 +410,98 @@ public class ScheduleDraftService {
     }
 
     // --------------------------------------------------------------- helpers
+
+    private com.mems.client.ClassInfo resolveClassInfo(String orgId, String classId,
+                                                       Map<String, com.mems.client.ClassInfo> cache) {
+        if (classId == null || classId.isBlank()) return null;
+        if (cache.containsKey(classId)) return cache.get(classId);
+        com.mems.client.ClassInfo info = null;
+        try {
+            info = people.classInfo(orgId, classId);
+        } catch (RuntimeException ignored) {
+            // Giữ null để không làm lỗi chi tiết bản nháp nếu service tạm gián đoạn.
+        }
+        cache.put(classId, info);
+        return info;
+    }
+
+    /**
+     * Trả danh sách phòng còn ít nhất 1 khung giờ trống trong toàn bộ [dateFrom, dateTo];
+     * phòng đã kín toàn bộ ngày học & time_slot hợp lệ sẽ bị ẩn.
+     */
+    @Transactional(readOnly = true)
+    public List<AvailableRoomResponse> listAvailableRooms(String orgId, LocalDate dateFrom, LocalDate dateTo,
+                                                          List<Integer> sessionDays) {
+        if (dateFrom == null || dateTo == null || dateTo.isBefore(dateFrom)) {
+            return List.of();
+        }
+        List<TimeSlot> activeSlots = timeSlots.listByOrg(orgId).stream()
+            .filter(TimeSlot::active)
+            .toList();
+        if (activeSlots.isEmpty()) return List.of();
+
+        OrgScheduleSetting orgSetting = orgSettings.getOrDefault(orgId);
+        Set<Integer> allowedWeekdays = orgSetting.allowedWeekdays() == null || orgSetting.allowedWeekdays().isEmpty()
+            ? Set.of(1, 2, 3, 4, 5, 6, 7)
+            : orgSetting.allowedWeekdays();
+        Set<Integer> requestedWeekdays = sessionDays == null || sessionDays.isEmpty()
+            ? allowedWeekdays
+            : sessionDays.stream().filter(allowedWeekdays::contains).collect(java.util.stream.Collectors.toSet());
+        if (requestedWeekdays.isEmpty()) return List.of();
+
+        List<LocalDate> validDates = new ArrayList<>();
+        for (LocalDate d = dateFrom; !d.isAfter(dateTo); d = d.plusDays(1)) {
+            if (requestedWeekdays.contains(d.getDayOfWeek().getValue())) {
+                validDates.add(d);
+            }
+        }
+        if (validDates.isEmpty()) return List.of();
+
+        Instant rangeStart = dateFrom.atStartOfDay(ZONE).toInstant();
+        Instant rangeEnd = dateTo.plusDays(1).atStartOfDay(ZONE).toInstant();
+        List<com.mems.scheduling.ExistingSession> existing = scheduleService.listExistingSessions(
+            orgId, rangeStart, rangeEnd);
+        Map<String, List<com.mems.scheduling.ExistingSession>> byRoom = new HashMap<>();
+        for (var s : existing) {
+            if (s.roomId() != null) {
+                byRoom.computeIfAbsent(s.roomId(), k -> new ArrayList<>()).add(s);
+            }
+        }
+
+        List<RoomInfo> allRooms;
+        try {
+            allRooms = facility.roomsOfOrg(orgId);
+        } catch (AppException ex) {
+            return List.of();
+        }
+
+        int totalSlots = validDates.size() * activeSlots.size();
+        List<AvailableRoomResponse> result = new ArrayList<>();
+        for (RoomInfo room : allRooms) {
+            if (!"ACTIVE".equalsIgnoreCase(room.status()) || room.brokenEquipmentCount() > 0) continue;
+            List<com.mems.scheduling.ExistingSession> roomSessions = byRoom.getOrDefault(room.id(), List.of());
+            int freeSlots = 0;
+            for (LocalDate date : validDates) {
+                for (TimeSlot slot : activeSlots) {
+                    Instant slotStart = date.atTime(slot.start()).atZone(ZONE).toInstant();
+                    Instant slotEnd = date.atTime(slot.end()).atZone(ZONE).toInstant();
+                    boolean occupied = false;
+                    for (var s : roomSessions) {
+                        if (s.start().isBefore(slotEnd) && s.end().isAfter(slotStart)) {
+                            occupied = true;
+                            break;
+                        }
+                    }
+                    if (!occupied) freeSlots++;
+                }
+            }
+            if (freeSlots <= 0) continue; // Ẩn phòng đã kín 100% khung giờ hợp lệ
+            String status = freeSlots == totalSlots ? "AVAILABLE" : "PARTIAL";
+            result.add(new AvailableRoomResponse(room.id(), room.code(), room.name(),
+                room.capacity(), room.roomType(), totalSlots, freeSlots, status));
+        }
+        return result;
+    }
 
     private void requireEligible(String orgId, String subjectId, String teacherId) {
         if (subjectId == null || subjectId.isBlank()) return;

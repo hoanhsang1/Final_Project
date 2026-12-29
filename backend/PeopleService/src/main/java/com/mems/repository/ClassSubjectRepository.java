@@ -114,6 +114,7 @@ public class ClassSubjectRepository {
 
             boolean isPrimary = !primaryAssigned;
             int sessionsPerWeek = cs.sessionsPerWeek() != null ? cs.sessionsPerWeek() : 2;
+            int stageNo = cs.stageNo() > 0 ? cs.stageNo() : Math.max(1, cs.sequenceNo());
             jdbc.update("""
                 INSERT INTO class_subject(class_id, subject_id, source, curriculum_id,
                                           required_sessions, planned_sessions, session_minutes,
@@ -121,7 +122,7 @@ public class ClassSubjectRepository {
                                           status, created_at)
                 VALUES (?, ?, 'CURRICULUM', ?, ?, ?, ?, ?, ?, NULL, ?, 'PLANNED', ?)
                 """, classId, cs.subjectId(), curriculumId, cs.requiredSessions(),
-                cs.requiredSessions(), cs.sessionMinutes(), sessionsPerWeek, cs.sequenceNo(),
+                cs.requiredSessions(), cs.sessionMinutes(), sessionsPerWeek, stageNo,
                 isPrimary, now);
             if (isPrimary) {
                 primaryAssigned = true;

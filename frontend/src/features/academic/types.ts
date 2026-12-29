@@ -349,6 +349,7 @@ export interface CurriculumSubject {
   subjectCode: string | null
   subjectName: string
   sequenceNo: number
+  stageNo?: number
   requiredSessions: number
   sessionMinutes: number
   sessionsPerWeek: number | null
@@ -363,6 +364,7 @@ export interface CurriculumSubject {
 export interface CurriculumSubjectCreateRequest {
   subjectId: string
   sequenceNo: number
+  stageNo?: number
   requiredSessions: number
   sessionMinutes: number
   sessionsPerWeek?: number | null
@@ -375,6 +377,7 @@ export interface CurriculumSubjectCreateRequest {
 
 export interface CurriculumSubjectUpdateRequest {
   sequenceNo: number
+  stageNo?: number
   requiredSessions: number
   sessionMinutes: number
   sessionsPerWeek?: number | null

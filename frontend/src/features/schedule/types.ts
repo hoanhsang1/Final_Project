@@ -1,6 +1,7 @@
 export interface ScheduleSession {
   id: string
   classId: string
+  classCode?: string | null
   className: string | null
   teacherId: string | null
   teacherName?: string | null
@@ -151,16 +152,30 @@ export const EXCEPTION_TYPE_LABELS: Record<string, string> = {
   DAY_CHANGED: 'Đổi ngày',
 }
 
+export interface AvailableRoom {
+  id: string
+  code: string
+  name: string
+  capacity: number
+  roomType: 'classroom' | 'computer_room' | string | null
+  totalSlots: number
+  freeSlots: number
+  availabilityStatus: 'AVAILABLE' | 'PARTIAL' | 'FULL'
+}
+
 export interface ScheduleDraftRequest {
   classIds: string[]
   dateFrom: string // "YYYY-MM-DD"
   dateTo: string   // "YYYY-MM-DD"
   sessionDays?: number[] // 1 = Thứ 2 … 7 = Chủ nhật
+  roomIds?: string[]
 }
 
 export interface ScheduleDraftItem {
   id: string
   classId: string
+  classCode?: string | null
+  className?: string | null
   subjectId: string | null
   subjectName: string | null
   teacherId: string | null

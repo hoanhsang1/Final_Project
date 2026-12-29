@@ -66,7 +66,7 @@ public class ScheduleService {
     public List<ScheduleResponse> list(String orgId, String departmentId, Instant from, Instant to,
                                        String classId, String roomId) {
         StringBuilder sql = new StringBuilder("""
-            SELECT s.id, s.class_id, c.name AS class_name, s.teacher_id,
+            SELECT s.id, s.class_id, c.code AS class_code, c.name AS class_name, s.teacher_id,
                    s.teacher_name, s.room_id, s.room_code, s.subject_name,
                    s.start_time, s.end_time, s.status, s.department_id
             FROM session s JOIN `class` c ON c.id=s.class_id
@@ -98,7 +98,7 @@ public class ScheduleService {
     public List<ScheduleResponse> listByRoom(String orgId, String roomId, Instant from, Instant to) {
         if (roomId == null || roomId.isBlank()) return List.of();
         StringBuilder sql = new StringBuilder("""
-            SELECT s.id, s.class_id, c.name AS class_name, s.teacher_id,
+            SELECT s.id, s.class_id, c.code AS class_code, c.name AS class_name, s.teacher_id,
                    s.teacher_name, s.room_id, s.room_code, s.subject_name,
                    s.start_time, s.end_time, s.status, s.department_id
             FROM session s JOIN `class` c ON c.id=s.class_id
@@ -270,7 +270,7 @@ public class ScheduleService {
 
     private List<ScheduleResponse> byTeacher(String orgId, String teacherId, Instant from, Instant to) {
         StringBuilder sql = new StringBuilder("""
-            SELECT s.id, s.class_id, c.name AS class_name, s.teacher_id,
+            SELECT s.id, s.class_id, c.code AS class_code, c.name AS class_name, s.teacher_id,
                    s.teacher_name, s.room_id, s.room_code, s.subject_name,
                    s.start_time, s.end_time, s.status, s.department_id
             FROM session s JOIN `class` c ON c.id=s.class_id
@@ -286,7 +286,7 @@ public class ScheduleService {
         if (classIds.isEmpty()) return List.of();
         String placeholders = String.join(",", classIds.stream().map(id -> "?").toList());
         StringBuilder sql = new StringBuilder("""
-            SELECT s.id, s.class_id, c.name AS class_name, s.teacher_id,
+            SELECT s.id, s.class_id, c.code AS class_code, c.name AS class_name, s.teacher_id,
                    s.teacher_name, s.room_id, s.room_code, s.subject_name,
                    s.start_time, s.end_time, s.status, s.department_id
             FROM session s JOIN `class` c ON c.id=s.class_id
@@ -314,7 +314,7 @@ public class ScheduleService {
 
     private ScheduleResponse map(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
         return new ScheduleResponse(rs.getString("id"), rs.getString("class_id"),
-            rs.getString("class_name"), rs.getString("teacher_id"),
+            rs.getString("class_code"), rs.getString("class_name"), rs.getString("teacher_id"),
             rs.getString("teacher_name"), rs.getString("room_id"), rs.getString("room_code"),
             rs.getString("subject_name"),
             rs.getTimestamp("start_time").toInstant(), rs.getTimestamp("end_time").toInstant(),
@@ -323,7 +323,7 @@ public class ScheduleService {
 
     private ScheduleResponse requireSession(String orgId, String departmentId, String id) {
         List<ScheduleResponse> rows = jdbc.query("""
-            SELECT s.id, s.class_id, c.name AS class_name, s.teacher_id,
+            SELECT s.id, s.class_id, c.code AS class_code, c.name AS class_name, s.teacher_id,
                    s.teacher_name, s.room_id, s.room_code, s.subject_name,
                    s.start_time, s.end_time, s.status, s.department_id
             FROM session s JOIN `class` c ON c.id=s.class_id
@@ -411,9 +411,9 @@ public class ScheduleService {
         Timestamp now = Timestamp.from(Instant.now());
         if (count != null && count > 0) {
             jdbc.update("""
-                UPDATE `class` SET name=?, subject=?, status=?, start_date=?, end_date=?, updated_at=?
+                UPDATE `class` SET code=?, name=?, subject=?, status=?, start_date=?, end_date=?, updated_at=?
                 WHERE id=? AND org_id=?
-                """, info.name(), info.subjectName(), status, start, end, now, info.id(), orgId);
+                """, info.classCode(), info.name(), info.subjectName(), status, start, end, now, info.id(), orgId);
             return;
         }
         jdbc.update("""

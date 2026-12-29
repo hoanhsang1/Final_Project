@@ -21,7 +21,7 @@ vi.mock('@/features/schedule/api', async (importOriginal) => {
   const actual = await importOriginal<typeof ScheduleApi>()
   return {
     ...actual,
-    schedulesApi: { ...actual.schedulesApi, list: vi.fn(), roomSuggestions: vi.fn() },
+    schedulesApi: { ...actual.schedulesApi, list: vi.fn(), roomSuggestions: vi.fn(), availableRooms: vi.fn() },
     scheduleConfigApi: { ...actual.scheduleConfigApi, timeSlots: vi.fn() },
     scheduleDraftsApi: {
       ...actual.scheduleDraftsApi,
@@ -179,6 +179,7 @@ beforeEach(() => {
   vi.mocked(teachersApi.list).mockResolvedValue({ items: [teacher], total: 1, page: 1, size: 100 })
   vi.mocked(schedulesApi.list).mockResolvedValue([])
   vi.mocked(scheduleConfigApi.timeSlots).mockResolvedValue(slots)
+  vi.mocked(schedulesApi.availableRooms).mockResolvedValue([])
   vi.mocked(schedulesApi.roomSuggestions).mockResolvedValue([
     { id: 'room-1', code: 'R1', name: 'Phòng 1', capacity: 40, status: 'active' },
     { id: 'room-2', code: 'R2', name: 'Phòng 2', capacity: 45, status: 'active' },
@@ -247,7 +248,7 @@ describe('AutoSchedulePage — xếp lịch nháp', () => {
       ),
     )
     const grid = await screen.findByRole('table', { name: 'Lưới lịch nháp' })
-    expect(within(grid).getAllByText('Lớp 10A').length).toBeGreaterThan(0)
+    expect(within(grid).getAllByText(/Lớp 10A/).length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: /Xác nhận/ })).toBeInTheDocument()
     expect(screen.getByText('Tuần 1/2')).toBeInTheDocument()
   })
@@ -278,7 +279,7 @@ describe('AutoSchedulePage — xếp lịch nháp', () => {
   it('sửa phòng của một buổi nháp và gửi PATCH', async () => {
     await openDraft()
 
-    await userEvent.click(screen.getByTitle('Lớp 10A · Toán · GV 1 · R1'))
+    await userEvent.click(screen.getByTitle(/Lớp 10A · Toán · GV 1 · R1/))
     const dialog = await screen.findByRole('dialog')
     const combos = within(dialog).getAllByRole('combobox')
     await userEvent.click(combos[3]!)

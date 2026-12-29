@@ -74,6 +74,17 @@ export function useRoomSuggestions(
   })
 }
 
+export function useAvailableRooms(
+  params: { dateFrom: string; dateTo: string; sessionDays?: number[] },
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['schedules', 'available-rooms', params] as const,
+    queryFn: () => schedulesApi.availableRooms(params),
+    enabled: Boolean(params.dateFrom) && Boolean(params.dateTo) && enabled,
+  })
+}
+
 export function useScheduleMutations(departmentId: string | null) {
   const queryClient = useQueryClient()
   const invalidate = async () => {

@@ -397,12 +397,17 @@ export function SchedulePage() {
   const labelOf = (session: ScheduleSession) => {
     const found = classes.data?.items.find((item) => item.id === session.classId)
     if (found) return `${found.classCode} · ${found.name}`
-    return session.className ?? session.classId.slice(0, 8)
+    if (session.classCode && session.className) return `${session.classCode} · ${session.className}`
+    if (session.className) return session.className
+    return 'Lớp học chưa xác định'
   }
 
-  const className = (id: string) => {
+  const className = (id: string, session?: ScheduleSession) => {
     const found = classes.data?.items.find((item) => item.id === id)
-    return found ? `${found.classCode} · ${found.name}` : id.slice(0, 8)
+    if (found) return `${found.classCode} · ${found.name}`
+    if (session?.classCode && session?.className) return `${session.classCode} · ${session.className}`
+    if (session?.className) return session.className
+    return 'Lớp học chưa xác định'
   }
 
   const toggleDepartment = (id: string, checked: boolean) => {
@@ -420,7 +425,7 @@ export function SchedulePage() {
       header: 'Lớp & Môn học',
       cell: (row) => (
         <div className="min-w-0">
-          <p className="truncate font-medium text-ink-900">{className(row.classId)}</p>
+          <p className="truncate font-medium text-ink-900">{className(row.classId, row)}</p>
           {row.subjectName ? (
             <p className="truncate text-xs font-medium text-brand-600">{row.subjectName}</p>
           ) : null}
@@ -542,68 +547,83 @@ export function SchedulePage() {
       />
 
       <Tabs value={tab} onValueChange={(value) => setTab(value as ScheduleTab)} className="mt-5">
-        <div className="flex flex-col-reverse gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex min-w-0 flex-1 flex-wrap items-end gap-3">
-            <Field label="Khoa" labelSize="sm">
-              <Select
-                value={selectedFacultyId || 'all'}
-                onValueChange={(value) => {
-                  setSelectedFacultyId(value === 'all' ? '' : value)
-                  setFilterClassId('')
-                }}
-              >
-                <SelectTrigger className="sm:w-56">
-                  <SelectValue placeholder="Tất cả khoa" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tất cả khoa</SelectItem>
-                  {(faculties.data ?? []).map((faculty) => (
-                    <SelectItem key={faculty.id} value={faculty.id}>
-                      {faculty.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex min-w-0 flex-1 flex-wrap items-end gap-3">
+              <Field label="Khoa" labelSize="sm">
+                <Select
+                  value={selectedFacultyId || 'all'}
+                  onValueChange={(value) => {
+                    setSelectedFacultyId(value === 'all' ? '' : value)
+                    setFilterClassId('')
+                  }}
+                >
+                  <SelectTrigger className="sm:w-56">
+                    <SelectValue placeholder="Tất cả khoa" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tất cả khoa</SelectItem>
+                    {(faculties.data ?? []).map((faculty) => (
+                      <SelectItem key={faculty.id} value={faculty.id}>
+                        {faculty.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
 
-            <Field label="Lớp" labelSize="sm">
-              <Select
-                value={filterClassId || 'all'}
-                onValueChange={(value) => setFilterClassId(value === 'all' ? '' : value)}
-              >
-                <SelectTrigger className="sm:w-60">
-                  <SelectValue placeholder="Tất cả lớp" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tất cả lớp</SelectItem>
-                  {(classes.data?.items ?? []).map((item) => (
-                    <SelectItem key={item.id} value={item.id}>
-                      {item.classCode} · {item.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+              <Field label="Lớp" labelSize="sm">
+                <Select
+                  value={filterClassId || 'all'}
+                  onValueChange={(value) => setFilterClassId(value === 'all' ? '' : value)}
+                >
+                  <SelectTrigger className="sm:w-56">
+                    <SelectValue placeholder="Tất cả lớp" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tất cả lớp</SelectItem>
+                    {(classes.data?.items ?? []).map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {item.classCode} · {item.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
 
-            <Field label="Phòng học" labelSize="sm">
-              <Select
-                value={filterRoomId || 'all'}
-                onValueChange={(value) => setFilterRoomId(value === 'all' ? '' : value)}
-              >
-                <SelectTrigger className="sm:w-48">
-                  <SelectValue placeholder="Tất cả phòng" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tất cả phòng</SelectItem>
-                  {roomOptions.map((room) => (
-                    <SelectItem key={room.id} value={room.id}>
-                      {room.code}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+              <Field label="Phòng học" labelSize="sm">
+                <Select
+                  value={filterRoomId || 'all'}
+                  onValueChange={(value) => setFilterRoomId(value === 'all' ? '' : value)}
+                >
+                  <SelectTrigger className="sm:w-44">
+                    <SelectValue placeholder="Tất cả phòng" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tất cả phòng</SelectItem>
+                    {roomOptions.map((room) => (
+                      <SelectItem key={room.id} value={room.id}>
+                        {room.code}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            </div>
 
+            <TabsList className="h-9.5 shrink-0 self-end">
+              <TabsTrigger value="week">
+                <CalendarDays aria-hidden="true" />
+                Tuần
+              </TabsTrigger>
+              <TabsTrigger value="list">
+                <List aria-hidden="true" />
+                Danh sách
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          <div className="flex flex-wrap items-end gap-3">
             {tab === 'week' ? (
               <>
                 <Field label="Tuần" labelSize="sm">
@@ -616,10 +636,11 @@ export function SchedulePage() {
                     }}
                   />
                 </Field>
-                <div className="flex items-center gap-1 pb-0.5">
+                <div className="flex items-center gap-1">
                   <Button
                     variant="outline"
                     size="sm"
+                    className="h-9.5"
                     aria-label="Tuần trước"
                     onClick={() => setAnchorKey(dateKey(addDaysLocal(anchor, -7)))}
                   >
@@ -628,6 +649,7 @@ export function SchedulePage() {
                   <Button
                     variant="outline"
                     size="sm"
+                    className="h-9.5"
                     onClick={() => setAnchorKey(dateKey(startOfWeekLocal(new Date())))}
                   >
                     Hôm nay
@@ -635,6 +657,7 @@ export function SchedulePage() {
                   <Button
                     variant="outline"
                     size="sm"
+                    className="h-9.5"
                     aria-label="Tuần sau"
                     onClick={() => setAnchorKey(dateKey(addDaysLocal(anchor, 7)))}
                   >
@@ -656,17 +679,6 @@ export function SchedulePage() {
               </>
             )}
           </div>
-
-          <TabsList className="h-9.5 shrink-0 self-end">
-            <TabsTrigger value="week">
-              <CalendarDays aria-hidden="true" />
-              Tuần
-            </TabsTrigger>
-            <TabsTrigger value="list">
-              <List aria-hidden="true" />
-              Danh sách
-            </TabsTrigger>
-          </TabsList>
         </div>
 
         <TabsContent value="week" className="mt-3 space-y-3">

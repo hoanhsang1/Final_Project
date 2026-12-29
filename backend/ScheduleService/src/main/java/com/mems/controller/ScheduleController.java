@@ -1,8 +1,10 @@
 package com.mems.controller;
 
+import com.mems.dto.AvailableRoomResponse;
 import com.mems.dto.ScheduleResponse;
 import com.mems.security.Actor;
 import com.mems.security.OrganizationModuleGuard;
+import com.mems.service.ScheduleDraftService;
 import com.mems.service.ScheduleService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 
@@ -26,11 +29,14 @@ public class ScheduleController {
     private static final Set<String> SELF_VIEW = Set.of("schedule.self_view", "schedule.view");
 
     private final ScheduleService schedules;
+    private final ScheduleDraftService drafts;
     private final Actor actor;
     private final OrganizationModuleGuard modules;
 
-    public ScheduleController(ScheduleService schedules, Actor actor, OrganizationModuleGuard modules) {
+    public ScheduleController(ScheduleService schedules, ScheduleDraftService drafts,
+                              Actor actor, OrganizationModuleGuard modules) {
         this.schedules = schedules;
+        this.drafts = drafts;
         this.actor = actor;
         this.modules = modules;
     }
@@ -53,5 +59,17 @@ public class ScheduleController {
         modules.requireModuleReadable(orgId, "SCHEDULE_MANAGEMENT");
         actor.requirePermissionIn("schedule.view", null);
         return schedules.listByRoom(orgId, roomId, from, to);
+    }
+
+    /** Phòng học còn ít nhất 1 khung giờ trống trong khoảng [dateFrom, dateTo]. */
+    @GetMapping("/available-rooms")
+    public List<AvailableRoomResponse> availableRooms(
+            @RequestParam LocalDate dateFrom,
+            @RequestParam LocalDate dateTo,
+            @RequestParam(required = false) List<Integer> sessionDays) {
+        String orgId = actor.orgId();
+        modules.requireModuleReadable(orgId, "SCHEDULE_MANAGEMENT");
+        actor.requirePermissionIn("schedule.view", null);
+        return drafts.listAvailableRooms(orgId, dateFrom, dateTo, sessionDays);
     }
 }
