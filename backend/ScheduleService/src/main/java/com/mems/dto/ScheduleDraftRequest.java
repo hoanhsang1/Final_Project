@@ -15,5 +15,11 @@ public record ScheduleDraftRequest(
     @NotEmpty List<@NotBlank String> classIds,
     @NotNull LocalDate dateFrom,
     @NotNull LocalDate dateTo,
-    List<Integer> sessionDays
-) {}
+    List<Integer> sessionDays,
+    List<String> roomIds
+) {
+    public ScheduleDraftRequest(List<String> classIds, LocalDate dateFrom, LocalDate dateTo,
+                                List<Integer> sessionDays) {
+        this(classIds, dateFrom, dateTo, sessionDays, null);
+    }
+}

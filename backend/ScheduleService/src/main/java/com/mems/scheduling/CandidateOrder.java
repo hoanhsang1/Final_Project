@@ -14,7 +14,7 @@ final class CandidateOrder {
     static final double COMPUTER_ROOM_PENALTY = 500d;
     static final double CAPACITY_WEIGHT = 0.2d;
     static final double TEACHER_LOAD_WEIGHT = 3d;
-    static final double DAY_LOAD_WEIGHT = 1.5d;
+    static final double DAY_LOAD_WEIGHT = 45d;
     static final double GAP_PERIOD_PENALTY = 25d;
     static final double EXCEEDS_CONSECUTIVE_PENALTY = 40d;
     static final double VIOLATES_MIN_BREAK_PENALTY = 30d;
