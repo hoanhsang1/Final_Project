@@ -2,6 +2,7 @@ import { api } from '@/services/http'
 import type {
   AutoScheduleRequest,
   AutoScheduleResult,
+  AvailableRoom,
   ClassSlotRule,
   ClassSlotRules,
   OrgScheduleSetting,
@@ -87,6 +88,21 @@ export const schedulesApi = {
       `/api/departments/${departmentId}/schedules/room-suggestions`,
       { params },
     )
+    return data
+  },
+
+  async availableRooms(params: {
+    dateFrom: string
+    dateTo: string
+    sessionDays?: number[]
+  }): Promise<AvailableRoom[]> {
+    const { data } = await api.get<AvailableRoom[]>('/api/schedules/available-rooms', {
+      params: {
+        dateFrom: params.dateFrom,
+        dateTo: params.dateTo,
+        sessionDays: params.sessionDays?.join(',') || undefined,
+      },
+    })
     return data
   },
 

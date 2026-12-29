@@ -25,6 +25,7 @@ import { useDepartmentScope } from '@/features/organization/use-scope'
 import { DraftItemDialog } from '@/features/schedule/components/draft-item-dialog'
 import { DraftWeekGrid } from '@/features/schedule/components/draft-week-grid'
 import {
+  useAvailableRooms,
   useScheduleDraftDetail,
   useScheduleDraftMutations,
   useScheduleDrafts,
@@ -72,6 +73,7 @@ export function AutoSchedulePage() {
 
   // ---- Form tạo lịch nháp ----
   const [selectedClassIds, setSelectedClassIds] = useState<string[]>([])
+  const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([])
   const [dateFrom, setDateFrom] = useState(today())
   const [dateTo, setDateTo] = useState(plusDays(28))
   const [sessionDays, setSessionDays] = useState<number[]>([1, 2, 3, 4, 5])
@@ -108,6 +110,10 @@ export function AutoSchedulePage() {
       [dateFrom, dateTo],
     ),
   )
+  const availableRooms = useAvailableRooms(
+    { dateFrom, dateTo, sessionDays },
+    Boolean(selectedFacultyId) && Boolean(dateFrom) && Boolean(dateTo),
+  )
   const timeSlots = useScheduleTimeSlots()
   const drafts = useScheduleDrafts(effectiveDepartmentId || null)
   const detail = useScheduleDraftDetail(effectiveDepartmentId || null, activeDraftId, week)
@@ -140,10 +146,14 @@ export function AutoSchedulePage() {
 
   const classItems = useMemo(() => classes.data?.items ?? [], [classes.data])
   const classNameById = useMemo(
-    () => new Map(classItems.map((item) => [item.id, item.name])),
+    () => new Map(classItems.map((item) => [item.id, `${item.classCode} · ${item.name}`])),
     [classItems],
   )
-  const classNameOf = (classId: string) => classNameById.get(classId) ?? classId.slice(0, 8)
+  const classNameOf = (classId: string, item?: ScheduleDraftItem) => {
+    if (item?.classCode && item?.className) return `${item.classCode} · ${item.className}`
+    if (item?.className) return item.className
+    return classNameById.get(classId) ?? 'Lớp học chưa xác định'
+  }
   const slots = timeSlots.data ?? []
   const configMissing = timeSlots.isSuccess && slots.length === 0
   const canCreate = can(PERM.scheduleCreate)
@@ -188,6 +198,7 @@ export function AutoSchedulePage() {
         dateFrom,
         dateTo,
         sessionDays: sessionDays.length > 0 ? sessionDays : undefined,
+        roomIds: selectedRoomIds.length > 0 ? selectedRoomIds : undefined,
       },
       {
         onSuccess: (created) => {
@@ -355,6 +366,60 @@ export function AutoSchedulePage() {
           </div>
         </div>
 
+        {selectedFacultyId ? (
+          <div className="lg:col-span-2">
+            <p className="mb-1.5 text-sm font-medium text-ink-700">
+              Phòng học khả dụng trong khoảng {dateFrom} → {dateTo}{' '}
+              <span className="text-xs font-normal text-ink-500">
+                (ẩn phòng đã kín toàn bộ khung giờ; bỏ trống = tự chọn tất cả phòng còn chỗ)
+              </span>
+            </p>
+            {availableRooms.isLoading ? (
+              <p className="text-xs text-ink-500">Đang kiểm tra lịch phòng trên toàn khoảng ngày...</p>
+            ) : availableRooms.isError ? (
+              <p className="text-xs text-danger-600">Không tải được danh sách phòng khả dụng.</p>
+            ) : (availableRooms.data ?? []).length === 0 ? (
+              <p className="text-xs text-warning-600">
+                Tất cả phòng học đã kín lịch trong khoảng thời gian này.
+              </p>
+            ) : (
+              <div className="flex max-h-36 flex-wrap gap-2 overflow-y-auto rounded-lg border border-line p-2.5">
+                {(availableRooms.data ?? []).map((room) => {
+                  const checked = selectedRoomIds.includes(room.id)
+                  return (
+                    <label
+                      key={room.id}
+                      className="flex cursor-pointer items-center gap-2 rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs hover:border-jade-400"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setSelectedRoomIds((prev) =>
+                            prev.includes(room.id)
+                              ? prev.filter((id) => id !== room.id)
+                              : [...prev, room.id],
+                          )
+                        }
+                      />
+                      <span className="font-medium text-ink-800">{room.code}</span>
+                      <span className="text-ink-500">({room.capacity} chỗ)</span>
+                      <Badge
+                        tone={room.availabilityStatus === 'AVAILABLE' ? 'success' : 'warning'}
+                        size="sm"
+                      >
+                        {room.availabilityStatus === 'AVAILABLE'
+                          ? 'Còn trống'
+                          : `Còn ${room.freeSlots}/${room.totalSlots} tiết`}
+                      </Badge>
+                    </label>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        ) : null}
+
         <div className="lg:col-span-2">
           <p className="mb-1.5 text-sm font-medium text-ink-700">
             2 · Chọn lớp thuộc Khoa cần xếp lịch
@@ -501,41 +566,43 @@ export function AutoSchedulePage() {
 
       {activeDraftId && detailData ? (
         <section className="mt-8 space-y-4">
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-ink-900">Bản nháp lịch học (Draft)</h2>
-              <Badge tone={STATUS_TONES[detailData.status]}>
-                {DRAFT_STATUS_LABELS[detailData.status]}
-              </Badge>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-600">
-              <span>
-                <strong>{draftClassBreakdown?.totalClasses ?? detailData.classIds.length}</strong> lớp
-                chọn
-              </span>
-              <span>·</span>
-              <span>
-                <strong>{draftClassBreakdown?.completeClasses ?? 0}</strong> lớp đủ môn
-              </span>
-              <span>·</span>
-              <span>
-                <strong>{draftClassBreakdown?.partialClasses ?? 0}</strong> lớp xếp một phần
-              </span>
-              <span>·</span>
-              <span className="text-success-600">
-                <strong>{detailData.totalItems}</strong> buổi xếp được
-              </span>
-              <span>·</span>
-              <span>
-                <strong>{detailData.exceptionCount}</strong> ngoại lệ
-              </span>
-              <span>·</span>
-              <span className={detailData.unscheduledCount > 0 ? 'text-danger-600' : ''}>
-                <strong>{detailData.unscheduledCount}</strong> yêu cầu chưa xếp được
-              </span>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-ink-900">Bản nháp lịch học (Draft)</h2>
+                <Badge tone={STATUS_TONES[detailData.status]}>
+                  {DRAFT_STATUS_LABELS[detailData.status]}
+                </Badge>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-ink-600">
+                <span>
+                  <strong>{draftClassBreakdown?.totalClasses ?? detailData.classIds.length}</strong> lớp
+                  chọn
+                </span>
+                <span>·</span>
+                <span>
+                  <strong>{draftClassBreakdown?.completeClasses ?? 0}</strong> lớp đủ môn
+                </span>
+                <span>·</span>
+                <span>
+                  <strong>{draftClassBreakdown?.partialClasses ?? 0}</strong> lớp xếp một phần
+                </span>
+                <span>·</span>
+                <span className="text-success-600">
+                  <strong>{detailData.totalItems}</strong> buổi xếp được
+                </span>
+                <span>·</span>
+                <span>
+                  <strong>{detailData.exceptionCount}</strong> ngoại lệ
+                </span>
+                <span>·</span>
+                <span className={detailData.unscheduledCount > 0 ? 'text-danger-600' : ''}>
+                  <strong>{detailData.unscheduledCount}</strong> yêu cầu chưa xếp được
+                </span>
+              </div>
             </div>
 
-            <div className="ml-auto flex items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
               <Button
                 size="icon-sm"
                 variant="outline"

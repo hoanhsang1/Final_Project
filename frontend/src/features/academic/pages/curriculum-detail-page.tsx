@@ -50,6 +50,7 @@ import { PERM } from '@/lib/permissions'
 type SubjectForm = {
   subjectId: string
   sequenceNo: string
+  stageNo: string
   requiredSessions: string
   sessionMinutes: string
   theoryHours: string
@@ -61,6 +62,7 @@ type SubjectForm = {
 const EMPTY_SUBJECT_FORM: SubjectForm = {
   subjectId: '',
   sequenceNo: '1',
+  stageNo: '1',
   requiredSessions: '30',
   sessionMinutes: '45',
   theoryHours: '',
@@ -76,6 +78,7 @@ function SubjectFormDialog({
   editing,
   existingSubjectIds,
   nextSequenceNo,
+  defaultStageNo = 1,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -83,6 +86,7 @@ function SubjectFormDialog({
   editing: CurriculumSubject | null
   existingSubjectIds: string[]
   nextSequenceNo: number
+  defaultStageNo?: number
 }) {
   const { data: subjects } = useSubjects({ includeInactive: false })
   const mutations = useCurriculumSubjectMutations(curriculumId)
@@ -97,6 +101,7 @@ function SubjectFormDialog({
         setForm({
           subjectId: editing.subjectId,
           sequenceNo: String(editing.sequenceNo),
+          stageNo: String(editing.stageNo ?? Math.max(1, editing.sequenceNo)),
           requiredSessions: String(editing.requiredSessions),
           sessionMinutes: String(editing.sessionMinutes),
           theoryHours: editing.theoryHours != null ? String(editing.theoryHours) : '',
@@ -105,7 +110,11 @@ function SubjectFormDialog({
           notes: editing.notes ?? '',
         })
       } else {
-        setForm({ ...EMPTY_SUBJECT_FORM, sequenceNo: String(nextSequenceNo) })
+        setForm({
+          ...EMPTY_SUBJECT_FORM,
+          sequenceNo: String(nextSequenceNo),
+          stageNo: String(defaultStageNo),
+        })
       }
       setError(null)
       setSubjectSearch('')
@@ -130,6 +139,7 @@ function SubjectFormDialog({
       return
     }
     const sequenceNo = parseInt(form.sequenceNo) || 1
+    const stageNo = Math.max(1, parseInt(form.stageNo) || 1)
     const requiredSessions = parseInt(form.requiredSessions) || 1
     const sessionMinutes = parseInt(form.sessionMinutes) || 45
 
@@ -138,6 +148,7 @@ function SubjectFormDialog({
       if (isEditing && editing) {
         const input: CurriculumSubjectUpdateRequest = {
           sequenceNo,
+          stageNo,
           requiredSessions,
           sessionMinutes,
           theoryHours: form.theoryHours ? parseFloat(form.theoryHours) : undefined,
@@ -151,6 +162,7 @@ function SubjectFormDialog({
         const input: CurriculumSubjectCreateRequest = {
           subjectId: form.subjectId,
           sequenceNo,
+          stageNo,
           requiredSessions,
           sessionMinutes,
           theoryHours: form.theoryHours ? parseFloat(form.theoryHours) : undefined,
@@ -225,6 +237,14 @@ function SubjectFormDialog({
 
           {/* Session config */}
           <div className="grid grid-cols-2 gap-3">
+            <Field label="Hàng học (Giai đoạn) *">
+              <Input
+                type="number"
+                min="1"
+                value={form.stageNo}
+                onChange={(e) => setForm((f) => ({ ...f, stageNo: e.target.value }))}
+              />
+            </Field>
             <Field label="Số thứ tự">
               <Input
                 type="number"
@@ -326,6 +346,7 @@ export function CurriculumDetailPage() {
   const subjectMutations = useCurriculumSubjectMutations(id ?? '')
 
   const [subjectDialogOpen, setSubjectDialogOpen] = useState(false)
+  const [defaultStageNo, setDefaultStageNo] = useState(1)
   const [editingSubject, setEditingSubject] = useState<CurriculumSubject | null>(null)
   const [deletingSubject, setDeletingSubject] = useState<CurriculumSubject | null>(null)
 
@@ -387,6 +408,42 @@ export function CurriculumDetailPage() {
       setDeletingSubject(null)
     } catch (err) {
       toast.error(ApiError.from(err).message || 'Không thể xoá môn học')
+    }
+  }
+
+  const stageGroups = (() => {
+    const map = new Map<number, CurriculumSubject[]>()
+    for (const cs of subjects) {
+      const st = cs.stageNo && cs.stageNo > 0 ? cs.stageNo : Math.max(1, cs.sequenceNo)
+      const list = map.get(st) ?? []
+      list.push(cs)
+      map.set(st, list)
+    }
+    return Array.from(map.entries()).sort((a, b) => a[0] - b[0])
+  })()
+  const nextStageNo = stageGroups.length > 0 ? Math.max(...stageGroups.map(([s]) => s)) + 1 : 1
+
+  const moveSubjectStage = async (cs: CurriculumSubject, targetStage: number) => {
+    if (targetStage < 1) return
+    try {
+      await subjectMutations.updateSubject.mutateAsync({
+        subjectId: cs.subjectId,
+        input: {
+          sequenceNo: cs.sequenceNo,
+          stageNo: targetStage,
+          requiredSessions: cs.requiredSessions,
+          sessionMinutes: cs.sessionMinutes,
+          sessionsPerWeek: cs.sessionsPerWeek,
+          theoryHours: cs.theoryHours,
+          practiceHours: cs.practiceHours,
+          isRequired: cs.isRequired,
+          notes: cs.notes,
+          prerequisiteSubjectIds: cs.prerequisiteSubjectIds,
+        },
+      })
+      toast.success(`Đã chuyển môn sang Hàng ${targetStage}`)
+    } catch (err) {
+      toast.error(ApiError.from(err).message || 'Không thể chuyển hàng học')
     }
   }
 
@@ -456,22 +513,28 @@ export function CurriculumDetailPage() {
         </div>
       )}
 
-      {/* Subject list */}
+      {/* Subject learning stages */}
       <div className="mt-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-base font-semibold text-ink-900">
-            Danh sách môn học ({subjects.length})
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 className="text-base font-semibold text-ink-900">
+              Lộ trình học theo hàng song song ({subjects.length} môn · {stageGroups.length} hàng)
+            </h2>
+            <p className="text-xs text-ink-500">
+              Các môn cùng một hàng được học song song; hoàn thành tất cả môn của hàng trước mới chuyển sang hàng tiếp theo.
+            </p>
+          </div>
           {canManage && subjects.length > 0 && (
             <Button
               size="sm"
               onClick={() => {
                 setEditingSubject(null)
+                setDefaultStageNo(nextStageNo)
                 setSubjectDialogOpen(true)
               }}
             >
               <Plus className="size-4 mr-1" />
-              Thêm môn
+              Thêm hàng mới (Hàng {nextStageNo})
             </Button>
           )}
         </div>
@@ -488,6 +551,7 @@ export function CurriculumDetailPage() {
                 className="mt-4"
                 onClick={() => {
                   setEditingSubject(null)
+                  setDefaultStageNo(1)
                   setSubjectDialogOpen(true)
                 }}
               >
@@ -497,79 +561,105 @@ export function CurriculumDetailPage() {
             )}
           </div>
         ) : (
-          <div className="border border-line-200 rounded-xl overflow-hidden bg-surface">
-            <table className="w-full text-sm">
-              <thead className="bg-ink-50">
-                <tr className="border-b border-line-200">
-                  <th className="text-left px-4 py-3 font-medium text-ink-500 w-12">STT</th>
-                  <th className="text-left px-4 py-3 font-medium text-ink-500">Môn học</th>
-                  <th className="text-right px-4 py-3 font-medium text-ink-500">Số buổi</th>
-                  <th className="text-right px-4 py-3 font-medium text-ink-500">Phút/buổi</th>
-                  <th className="text-center px-4 py-3 font-medium text-ink-500">Bắt buộc</th>
-                  <th className="text-left px-4 py-3 font-medium text-ink-500">Ghi chú</th>
-                  {canManage && (
-                    <th className="text-right px-4 py-3 font-medium text-ink-500">Thao tác</th>
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line-100">
-                {subjects
-                  .slice()
-                  .sort((a, b) => a.sequenceNo - b.sequenceNo)
-                  .map((cs) => (
-                    <tr key={cs.subjectId} className="hover:bg-ink-50/50 transition-colors">
-                      <td className="px-4 py-3 text-ink-500 text-center">{cs.sequenceNo}</td>
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-ink-900">{cs.subjectName}</div>
-                        {cs.subjectCode && (
-                          <div className="text-xs font-mono text-ink-500">{cs.subjectCode}</div>
-                        )}
-                        {(cs.theoryHours != null || cs.practiceHours != null) && (
-                          <div className="text-xs text-ink-500">
-                            {cs.theoryHours != null && `LT: ${cs.theoryHours}h`}
-                            {cs.theoryHours != null && cs.practiceHours != null && ' · '}
-                            {cs.practiceHours != null && `TH: ${cs.practiceHours}h`}
+          <div className="space-y-4">
+            {stageGroups.map(([stage, stageSubjects]) => {
+              const totalSessions = stageSubjects.reduce((acc, item) => acc + item.requiredSessions, 0)
+              return (
+                <div key={stage} className="rounded-xl border border-line-200 bg-surface p-4">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-line-100 pb-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone="brand" size="md">Hàng {stage}</Badge>
+                      <span className="text-xs text-ink-600">
+                        {stageSubjects.length} môn học song song · Tổng {totalSessions} buổi
+                      </span>
+                    </div>
+                    {canManage && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setEditingSubject(null)
+                          setDefaultStageNo(stage)
+                          setSubjectDialogOpen(true)
+                        }}
+                      >
+                        <Plus className="size-3.5 mr-1" />
+                        Thêm môn vào Hàng {stage}
+                      </Button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    {stageSubjects
+                      .slice()
+                      .sort((a, b) => a.sequenceNo - b.sequenceNo)
+                      .map((cs) => (
+                        <div
+                          key={cs.subjectId}
+                          className="flex min-w-[230px] max-w-[300px] flex-1 flex-col justify-between gap-2 rounded-lg border border-line bg-surface-muted p-3"
+                        >
+                          <div>
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-sm font-semibold text-ink-900">{cs.subjectName}</p>
+                              <Badge tone={cs.isRequired ? 'info' : 'neutral'} size="sm">
+                                {cs.isRequired ? 'Bắt buộc' : 'Tự chọn'}
+                              </Badge>
+                            </div>
+                            {cs.subjectCode ? (
+                              <p className="font-mono text-2xs text-ink-500">{cs.subjectCode}</p>
+                            ) : null}
+                            <p className="mt-1 text-xs text-ink-600">
+                              {cs.requiredSessions} buổi · {cs.sessionMinutes} phút/buổi
+                            </p>
                           </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-right tabular-nums">{cs.requiredSessions}</td>
-                      <td className="px-4 py-3 text-right tabular-nums">{cs.sessionMinutes}</td>
-                      <td className="px-4 py-3 text-center">
-                        <Badge tone={cs.isRequired ? 'neutral' : 'outline'}>
-                          {cs.isRequired ? 'Bắt buộc' : 'Tự chọn'}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 text-ink-500 text-xs max-w-[200px] truncate">
-                        {cs.notes ?? '—'}
-                      </td>
-                      {canManage && (
-                        <td className="px-4 py-3">
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => {
-                                setEditingSubject(cs)
-                                setSubjectDialogOpen(true)
-                              }}
-                            >
-                              <Pencil className="size-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-danger-600 hover:text-danger-700"
-                              onClick={() => setDeletingSubject(cs)}
-                            >
-                              <Trash2 className="size-4" />
-                            </Button>
-                          </div>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
+                          {canManage && (
+                            <div className="flex flex-wrap items-center justify-between gap-1 border-t border-line-100 pt-2">
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={stage <= 1}
+                                  onClick={() => void moveSubjectStage(cs, stage - 1)}
+                                  title="Chuyển lên hàng trước"
+                                >
+                                  ↑ Hàng {Math.max(1, stage - 1)}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => void moveSubjectStage(cs, stage + 1)}
+                                  title="Chuyển xuống hàng sau"
+                                >
+                                  ↓ Hàng {stage + 1}
+                                </Button>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setEditingSubject(cs)
+                                    setSubjectDialogOpen(true)
+                                  }}
+                                >
+                                  <Pencil className="size-3.5" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-danger-500"
+                                  onClick={() => setDeletingSubject(cs)}
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )
+            })}
           </div>
         )}
       </div>
@@ -582,6 +672,7 @@ export function CurriculumDetailPage() {
         editing={editingSubject}
         existingSubjectIds={existingSubjectIds}
         nextSequenceNo={nextSequenceNo}
+        defaultStageNo={defaultStageNo}
       />
 
       <ConfirmDialog
