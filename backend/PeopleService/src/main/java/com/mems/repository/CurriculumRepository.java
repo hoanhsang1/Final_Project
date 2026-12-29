@@ -112,12 +112,23 @@ public class CurriculumRepository {
         return jdbc.query("""
             SELECT cs.*, s.code AS subject_code, s.name AS subject_name
             FROM curriculum_subject cs JOIN subject s ON s.id=cs.subject_id
-            WHERE cs.curriculum_id=? ORDER BY cs.sequence_no
+            WHERE cs.curriculum_id=? ORDER BY cs.stage_no, cs.sequence_no
             """, (rs, n) -> mapSubject(rs), curriculumId);
     }
 
     public CurriculumSubjectResponse addSubject(String curriculumId, String subjectId,
                                                 int sequenceNo, int requiredSessions, int sessionMinutes,
+                                                Integer sessionsPerWeek,
+                                                Double theoryHours, Double practiceHours,
+                                                boolean isRequired, String notes,
+                                                List<String> prerequisiteSubjectIds) {
+        return addSubject(curriculumId, subjectId, sequenceNo, Math.max(1, sequenceNo),
+            requiredSessions, sessionMinutes, sessionsPerWeek, theoryHours, practiceHours,
+            isRequired, notes, prerequisiteSubjectIds);
+    }
+
+    public CurriculumSubjectResponse addSubject(String curriculumId, String subjectId,
+                                                int sequenceNo, int stageNo, int requiredSessions, int sessionMinutes,
                                                 Integer sessionsPerWeek,
                                                 Double theoryHours, Double practiceHours,
                                                 boolean isRequired, String notes,
@@ -129,11 +140,11 @@ public class CurriculumRepository {
         if (count != null && count > 0) throw new AppException(ErrorCode.CURRICULUM_SUBJECT_EXISTS);
 
         jdbc.update("""
-            INSERT INTO curriculum_subject(curriculum_id, subject_id, sequence_no, required_sessions,
+            INSERT INTO curriculum_subject(curriculum_id, subject_id, sequence_no, stage_no, required_sessions,
                                           session_minutes, sessions_per_week, theory_hours,
                                           practice_hours, is_required, notes)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, curriculumId, subjectId, sequenceNo, requiredSessions, sessionMinutes,
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, curriculumId, subjectId, sequenceNo, stageNo, requiredSessions, sessionMinutes,
             sessionsPerWeek, theoryHours, practiceHours, isRequired, trimToNull(notes));
 
         // Insert prerequisites
@@ -159,17 +170,28 @@ public class CurriculumRepository {
                                                    Double theoryHours, Double practiceHours,
                                                    boolean isRequired, String notes,
                                                    List<String> prerequisiteSubjectIds) {
+        return updateSubject(curriculumId, subjectId, sequenceNo, Math.max(1, sequenceNo),
+            requiredSessions, sessionMinutes, sessionsPerWeek, theoryHours, practiceHours,
+            isRequired, notes, prerequisiteSubjectIds);
+    }
+
+    public CurriculumSubjectResponse updateSubject(String curriculumId, String subjectId,
+                                                   int sequenceNo, int stageNo, int requiredSessions, int sessionMinutes,
+                                                   Integer sessionsPerWeek,
+                                                   Double theoryHours, Double practiceHours,
+                                                   boolean isRequired, String notes,
+                                                   List<String> prerequisiteSubjectIds) {
         Integer count = jdbc.queryForObject(
             "SELECT COUNT(*) FROM curriculum_subject WHERE curriculum_id=? AND subject_id=?",
             Integer.class, curriculumId, subjectId);
         if (count == null || count == 0) throw new AppException(ErrorCode.CURRICULUM_SUBJECT_NOT_FOUND);
 
         jdbc.update("""
-            UPDATE curriculum_subject SET sequence_no=?, required_sessions=?, session_minutes=?,
+            UPDATE curriculum_subject SET sequence_no=?, stage_no=?, required_sessions=?, session_minutes=?,
                                           sessions_per_week=?, theory_hours=?, practice_hours=?,
                                           is_required=?, notes=?
             WHERE curriculum_id=? AND subject_id=?
-            """, sequenceNo, requiredSessions, sessionMinutes, sessionsPerWeek, theoryHours,
+            """, sequenceNo, stageNo, requiredSessions, sessionMinutes, sessionsPerWeek, theoryHours,
             practiceHours, isRequired, trimToNull(notes), curriculumId, subjectId);
 
         if (prerequisiteSubjectIds != null) {
@@ -227,7 +249,8 @@ public class CurriculumRepository {
             String.class, currId, subId);
         return new CurriculumSubjectResponse(
             currId, subId, rs.getString("subject_code"), rs.getString("subject_name"),
-            rs.getInt("sequence_no"), rs.getInt("required_sessions"), rs.getInt("session_minutes"),
+            rs.getInt("sequence_no"), Math.max(1, rs.getInt("stage_no")),
+            rs.getInt("required_sessions"), rs.getInt("session_minutes"),
             getIntOrNull(rs, "sessions_per_week"),
             getDoubleOrNull(rs, "theory_hours"), getDoubleOrNull(rs, "practice_hours"),
             rs.getBoolean("is_required"), rs.getString("notes"), prereqIds);

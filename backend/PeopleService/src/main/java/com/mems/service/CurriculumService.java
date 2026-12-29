@@ -100,10 +100,15 @@ public class CurriculumService {
         subjectRepo.requireActive(request.subjectId(), orgId);
         ensureNoCycle(curriculumId, request.subjectId(), request.prerequisiteSubjectIds());
         boolean required = request.isRequired() == null ? true : request.isRequired();
-        CurriculumSubjectResponse result = repo.addSubject(curriculumId, request.subjectId(),
-            request.sequenceNo(), request.requiredSessions(), request.sessionMinutes(),
-            request.sessionsPerWeek(), request.theoryHours(), request.practiceHours(), required,
-            request.notes(), request.prerequisiteSubjectIds());
+        CurriculumSubjectResponse result = request.stageNo() == null
+            ? repo.addSubject(curriculumId, request.subjectId(),
+                request.sequenceNo(), request.requiredSessions(), request.sessionMinutes(),
+                request.sessionsPerWeek(), request.theoryHours(), request.practiceHours(), required,
+                request.notes(), request.prerequisiteSubjectIds())
+            : repo.addSubject(curriculumId, request.subjectId(),
+                request.sequenceNo(), request.resolvedStageNo(), request.requiredSessions(), request.sessionMinutes(),
+                request.sessionsPerWeek(), request.theoryHours(), request.practiceHours(), required,
+                request.notes(), request.prerequisiteSubjectIds());
         audit.record(orgId, actor.userId(), "CURRICULUM_SUBJECT_ADDED", curriculumId, result);
         return result;
     }
@@ -116,10 +121,15 @@ public class CurriculumService {
         repo.require(curriculumId, orgId);
         ensureNoCycle(curriculumId, subjectId, request.prerequisiteSubjectIds());
         boolean required = request.isRequired() == null ? true : request.isRequired();
-        CurriculumSubjectResponse result = repo.updateSubject(curriculumId, subjectId,
-            request.sequenceNo(), request.requiredSessions(), request.sessionMinutes(),
-            request.sessionsPerWeek(), request.theoryHours(), request.practiceHours(), required,
-            request.notes(), request.prerequisiteSubjectIds());
+        CurriculumSubjectResponse result = request.stageNo() == null
+            ? repo.updateSubject(curriculumId, subjectId,
+                request.sequenceNo(), request.requiredSessions(), request.sessionMinutes(),
+                request.sessionsPerWeek(), request.theoryHours(), request.practiceHours(), required,
+                request.notes(), request.prerequisiteSubjectIds())
+            : repo.updateSubject(curriculumId, subjectId,
+                request.sequenceNo(), request.resolvedStageNo(), request.requiredSessions(), request.sessionMinutes(),
+                request.sessionsPerWeek(), request.theoryHours(), request.practiceHours(), required,
+                request.notes(), request.prerequisiteSubjectIds());
         audit.record(orgId, actor.userId(), "CURRICULUM_SUBJECT_UPDATED", curriculumId, result);
         return result;
     }
