@@ -41,9 +41,18 @@ public class CurriculumService {
 
     @Transactional(readOnly = true)
     public PageResponse<CurriculumResponse> list(String q, Boolean isActive, int page, int size) {
+        return list(q, isActive, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<CurriculumResponse> list(String q, Boolean isActive, String facultyDepartmentId,
+                                                 int page, int size) {
         String orgId = actor.orgId();
         moduleGuard.requireModuleReadable(orgId, MODULE);
-        return repo.list(orgId, q, isActive, page, size);
+        if (facultyDepartmentId == null || facultyDepartmentId.isBlank()) {
+            return repo.list(orgId, q, isActive, page, size);
+        }
+        return repo.list(orgId, q, isActive, facultyDepartmentId, page, size);
     }
 
     @Transactional(readOnly = true)
@@ -57,8 +66,15 @@ public class CurriculumService {
     public CurriculumResponse create(CurriculumRequest request) {
         String orgId = actor.orgId();
         moduleGuard.requireModule(orgId, MODULE);
-        CurriculumResponse created = repo.create(orgId, request.code(), request.name(),
-            request.description(), request.gradeLevel(), request.majorCode(), actor.userId());
+        CurriculumResponse created = (request.admissionTarget() == null && request.durationText() == null
+            && request.totalCredits() == null && request.totalHours() == null)
+            ? repo.create(orgId, request.code(), request.name(),
+                request.description(), request.gradeLevel(), request.majorCode(),
+                request.facultyDepartmentId(), actor.userId())
+            : repo.create(orgId, request.code(), request.name(),
+                request.description(), request.gradeLevel(), request.majorCode(),
+                request.facultyDepartmentId(), request.admissionTarget(), request.durationText(),
+                request.totalCredits(), request.totalHours(), actor.userId());
         audit.record(orgId, actor.userId(), "CURRICULUM_CREATED", created.id(), created);
         return created;
     }
@@ -67,9 +83,15 @@ public class CurriculumService {
     public CurriculumResponse update(String id, CurriculumUpdateRequest request) {
         String orgId = actor.orgId();
         moduleGuard.requireModule(orgId, MODULE);
-        CurriculumResponse updated = repo.update(id, orgId, request.code(), request.name(),
-            request.description(), request.gradeLevel(), request.majorCode(),
-            request.version(), actor.userId());
+        CurriculumResponse updated = (request.admissionTarget() == null && request.durationText() == null
+            && request.totalCredits() == null && request.totalHours() == null)
+            ? repo.update(id, orgId, request.code(), request.name(),
+                request.description(), request.gradeLevel(), request.majorCode(),
+                request.facultyDepartmentId(), request.version(), actor.userId())
+            : repo.update(id, orgId, request.code(), request.name(),
+                request.description(), request.gradeLevel(), request.majorCode(),
+                request.facultyDepartmentId(), request.admissionTarget(), request.durationText(),
+                request.totalCredits(), request.totalHours(), request.version(), actor.userId());
         audit.record(orgId, actor.userId(), "CURRICULUM_UPDATED", id, updated);
         return updated;
     }
@@ -87,7 +109,7 @@ public class CurriculumService {
     public List<CurriculumSubjectResponse> listSubjects(String curriculumId) {
         String orgId = actor.orgId();
         moduleGuard.requireModuleReadable(orgId, MODULE);
-        repo.require(curriculumId, orgId); // ensure curriculum exists in org
+        repo.require(curriculumId, orgId);
         return repo.listSubjects(curriculumId);
     }
 
@@ -96,19 +118,39 @@ public class CurriculumService {
         String orgId = actor.orgId();
         moduleGuard.requireModule(orgId, MODULE);
         repo.require(curriculumId, orgId);
-        // validate subject exists and is active
         subjectRepo.requireActive(request.subjectId(), orgId);
         ensureNoCycle(curriculumId, request.subjectId(), request.prerequisiteSubjectIds());
+        validateHourBreakdown(request.totalHours(), request.theoryHours(), request.practiceHours(),
+            request.enterpriseHours(), request.examHours());
+
         boolean required = request.isRequired() == null ? true : request.isRequired();
-        CurriculumSubjectResponse result = request.stageNo() == null
-            ? repo.addSubject(curriculumId, request.subjectId(),
+        CurriculumSubjectResponse result;
+        if (request.hasGdnnMetadata()) {
+            result = repo.addSubject(curriculumId, request.subjectId(),
+                request.sequenceNo(), request.resolvedSemesterNo(), request.resolvedStageNo(),
+                request.credits(), request.resolvedKnowledgeBlock(),
+                request.requiredSessions(), request.sessionMinutes(),
+                request.sessionsPerWeek(), request.resolvedTotalHours(),
+                request.theoryHours(), request.practiceHours(),
+                request.enterpriseHours(), request.examHours(),
+                required, request.notes(), request.prerequisiteSubjectIds());
+        } else if (request.semesterNo() == null && request.stageNo() == null) {
+            result = repo.addSubject(curriculumId, request.subjectId(),
                 request.sequenceNo(), request.requiredSessions(), request.sessionMinutes(),
                 request.sessionsPerWeek(), request.theoryHours(), request.practiceHours(), required,
-                request.notes(), request.prerequisiteSubjectIds())
-            : repo.addSubject(curriculumId, request.subjectId(),
+                request.notes(), request.prerequisiteSubjectIds());
+        } else if (request.semesterNo() == null) {
+            result = repo.addSubject(curriculumId, request.subjectId(),
                 request.sequenceNo(), request.resolvedStageNo(), request.requiredSessions(), request.sessionMinutes(),
                 request.sessionsPerWeek(), request.theoryHours(), request.practiceHours(), required,
                 request.notes(), request.prerequisiteSubjectIds());
+        } else {
+            result = repo.addSubject(curriculumId, request.subjectId(),
+                request.sequenceNo(), request.resolvedSemesterNo(), request.resolvedStageNo(),
+                request.requiredSessions(), request.sessionMinutes(),
+                request.sessionsPerWeek(), request.theoryHours(), request.practiceHours(), required,
+                request.notes(), request.prerequisiteSubjectIds());
+        }
         audit.record(orgId, actor.userId(), "CURRICULUM_SUBJECT_ADDED", curriculumId, result);
         return result;
     }
@@ -120,24 +162,58 @@ public class CurriculumService {
         moduleGuard.requireModule(orgId, MODULE);
         repo.require(curriculumId, orgId);
         ensureNoCycle(curriculumId, subjectId, request.prerequisiteSubjectIds());
+        validateHourBreakdown(request.totalHours(), request.theoryHours(), request.practiceHours(),
+            request.enterpriseHours(), request.examHours());
+
         boolean required = request.isRequired() == null ? true : request.isRequired();
-        CurriculumSubjectResponse result = request.stageNo() == null
-            ? repo.updateSubject(curriculumId, subjectId,
+        CurriculumSubjectResponse result;
+        if (request.hasGdnnMetadata()) {
+            result = repo.updateSubject(curriculumId, subjectId,
+                request.sequenceNo(), request.resolvedSemesterNo(), request.resolvedStageNo(),
+                request.credits(), request.resolvedKnowledgeBlock(),
+                request.requiredSessions(), request.sessionMinutes(),
+                request.sessionsPerWeek(), request.resolvedTotalHours(),
+                request.theoryHours(), request.practiceHours(),
+                request.enterpriseHours(), request.examHours(),
+                required, request.notes(), request.prerequisiteSubjectIds());
+        } else if (request.semesterNo() == null && request.stageNo() == null) {
+            result = repo.updateSubject(curriculumId, subjectId,
                 request.sequenceNo(), request.requiredSessions(), request.sessionMinutes(),
                 request.sessionsPerWeek(), request.theoryHours(), request.practiceHours(), required,
-                request.notes(), request.prerequisiteSubjectIds())
-            : repo.updateSubject(curriculumId, subjectId,
+                request.notes(), request.prerequisiteSubjectIds());
+        } else if (request.semesterNo() == null) {
+            result = repo.updateSubject(curriculumId, subjectId,
                 request.sequenceNo(), request.resolvedStageNo(), request.requiredSessions(), request.sessionMinutes(),
                 request.sessionsPerWeek(), request.theoryHours(), request.practiceHours(), required,
                 request.notes(), request.prerequisiteSubjectIds());
+        } else {
+            result = repo.updateSubject(curriculumId, subjectId,
+                request.sequenceNo(), request.resolvedSemesterNo(), request.resolvedStageNo(),
+                request.requiredSessions(), request.sessionMinutes(),
+                request.sessionsPerWeek(), request.theoryHours(), request.practiceHours(), required,
+                request.notes(), request.prerequisiteSubjectIds());
+        }
         audit.record(orgId, actor.userId(), "CURRICULUM_SUBJECT_UPDATED", curriculumId, result);
         return result;
     }
 
-    /**
-     * Chặn vòng tiên quyết khi thêm/sửa môn: tự trỏ chính mình, A<->B, hoặc vòng dài hơn.
-     * Cạnh cũ của chính môn được thay thế nên không tính vào phép kiểm tra.
-     */
+    private void validateHourBreakdown(Double totalHours, Double theoryHours, Double practiceHours,
+                                       Double enterpriseHours, Double examHours) {
+        if (totalHours == null || totalHours <= 0) return;
+        boolean anyPart = theoryHours != null || practiceHours != null
+            || enterpriseHours != null || examHours != null;
+        if (!anyPart) return;
+        double sum = nz(theoryHours) + nz(practiceHours) + nz(enterpriseHours) + nz(examHours);
+        if (sum > 0 && Math.abs(totalHours - sum) > 0.01) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR,
+                "Tổng số giờ (" + totalHours + ") không khớp tổng Lý thuyết + Thực hành tại trường + Thực tập doanh nghiệp + Thi (" + sum + ")");
+        }
+    }
+
+    private static double nz(Double v) {
+        return v == null ? 0d : Math.max(0d, v);
+    }
+
     private void ensureNoCycle(String curriculumId, String subjectId, List<String> prerequisiteIds) {
         if (prerequisiteIds == null || prerequisiteIds.isEmpty()) return;
         Set<String> requested = new LinkedHashSet<>(prerequisiteIds);

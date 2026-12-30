@@ -22,8 +22,10 @@ import java.util.Set;
 public class ClassSubjectService {
 
     private static final String MODULE = "STUDENT_MANAGEMENT";
-    // States that allow subject management
+    // States that allow manual subject addition/removal
     private static final Set<String> MODIFIABLE_STATES = Set.of("CHUA_BAT_DAU");
+    // States that allow applying missing curriculum subjects across semesters
+    private static final Set<String> CURRICULUM_APPLICABLE_STATES = Set.of("CHUA_BAT_DAU", "DANG_HOC", "DANG_HOAT_DONG");
     private static final String TEACHER_NOT_ELIGIBLE_MESSAGE =
         "Giáo viên không đủ điều kiện dạy môn này: cần chuyên môn cùng danh mục môn học "
             + "hoặc ngoại lệ được duyệt, và đang ở trạng thái Đang dạy";
@@ -107,7 +109,10 @@ public class ClassSubjectService {
         String orgId = actor.orgId();
         moduleGuard.requireModule(orgId, MODULE);
         SchoolClassResponse cls = classRepo.require(classId, orgId, false);
-        checkModifiable(cls);
+        if (!CURRICULUM_APPLICABLE_STATES.contains(cls.status())) {
+            throw new AppException(ErrorCode.CLASS_NOT_MODIFIABLE,
+                "Không thể áp chương trình đào tạo cho lớp đã kết thúc hoặc đã hủy");
+        }
         if (cls.version() != request.version().longValue())
             throw new AppException(ErrorCode.VERSION_MISMATCH);
 
@@ -139,17 +144,22 @@ public class ClassSubjectService {
             Map.of("subjectId", subjectId));
     }
 
-    /** Môn phải ở giai đoạn sau mọi môn tiên quyết của nó (stage_no > stage của tiên quyết). */
+    /** Môn phải ở học kỳ sau hoặc giai đoạn sau mọi môn tiên quyết của nó. */
     private void validateStageOrder(List<CurriculumSubjectResponse> subjects,
                                     Map<String, List<String>> prerequisites) {
         Map<String, Integer> stages = new HashMap<>();
-        subjects.forEach(s -> stages.put(s.subjectId(), s.sequenceNo()));
+        subjects.forEach(s -> {
+            int sem = Math.max(1, s.semesterNo());
+            int stage = s.stageNo() > 0 ? s.stageNo() : Math.max(1, s.sequenceNo());
+            stages.put(s.subjectId(), sem * 10000 + stage);
+        });
         for (CurriculumSubjectResponse subject : subjects) {
+            int currentOrder = stages.getOrDefault(subject.subjectId(), 10001);
             for (String prereqId : prerequisites.getOrDefault(subject.subjectId(), List.of())) {
-                Integer prereqStage = stages.get(prereqId);
-                if (prereqStage != null && subject.sequenceNo() <= prereqStage) {
+                Integer prereqOrder = stages.get(prereqId);
+                if (prereqOrder != null && currentOrder <= prereqOrder) {
                     throw new AppException(ErrorCode.PREREQUISITE_STAGE_INVALID,
-                        "Môn " + subject.subjectName() + " phải ở giai đoạn sau môn tiên quyết");
+                        "Môn " + subject.subjectName() + " phải ở học kỳ hoặc giai đoạn sau môn tiên quyết");
                 }
             }
         }

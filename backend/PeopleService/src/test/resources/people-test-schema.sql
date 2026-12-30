@@ -100,7 +100,7 @@ CREATE TABLE IF NOT EXISTS subject (
  is_active BOOLEAN NOT NULL DEFAULT TRUE, created_by VARCHAR(36), created_at TIMESTAMP NOT NULL,
  updated_by VARCHAR(36), updated_at TIMESTAMP,
  UNIQUE(id,org_id), UNIQUE(org_id,name_unaccented), CONSTRAINT uq_subject_org_code UNIQUE(org_id,code),
- CONSTRAINT chk_subject_room_requirement CHECK(room_requirement IN ('ANY','COMPUTER')),
+ CONSTRAINT chk_subject_room_requirement CHECK(room_requirement IN ('ANY','THEORY','COMPUTER','OFF_CAMPUS')),
  FOREIGN KEY(category_id,org_id) REFERENCES subject_category(id,org_id)
 );
 -- Phase 1 (Revision 5): curriculum/class-subject schema (migrations 51/52).
@@ -111,25 +111,37 @@ CREATE TABLE IF NOT EXISTS subject (
 -- both enforce 64 chars for the hex SHA-256. Constraint/column semantics mirror 51/52.
 CREATE TABLE IF NOT EXISTS curriculum (
  id VARCHAR(36) PRIMARY KEY, org_id VARCHAR(36) NOT NULL,
+ faculty_department_id VARCHAR(36),
  code VARCHAR(50) NOT NULL, name VARCHAR(200) NOT NULL, name_unaccented VARCHAR(200) NOT NULL,
- description VARCHAR(1000), grade_level VARCHAR(50), program_code VARCHAR(50),
+ description VARCHAR(1000), grade_level VARCHAR(50), program_code VARCHAR(50), major_code VARCHAR(50),
+ admission_target VARCHAR(300), duration_text VARCHAR(100), total_credits DOUBLE, total_hours DOUBLE,
  is_active BOOLEAN NOT NULL DEFAULT TRUE, version BIGINT NOT NULL DEFAULT 0,
  created_by VARCHAR(36), created_at TIMESTAMP NOT NULL, updated_by VARCHAR(36), updated_at TIMESTAMP,
  UNIQUE(id,org_id), UNIQUE(org_id,code), UNIQUE(org_id,name_unaccented)
 );
+CREATE TABLE IF NOT EXISTS curriculum_semester (
+ id VARCHAR(36) PRIMARY KEY, org_id VARCHAR(36) NOT NULL, curriculum_id VARCHAR(36) NOT NULL,
+ semester_no INT NOT NULL, name VARCHAR(150) NOT NULL, description VARCHAR(500),
+ created_at TIMESTAMP NOT NULL, updated_at TIMESTAMP,
+ UNIQUE(curriculum_id, semester_no),
+ FOREIGN KEY(curriculum_id,org_id) REFERENCES curriculum(id,org_id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS curriculum_subject (
  curriculum_id VARCHAR(36) NOT NULL, subject_id VARCHAR(36) NOT NULL, org_id VARCHAR(36) NOT NULL,
- sequence_no SMALLINT NOT NULL, stage_no SMALLINT NOT NULL DEFAULT 1, required_sessions SMALLINT NOT NULL,
+ sequence_no SMALLINT NOT NULL, semester_no INT NOT NULL DEFAULT 1, stage_no SMALLINT NOT NULL DEFAULT 1,
+ credits DOUBLE, knowledge_block VARCHAR(40) NOT NULL DEFAULT 'SPECIALIZED',
+ required_sessions SMALLINT NOT NULL,
  sessions_per_week SMALLINT,
  theory_sessions SMALLINT NOT NULL DEFAULT 0, practice_sessions SMALLINT NOT NULL DEFAULT 0,
- session_minutes SMALLINT NOT NULL, is_required BOOLEAN NOT NULL DEFAULT TRUE, note VARCHAR(500),
+ total_hours DOUBLE, theory_hours DOUBLE, practice_hours DOUBLE, enterprise_hours DOUBLE, exam_hours DOUBLE,
+ session_minutes SMALLINT NOT NULL, is_required BOOLEAN NOT NULL DEFAULT TRUE, note VARCHAR(500), notes VARCHAR(500),
  created_at TIMESTAMP NOT NULL, updated_at TIMESTAMP,
  PRIMARY KEY(curriculum_id,subject_id), UNIQUE(curriculum_id,sequence_no),
  UNIQUE(curriculum_id,subject_id,org_id),
  FOREIGN KEY(curriculum_id,org_id) REFERENCES curriculum(id,org_id) ON DELETE CASCADE,
  FOREIGN KEY(subject_id,org_id) REFERENCES subject(id,org_id),
  CONSTRAINT chk_curriculum_subject_sessions CHECK(
-  required_sessions > 0 AND session_minutes > 0 AND theory_sessions >= 0 AND practice_sessions >= 0),
+  required_sessions >= 0 AND session_minutes > 0 AND theory_sessions >= 0 AND practice_sessions >= 0),
  CONSTRAINT chk_curriculum_subject_sequence CHECK(sequence_no > 0)
 );
 CREATE TABLE IF NOT EXISTS curriculum_subject_prerequisite (
@@ -167,8 +179,9 @@ CREATE TABLE IF NOT EXISTS student (
 );
 CREATE TABLE IF NOT EXISTS school_class (
  id VARCHAR(36) PRIMARY KEY, org_id VARCHAR(36) NOT NULL,
+ faculty_department_id VARCHAR(36),
  class_code VARCHAR(100) NOT NULL, name VARCHAR(200) NOT NULL,
- academic_year VARCHAR(50), status VARCHAR(20) NOT NULL DEFAULT 'active',
+ academic_year VARCHAR(50), current_semester_no INT NOT NULL DEFAULT 1, status VARCHAR(20) NOT NULL DEFAULT 'active',
  teacher_id VARCHAR(36), start_date DATE, end_date DATE, subject_id VARCHAR(36),
  curriculum_id VARCHAR(36),
  version BIGINT NOT NULL DEFAULT 0, close_state VARCHAR(10) NOT NULL DEFAULT 'NONE',
@@ -209,8 +222,11 @@ CREATE TABLE IF NOT EXISTS class_subject (
  required_sessions SMALLINT, planned_sessions SMALLINT, theory_sessions SMALLINT,
  practice_sessions SMALLINT, session_minutes SMALLINT,
  -- Migration 57 (P5): số buổi/tuần và giai đoạn dùng cho xếp lịch tự động.
- sessions_per_week SMALLINT, stage_no SMALLINT NOT NULL DEFAULT 1,
- status VARCHAR(20) NOT NULL DEFAULT 'PLANNED', note VARCHAR(500),
+ sessions_per_week SMALLINT, stage_no SMALLINT NOT NULL DEFAULT 1, semester_no INT NOT NULL DEFAULT 1,
+ credits DOUBLE, knowledge_block VARCHAR(40), total_hours DOUBLE, theory_hours DOUBLE,
+ practice_hours DOUBLE, enterprise_hours DOUBLE, exam_hours DOUBLE,
+ status VARCHAR(20) NOT NULL DEFAULT 'PLANNED', executed_sessions INT NOT NULL DEFAULT 0,
+ evaluation_status VARCHAR(20) NOT NULL DEFAULT 'NOT_REQUIRED', note VARCHAR(500),
  created_by VARCHAR(36), created_at TIMESTAMP NOT NULL, updated_by VARCHAR(36), updated_at TIMESTAMP,
  PRIMARY KEY(class_id,subject_id),
  UNIQUE(primary_class_id),
@@ -327,4 +343,19 @@ CREATE TABLE IF NOT EXISTS outbox_event (
  created_at TIMESTAMP NOT NULL,
  published_at TIMESTAMP,
  UNIQUE (event_id)
+);
+CREATE TABLE IF NOT EXISTS class_semester_progress (
+ id VARCHAR(36) PRIMARY KEY, org_id VARCHAR(36) NOT NULL, class_id VARCHAR(36) NOT NULL,
+ semester_no INT NOT NULL, status VARCHAR(40) NOT NULL DEFAULT 'IN_PROGRESS',
+ completion_note VARCHAR(1000), confirmed_by VARCHAR(36), confirmed_at TIMESTAMP,
+ scheduling_requested_by VARCHAR(36), scheduling_requested_at TIMESTAMP, published_at TIMESTAMP,
+ created_at TIMESTAMP NOT NULL, updated_at TIMESTAMP,
+ UNIQUE(class_id, semester_no),
+ FOREIGN KEY(class_id,org_id) REFERENCES school_class(id,org_id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS semester_transition_log (
+ id VARCHAR(36) PRIMARY KEY, org_id VARCHAR(36) NOT NULL, class_id VARCHAR(36) NOT NULL,
+ semester_no INT NOT NULL, from_status VARCHAR(40), to_status VARCHAR(40) NOT NULL,
+ actor_id VARCHAR(36) NOT NULL, actor_name VARCHAR(200),
+ reason VARCHAR(500), note VARCHAR(1000), created_at TIMESTAMP NOT NULL
 );

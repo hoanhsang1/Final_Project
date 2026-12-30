@@ -16,10 +16,17 @@ public record SchoolClassRequest(
     @Size(max = 36, message = "ID_TOO_LONG") String curriculumId,
     LocalDate startDate,
     LocalDate endDate,
-    @Pattern(regexp = "active|inactive|archived", message = "STATUS_INVALID") String status
+    @Pattern(regexp = "active|inactive|archived", message = "STATUS_INVALID") String status,
+    @Size(max = 36, message = "ID_TOO_LONG") String facultyDepartmentId
 ) {
     public SchoolClassRequest(String classCode, String name, String academicYear,
                               LocalDate startDate, LocalDate endDate, String status) {
-        this(classCode, name, academicYear, null, null, startDate, endDate, status);
+        this(classCode, name, academicYear, null, null, startDate, endDate, status, null);
+    }
+
+    public SchoolClassRequest(String classCode, String name, String academicYear,
+                              String subjectId, String curriculumId,
+                              LocalDate startDate, LocalDate endDate, String status) {
+        this(classCode, name, academicYear, subjectId, curriculumId, startDate, endDate, status, null);
     }
 }

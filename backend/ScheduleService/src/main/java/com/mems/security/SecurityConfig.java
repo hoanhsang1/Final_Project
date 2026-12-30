@@ -32,6 +32,7 @@ public class SecurityConfig {
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                 .requestMatchers("/departments/*/schedules", "/departments/*/schedules/**").authenticated()
                 .requestMatchers("/schedules/me").authenticated()
+                .requestMatchers("/schedules/available-rooms", "/schedules/faculty-drafts").authenticated()
                 .requestMatchers("/schedules/rooms/**").authenticated()
                 .requestMatchers("/schedules/availability-requests", "/schedules/teachers/**").authenticated()
                 .requestMatchers("/schedule-config", "/schedule-config/**").authenticated()

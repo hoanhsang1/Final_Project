@@ -45,10 +45,17 @@ public class SchoolClassController {
         @RequestParam(required = false) Boolean needsReassignment,
         @RequestParam(required = false) String departmentId,
         @RequestParam(defaultValue = "false") boolean hasSubjects,
-        @RequestParam(required = false) String categoryId
+        @RequestParam(required = false) String categoryId,
+        @RequestParam(required = false) String facultyDepartmentId
     ) {
         return service.list(page, size, q, status, selectable, needsReassignment, departmentId,
-            hasSubjects, categoryId);
+            hasSubjects, categoryId, facultyDepartmentId);
+    }
+
+    @GetMapping("/unmapped-faculty")
+    @PreAuthorize("hasRole('OWNER') or hasAuthority('class.view')")
+    public List<Map<String, Object>> unmappedFaculty() {
+        return service.listUnmappedFacultyClasses();
     }
 
     @GetMapping("/{id}")

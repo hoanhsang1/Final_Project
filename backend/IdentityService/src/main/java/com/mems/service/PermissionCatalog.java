@@ -16,16 +16,30 @@ public final class PermissionCatalog {
     public static final String SCOPE_ORGANIZATION = "ORGANIZATION";
     public static final String SCOPE_DEPARTMENT = "DEPARTMENT";
 
-    public record PermissionDefinition(String code, String description, String moduleCode,
-                                       Set<String> allowedScopes) {
+    public record PermissionDefinition(String code, String description, String nameVi,
+                                       String moduleCode, Set<String> allowedScopes) {
         public PermissionDefinition(String code, String description, String moduleCode) {
-            this(code, description, moduleCode,
+            this(code, description, description, moduleCode,
                 Set.of(SCOPE_ORGANIZATION, SCOPE_DEPARTMENT));
+        }
+
+        public PermissionDefinition(String code, String description, String moduleCode,
+                                    Set<String> allowedScopes) {
+            this(code, description, description, moduleCode, allowedScopes);
         }
     }
 
-    public record BundleDefinition(String code, String name, String description,
-                                   Set<String> permissions, Set<String> allowedScopes) {}
+    public record BundleDefinition(String id, String orgId, String code, String name, String description,
+                                   Set<String> permissions, Set<String> allowedScopes,
+                                   String scopeType, boolean active, boolean system) {
+        public BundleDefinition(String code, String name, String description,
+                                Set<String> permissions, Set<String> allowedScopes) {
+            this(null, null, code, name, description, permissions, allowedScopes,
+                allowedScopes != null && allowedScopes.size() == 1 && allowedScopes.contains(SCOPE_ORGANIZATION)
+                    ? SCOPE_ORGANIZATION : SCOPE_DEPARTMENT,
+                true, true);
+        }
+    }
 
     private static PermissionDefinition orgAndDept(String code, String description, String moduleCode) {
         return new PermissionDefinition(code, description, moduleCode,
@@ -76,8 +90,9 @@ public final class PermissionCatalog {
         // Danh mục môn học — tài nguyên cấp tổ chức, dùng khi tạo/sửa lớp.
         orgOnly("subject.view", "Xem danh mục môn học", "STUDENT_MANAGEMENT"),
         orgOnly("subject.manage", "Tạo, cập nhật và bật/tắt môn học", "STUDENT_MANAGEMENT"),
-        orgOnly("curriculum.view", "Xem chương trình đào tạo", "STUDENT_MANAGEMENT"),
+        orgAndDept("curriculum.view", "Xem chương trình đào tạo", "STUDENT_MANAGEMENT"),
         orgOnly("curriculum.manage", "Tạo, cập nhật và quản lý chương trình đào tạo", "STUDENT_MANAGEMENT"),
+        orgAndDept("semester.confirm_completion", "Xác nhận hoàn thành học kỳ và đề nghị chuyển học kỳ tiếp theo", "STUDENT_MANAGEMENT"),
         // Quyền SELF (chỉ dữ liệu của chính người dùng) — không gắn module/phòng ban.
         // Cho phép cả DEPARTMENT vì giáo viên/trưởng phòng giữ chức vụ DEPARTMENT
         // vẫn cần xem lớp/lịch của chính mình.
@@ -96,6 +111,8 @@ public final class PermissionCatalog {
         // Cấu hình lịch là tài nguyên cấp tổ chức (tiết học, quy tắc lớp, lịch rảnh).
         orgOnly("schedule.config", "Cấu hình khung giờ và quy tắc xếp lịch toàn tổ chức", "SCHEDULE_MANAGEMENT"),
         orgOnly("schedule.availability.approve", "Duyệt, từ chối hoặc quản lý trực tiếp lịch bận của giáo viên", "SCHEDULE_MANAGEMENT"),
+        orgAndDept("schedule.faculty_review", "Kiểm tra, duyệt hoặc yêu cầu chỉnh sửa bản nháp lịch học theo Khoa", "SCHEDULE_MANAGEMENT"),
+        orgOnly("schedule.publish", "Công bố lịch học chính thức", "SCHEDULE_MANAGEMENT"),
         // Cơ sở vật chất
         orgAndDept("facility.view", "Xem cơ sở vật chất phòng ban", "FACILITY_MANAGEMENT"),
         orgAndDept("facility.manage", "Quản lý toàn bộ cơ sở vật chất phòng ban", "FACILITY_MANAGEMENT"),
@@ -117,8 +134,9 @@ public final class PermissionCatalog {
         orgAndDept("facility.repair.approve_cost", "Duyệt chi phí sửa chữa thiết bị", "FACILITY_MANAGEMENT"),
         orgAndDept("facility.repair.settings", "Cấu hình quy tắc cảnh báo leo thang sửa chữa", "FACILITY_MANAGEMENT"),
         orgAndDept("facility.report.view", "Xem báo cáo và thống kê cơ sở vật chất", "FACILITY_MANAGEMENT"),
-        // Nhật ký tổ chức — xem thao tác trong toàn tổ chức (CC-06).
-        orgOnly("org.audit.view", "Xem nhật ký hoạt động toàn tổ chức", null)
+        // Nhật ký tổ chức & quản trị gói quyền
+        orgOnly("org.audit.view", "Xem nhật ký hoạt động toàn tổ chức", null),
+        orgOnly("permission_package.manage", "Tạo, sửa, nhân bản và ngừng sử dụng gói quyền", null)
     );
 
     public static final List<BundleDefinition> BUNDLES = List.of(

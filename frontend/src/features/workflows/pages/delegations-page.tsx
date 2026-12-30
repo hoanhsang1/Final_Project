@@ -241,7 +241,7 @@ export function DelegationsPage() {
                       <div className="flex flex-wrap gap-1.5">
                         {delegation.permissions.map((permission) => (
                           <Badge key={permission} tone="outline" size="sm">
-                            {permission}
+                            {permissionLabel(permission)}
                           </Badge>
                         ))}
                       </div>
@@ -311,7 +311,7 @@ export function DelegationsPage() {
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {delegation.permissions.map((permission) => (
                         <Badge key={permission} tone="brand" size="sm">
-                          {permission}
+                          {permissionLabel(permission)}
                         </Badge>
                       ))}
                     </div>

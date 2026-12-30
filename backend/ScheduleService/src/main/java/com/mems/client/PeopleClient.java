@@ -100,6 +100,23 @@ public class PeopleClient {
         return teacherInfo(orgId, teacherId) != null;
     }
 
+    public void syncSemesterStatus(String orgId, String classId, int semesterNo,
+                                   String targetStatus, String actorId, String note) {
+        if (classId == null || classId.isBlank()) return;
+        try {
+            var body = Map.of(
+                "orgId", orgId,
+                "semesterNo", semesterNo,
+                "targetStatus", targetStatus,
+                "actorId", actorId == null ? "SYSTEM" : actorId,
+                "note", note == null ? "" : note
+            );
+            http.postForEntity("/internal/classes/{classId}/semester-status", body, Void.class, classId);
+        } catch (Exception ignored) {
+            // Không làm gián đoạn luồng xếp lịch nếu PeopleService tạm thời không phản hồi
+        }
+    }
+
     /** Trả `null` khi giáo viên không tồn tại trong tổ chức. */
     public EligibleTeacherInfo teacherInfo(String orgId, String teacherId) {
         try {

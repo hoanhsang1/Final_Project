@@ -1,6 +1,7 @@
 package com.mems.controller;
 
 import com.mems.dto.AvailableRoomResponse;
+import com.mems.dto.ScheduleDraftSummaryResponse;
 import com.mems.dto.ScheduleResponse;
 import com.mems.security.Actor;
 import com.mems.security.OrganizationModuleGuard;
@@ -41,6 +42,21 @@ public class ScheduleController {
         this.modules = modules;
     }
 
+    @GetMapping("/faculty-drafts")
+    public List<ScheduleDraftSummaryResponse> facultyDrafts(
+        @RequestParam(required = false) String facultyDepartmentId,
+        @RequestParam(required = false) String status
+    ) {
+        String orgId = actor.orgId();
+        modules.requireModuleReadable(orgId, "SCHEDULE_MANAGEMENT");
+        actor.requireAnyPermission(Set.of("schedule.faculty_review", "schedule.view", "schedule.create"));
+        String effectiveFaculty = facultyDepartmentId;
+        if (!actor.owner() && (effectiveFaculty == null || effectiveFaculty.isBlank())) {
+            effectiveFaculty = actor.departmentId();
+        }
+        return drafts.listFacultyDrafts(orgId, effectiveFaculty, status);
+    }
+
     @GetMapping("/me")
     public List<ScheduleResponse> mine(@RequestParam(required = false) Instant from,
                                        @RequestParam(required = false) Instant to) {
@@ -69,7 +85,7 @@ public class ScheduleController {
             @RequestParam(required = false) List<Integer> sessionDays) {
         String orgId = actor.orgId();
         modules.requireModuleReadable(orgId, "SCHEDULE_MANAGEMENT");
-        actor.requirePermissionIn("schedule.view", null);
+        actor.requireAnyPermission(Set.of("schedule.view", "schedule.create"));
         return drafts.listAvailableRooms(orgId, dateFrom, dateTo, sessionDays);
     }
 }

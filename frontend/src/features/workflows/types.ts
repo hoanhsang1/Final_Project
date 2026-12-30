@@ -81,16 +81,30 @@ export interface DelegationInput {
 export interface PermissionDefinition {
   code: string
   description: string
+  nameVi?: string
   moduleCode: string | null
   allowedScopes: string[]
 }
 
 export interface PermissionBundle {
+  id?: string | null
+  orgId?: string | null
   code: string
   name: string
   description: string
   permissions: string[]
   allowedScopes: string[]
+  scopeType?: 'DEPARTMENT' | 'ORGANIZATION' | string
+  active?: boolean
+  system?: boolean
+}
+
+export interface PermissionPackageInput {
+  code?: string
+  name: string
+  description?: string
+  scopeType: 'DEPARTMENT' | 'ORGANIZATION'
+  permissions: string[]
 }
 
 export interface EffectivePermissions {

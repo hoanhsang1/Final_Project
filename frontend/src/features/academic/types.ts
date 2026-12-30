@@ -147,6 +147,9 @@ export interface SchoolClass {
   /** Chương trình đào tạo đã áp cho lớp; null khi lớp chưa được gán. */
   curriculumId?: string | null
   curriculumName?: string | null
+  facultyDepartmentId?: string | null
+  facultyDepartmentName?: string | null
+  currentSemesterNo?: number
 }
 
 export interface ClassInput {
@@ -155,6 +158,7 @@ export interface ClassInput {
   academicYear?: string
   subjectId?: string
   curriculumId?: string
+  facultyDepartmentId?: string
   startDate?: string
   endDate?: string
 }
@@ -163,9 +167,74 @@ export interface ClassUpdateInput {
   name: string
   academicYear?: string
   subjectId?: string
+  facultyDepartmentId?: string
   startDate?: string
   endDate?: string
   version: number
+}
+
+export interface SubjectProgressItem {
+  subjectId: string
+  subjectCode: string | null
+  subjectName: string
+  semesterNo: number
+  stageNo: number
+  plannedSessions: number
+  scheduledSessions: number
+  executedSessions: number
+  remainingScheduledSessions: number
+  evaluationStatus: 'NOT_REQUIRED' | 'PENDING' | 'PASSED' | 'FAILED' | string
+  scheduledComplete: boolean
+  executionComplete: boolean
+  evaluationPassed: boolean
+  completed: boolean
+  missingReason: string | null
+}
+
+export interface SemesterProgressSummary {
+  classId: string
+  classCode: string
+  className: string
+  facultyDepartmentId: string | null
+  facultyDepartmentName: string | null
+  currentSemesterNo: number
+  evaluatedSemesterNo: number
+  status: string
+  eligibleForNextSemester: boolean
+  totalSubjects: number
+  completedSubjects: number
+  subjects: SubjectProgressItem[]
+  summaryReason: string
+}
+
+export interface SemesterTransitionLog {
+  id: string
+  classId: string
+  semesterNo: number
+  fromStatus: string | null
+  toStatus: string
+  actorId: string
+  actorName: string | null
+  reason: string | null
+  note: string | null
+  createdAt: string
+}
+
+export interface SchedulingRequestItem {
+  id: string
+  classId: string
+  classCode: string
+  className: string
+  facultyDepartmentId: string | null
+  facultyDepartmentName: string | null
+  currentSemesterNo: number
+  completedSemesterNo: number
+  nextSemesterNo: number
+  status: string
+  completionNote: string | null
+  confirmedBy: string | null
+  confirmedAt: string | null
+  schedulingRequestedAt: string | null
 }
 
 export interface ClassStatusLog {
@@ -190,11 +259,37 @@ export interface ClassCloseEvent {
   createdAt: string
 }
 
-export type RoomRequirement = 'ANY' | 'COMPUTER'
+export type RoomRequirement = 'ANY' | 'THEORY' | 'COMPUTER' | 'OFF_CAMPUS'
 
 export const ROOM_REQUIREMENT_LABELS: Record<RoomRequirement, string> = {
   ANY: 'Bất kỳ',
+  THEORY: 'Phòng lý thuyết',
   COMPUTER: 'Phòng máy',
+  OFF_CAMPUS: 'Ngoài trường / Doanh nghiệp',
+}
+
+export type KnowledgeBlock = 'GENERAL' | 'FOUNDATION' | 'SPECIALIZED' | 'INTERNSHIP'
+
+export const KNOWLEDGE_BLOCK_LABELS: Record<KnowledgeBlock, string> = {
+  GENERAL: 'I. Môn học chung',
+  FOUNDATION: 'II.1. Cơ sở ngành',
+  SPECIALIZED: 'II.2. Chuyên môn nghề',
+  INTERNSHIP: 'Thực tập tốt nghiệp',
+}
+
+export function formatRomanSemester(semesterNo?: number | null): string {
+  const sem = semesterNo && semesterNo > 0 ? semesterNo : 1
+  const romans: Record<number, string> = {
+    1: 'I',
+    2: 'II',
+    3: 'III',
+    4: 'IV',
+    5: 'V',
+    6: 'VI',
+    7: 'VII',
+    8: 'VIII',
+  }
+  return romans[sem] ?? String(sem)
 }
 
 export interface Subject {
@@ -286,11 +381,18 @@ export interface SubjectUsageResponse {
 export interface Curriculum {
   id: string
   orgId: string
+  facultyDepartmentId?: string | null
+  facultyDepartmentName?: string | null
   code: string
   name: string
   description: string | null
   gradeLevel: string | null
   majorCode: string | null
+  admissionTarget?: string | null
+  durationText?: string | null
+  totalCredits?: number | null
+  totalHours?: number | null
+  semesterCount?: number
   isActive: boolean
   version: number
   subjectCount?: number
@@ -300,9 +402,17 @@ export interface Curriculum {
 
 export interface CurriculumSummary {
   id: string
+  facultyDepartmentId?: string | null
+  facultyDepartmentName?: string | null
   code: string
   name: string
   gradeLevel: string | null
+  majorCode?: string | null
+  admissionTarget?: string | null
+  durationText?: string | null
+  totalCredits?: number | null
+  totalHours?: number | null
+  semesterCount?: number
   isActive: boolean
   version: number
   subjectCount: number
@@ -314,6 +424,11 @@ export interface CurriculumCreateRequest {
   description?: string | null
   gradeLevel?: string | null
   majorCode?: string | null
+  facultyDepartmentId?: string | null
+  admissionTarget?: string | null
+  durationText?: string | null
+  totalCredits?: number | null
+  totalHours?: number | null
 }
 
 export interface CurriculumUpdateRequest {
@@ -322,6 +437,11 @@ export interface CurriculumUpdateRequest {
   description?: string | null
   gradeLevel?: string | null
   majorCode?: string | null
+  facultyDepartmentId?: string | null
+  admissionTarget?: string | null
+  durationText?: string | null
+  totalCredits?: number | null
+  totalHours?: number | null
   version: number
 }
 
@@ -330,7 +450,7 @@ export interface CurriculumStatusUpdateRequest {
 }
 
 // ----------------------------------------------------------------------------
-// Curriculum Subject & Prerequisite Types (D-03, D-07)
+// Curriculum Subject & Prerequisite Types (D-03, D-07, Migration 73 GDNN)
 // ----------------------------------------------------------------------------
 
 export interface PrerequisiteSubject {
@@ -348,13 +468,21 @@ export interface CurriculumSubject {
   subjectId: string
   subjectCode: string | null
   subjectName: string
+  roomRequirement?: RoomRequirement
   sequenceNo: number
+  semesterNo?: number
   stageNo?: number
+  credits?: number | null
+  knowledgeBlock?: KnowledgeBlock | string
   requiredSessions: number
   sessionMinutes: number
   sessionsPerWeek: number | null
+  totalHours?: number | null
   theoryHours: number | null
   practiceHours: number | null
+  enterpriseHours?: number | null
+  examHours?: number | null
+  examOrganizer?: 'TEACHER' | 'FACULTY' | string | null
   isRequired: boolean
   notes: string | null
   prerequisiteSubjectIds: string[]
@@ -364,12 +492,18 @@ export interface CurriculumSubject {
 export interface CurriculumSubjectCreateRequest {
   subjectId: string
   sequenceNo: number
+  semesterNo?: number
   stageNo?: number
+  credits?: number | null
+  knowledgeBlock?: KnowledgeBlock | string
   requiredSessions: number
   sessionMinutes: number
   sessionsPerWeek?: number | null
+  totalHours?: number | null
   theoryHours?: number | null
   practiceHours?: number | null
+  enterpriseHours?: number | null
+  examHours?: number | null
   isRequired?: boolean
   notes?: string | null
   prerequisiteSubjectIds?: string[]
@@ -377,15 +511,104 @@ export interface CurriculumSubjectCreateRequest {
 
 export interface CurriculumSubjectUpdateRequest {
   sequenceNo: number
+  semesterNo?: number
   stageNo?: number
+  credits?: number | null
+  knowledgeBlock?: KnowledgeBlock | string
   requiredSessions: number
   sessionMinutes: number
   sessionsPerWeek?: number | null
+  totalHours?: number | null
   theoryHours?: number | null
   practiceHours?: number | null
+  enterpriseHours?: number | null
+  examHours?: number | null
   isRequired?: boolean
   notes?: string | null
   prerequisiteSubjectIds?: string[]
+}
+
+export interface ImportedSubjectItem {
+  sequenceNo: number
+  subjectCode: string
+  subjectName: string
+  semesterNo: number
+  stageNo: number
+  knowledgeBlock: KnowledgeBlock | string
+  credits: number | null
+  totalHours: number | null
+  theoryHours: number | null
+  practiceHours: number | null
+  enterpriseHours: number | null
+  examHours: number | null
+  roomRequirement: RoomRequirement
+  requiredSessions: number
+  sessionsPerWeek: number
+  sessionMinutes: number
+  existingSubjectId: string | null
+  examOrganizer: 'TEACHER' | 'FACULTY' | string | null
+  notes: string | null
+}
+
+export interface RawImportRow {
+  cells: string[]
+  detectedKnowledgeBlock: string
+}
+
+export interface CurriculumImportPreviewResponse {
+  fileType?: 'DOCX' | 'XLSX' | string
+  suggestedCode: string
+  suggestedName: string
+  majorCode: string | null
+  gradeLevel: string | null
+  admissionTarget: string | null
+  durationText: string | null
+  totalCredits: number
+  totalHours: number
+  totalTheoryHours: number
+  totalPracticeHours: number
+  totalEnterpriseHours: number
+  totalExamHours: number
+  semesterCount: number
+  defaultSessionMinutes: number
+  warnings: string[]
+  subjects: ImportedSubjectItem[]
+  detectedColumns?: string[]
+  suggestedMapping?: Record<number, string>
+  rawRows?: RawImportRow[]
+}
+
+export interface ImportedSubjectConfirmItem {
+  sequenceNo: number
+  subjectCode?: string | null
+  subjectName: string
+  semesterNo: number
+  stageNo?: number
+  knowledgeBlock?: KnowledgeBlock | string
+  credits?: number | null
+  totalHours?: number | null
+  theoryHours?: number | null
+  practiceHours?: number | null
+  enterpriseHours?: number | null
+  examHours?: number | null
+  roomRequirement?: RoomRequirement
+  requiredSessions: number
+  sessionsPerWeek?: number
+  sessionMinutes?: number
+  notes?: string | null
+}
+
+export interface CurriculumImportConfirmRequest {
+  code: string
+  name: string
+  description?: string | null
+  gradeLevel?: string | null
+  majorCode?: string | null
+  facultyDepartmentId?: string | null
+  admissionTarget?: string | null
+  durationText?: string | null
+  defaultSessionMinutes?: number
+  subjects: ImportedSubjectConfirmItem[]
 }
 
 // ----------------------------------------------------------------------------
@@ -472,6 +695,15 @@ export interface ClassSubject {
   sessionMinutes: number | null
   sessionsPerWeek: number | null
   stageNo: number
+  semesterNo?: number
+  credits?: number | null
+  knowledgeBlock?: KnowledgeBlock | string | null
+  totalHours?: number | null
+  theoryHours?: number | null
+  practiceHours?: number | null
+  enterpriseHours?: number | null
+  examHours?: number | null
+  roomRequirement?: RoomRequirement
   teacherId: string | null
   teacherName: string | null
   isPrimary: boolean

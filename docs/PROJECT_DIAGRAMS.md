@@ -1,7 +1,9 @@
 # TÀI LIỆU MÃ NGUỒN SƠ ĐỒ PLANTUML — HỆ THỐNG MEMS
 
-Tài liệu này chứa toàn bộ mã nguồn **PlantUML** tương ứng với các vị trí chèn hình trong **Chương 3** của file [PROJECT_DOCUMENTATION.docx](./PROJECT_DOCUMENTATION.docx).  
-Toàn bộ tác nhân, dịch vụ, lớp, bảng dữ liệu và luồng xử lý đều được đối chiếu trực tiếp từ mã nguồn và lược đồ MySQL thực tế của dự án MEMS.
+Tài liệu này chứa toàn bộ mã nguồn **PlantUML / PlantText** (`@startuml ... @enduml`) tương ứng với các vị trí chèn hình trong **Chương 3** của file [PROJECT_DOCUMENTATION.docx](./PROJECT_DOCUMENTATION.docx).  
+Toàn bộ tác nhân, dịch vụ, lớp, bảng dữ liệu và luồng xử lý đều được đối chiếu trực tiếp từ mã nguồn và lược đồ MySQL thực tế của dự án MEMS (bao gồm các cập nhật mới nhất: License vĩnh viễn không giới hạn `maxUsers`/`expiresAt`, lọc phòng khả dụng `available-rooms`, hiển thị `classCode`/`className`, cân bằng tải theo ngày và lộ trình học song song `stageNo`).
+
+> **Cách dùng trên PlantText (`https://www.planttext.com`):** Copy phần mã từ `@startuml` đến hết `@enduml` của từng mục và dán trực tiếp vào khung soạn thảo trên PlantText.
 
 ---
 
@@ -27,7 +29,8 @@ Toàn bộ tác nhân, dịch vụ, lớp, bảng dữ liệu và luồng xử l
 ## 1. `PUML-UC-01` — Biểu đồ Use Case tổng quát (Mục 3.1.3 — Hình 3.1)
 
 ```plantuml
-@startuml PUML-UC-01
+@startuml
+title PUML-UC-01 - Use Case tong quat he thong MEMS
 left to right direction
 skinparam packageStyle rectangle
 
@@ -39,16 +42,16 @@ actor "Giáo viên\n(TEACHER)" as Teacher
 actor "Sinh viên\n(STUDENT)" as Student
 
 rectangle "Hệ thống MEMS (Single-Organization On-Premise)" {
-  usecase "Kích hoạt & kiểm tra\nLicense Ed25519" as UC_LIC
+  usecase "Kích hoạt & kiểm tra\nLicense Key" as UC_LIC
   usecase "Đăng nhập JWT, đổi mật khẩu\n& quản lý hồ sơ cá nhân" as UC_AUTH
-  usecase "Quản lý phòng ban, chức vụ\n(65 quyền) & tài khoản nhân sự" as UC_ORG
+  usecase "Quản lý phòng ban, chức vụ\n(danh mục quyền) & tài khoản nhân sự" as UC_ORG
   usecase "Xem Bản quyền & Module (chỉ đọc),\nỦy quyền & Nhật ký tổ chức" as UC_GOV
   usecase "Phê duyệt nghỉ việc, điều chuyển\n4 bước & đóng/hủy lớp" as UC_APP
   usecase "Quản lý môn học, CTĐT,\nlớp học & sinh viên" as UC_EDU
   usecase "Cấu hình khung tiết, xếp lịch học,\nRoom Schedule & Auto-Schedule" as UC_SCH
   usecase "Đăng ký & duyệt\nlịch bận giáo viên" as UC_AVAIL
   usecase "Quản lý phòng, thiết bị &\nlinh kiện máy tính Serial" as UC_FAC
-  usecase "Xử lý sửa chữa, kho linh kiện,\nduyệt chi phí & 5 báo cáo CSVC" as UC_REP
+  usecase "Xử lý sửa chữa, kho linh kiện,\nduyệt chi phí & báo cáo CSVC" as UC_REP
   usecase "Báo cáo sự cố thiết bị\n/ phòng máy" as UC_INC
   usecase "Tra cứu lớp học, hồ sơ &\nthời khóa biểu cá nhân" as UC_SELF
 }
@@ -93,7 +96,8 @@ Student --> UC_SELF
 ## 2. `PUML-UC-02` — Use Case phân rã: Tổ chức, RBAC & Bản quyền License (Mục 3.1.3 — Hình 3.2)
 
 ```plantuml
-@startuml PUML-UC-02
+@startuml
+title PUML-UC-02 - Use Case: To chuc, RBAC & Ban quyen License
 left to right direction
 skinparam packageStyle rectangle
 
@@ -102,14 +106,13 @@ actor "Chủ tổ chức\n(OWNER)" as Owner
 actor "Trưởng phòng\n(DEPT_HEAD)" as Head
 
 rectangle "Phân hệ Tổ chức, Nhân sự & Bản quyền License" {
-  usecase "Kích hoạt License Key Ed25519\n(/api/v1/installer/license/activate)" as UC1
-  usecase "Xem Bản quyền & 4 Module\n(Chế độ chỉ đọc)" as UC2
+  usecase "Kích hoạt License Key" as UC1
+  usecase "Xem Bản quyền & Các Module đã kích hoạt" as UC2
   usecase "Quản lý Phòng ban &\nModule phòng ban" as UC3
-  usecase "Quản lý Chức vụ &\n65 Quyền tiếng Việt / 4 gói quyền" as UC4
-  usecase "Tạo nhân sự & cấp mật khẩu tạm\n(Kiểm tra maxUsers)" as UC5
-  usecase "Ủy quyền quản trị có thời hạn\n(Chống tái ủy quyền)" as UC6
-  usecase "Phê duyệt Nghỉ việc &\nĐiều chuyển 4 bước" as UC7
-  usecase "Tra cứu Nhật ký nghiệp vụ\n& Nhật ký Bản quyền" as UC8
+  usecase "Quản lý Chức vụ &\nDanh mục quyền / gói quyền" as UC4
+  usecase "Tạo nhân sự & cấp mật khẩu tạm" as UC5
+  usecase "Phê duyệt Nghỉ việc &\nĐiều chuyển" as UC7
+  usecase "Tra cứu Nhật ký" as UC8
 }
 
 Installer --> UC1
@@ -117,7 +120,6 @@ Owner --> UC2
 Owner --> UC3
 Owner --> UC4
 Owner --> UC5
-Owner --> UC6
 Owner --> UC7
 Owner --> UC8
 Head --> UC7
@@ -129,22 +131,23 @@ Head --> UC7
 ## 3. `PUML-UC-03` — Use Case phân rã: Đào tạo & Tự động xếp lịch (Mục 3.1.3 — Hình 3.3)
 
 ```plantuml
-@startuml PUML-UC-03
+@startuml
+title PUML-UC-03 - Use Case: Dao tao & Tu dong xep lich
 left to right direction
 skinparam packageStyle rectangle
 
-actor "Chuyên viên Giáo vụ\n/ OWNER" as Edu
-actor "Chuyên viên CTHSSV" as Cthssv
+actor "Nhân sự Đào tạo /\nQuản lý lịch (theo quyền chức vụ)" as Edu
+actor "Nhân sự Quản lý SV\n(theo quyền chức vụ)" as Cthssv
 actor "Giáo viên (TEACHER)" as Teacher
 actor "Sinh viên (STUDENT)" as Student
 
 rectangle "Phân hệ Đào tạo & Tự động xếp Thời khóa biểu" {
-  usecase "Quản lý Danh mục, Môn học\n& Chương trình đào tạo" as UC1
+  usecase "Quản lý Khoa, Môn học &\nCTĐT theo Hàng song song (stageNo)" as UC1
   usecase "Quản lý Chuyên môn, Định mức\n& Hồ sơ Giáo viên" as UC2
   usecase "Quản lý Lớp học & Áp dụng\nMôn học từ CTĐT" as UC3
   usecase "Cấu hình Khung tiết, Ngày học\n& Duyệt Lịch bận Giáo viên" as UC4
-  usecase "Chạy Auto-Schedule (Draft),\nChỉnh sửa & Xác nhận lịch" as UC5
-  usecase "Xếp/Sửa/Huỷ buổi thủ công &\nXem Lịch theo Lớp/GV/Phòng" as UC6
+  usecase "Chạy Auto-Schedule theo Khoa &\nPhòng khả dụng (Draft / Confirm)" as UC5
+  usecase "Xếp/Sửa/Huỷ buổi thủ công &\nXem Lịch theo Khoa/Lớp/GV/Phòng" as UC6
   usecase "Đăng ký lịch bận cố định /\nđột xuất cá nhân" as UC7
   usecase "Quản lý Hồ sơ Sinh viên,\nGhi danh Lớp & Cấp tài khoản" as UC8
   usecase "Xem Cổng Sinh viên / Lớp dạy &\nThời khóa biểu Cá nhân" as UC9
@@ -172,24 +175,25 @@ Student --> UC9
 ## 4. `PUML-UC-04` — Use Case phân rã: Cơ sở vật chất, Kho & Sửa chữa (Mục 3.1.3 — Hình 3.4)
 
 ```plantuml
-@startuml PUML-UC-04
+@startuml
+title PUML-UC-04 - Use Case: Co so vat chat, Kho & Sua chua
 left to right direction
 skinparam packageStyle rectangle
 
-actor "Chuyên viên CSVC" as Csv
-actor "Trưởng phòng CSVC\n/ Thủ kho / OWNER" as Head
-actor "Kỹ thuật viên" as Tech
-actor "GV / SV / Nhân sự" as User
+actor "Nhân sự CSVC\n(theo quyền chức vụ)" as Csv
+actor "Quản lý CSVC / Kho /\nOWNER (theo quyền duyệt)" as Head
+actor "Nhân sự Kỹ thuật\n(có quyền sửa chữa)" as Tech
+actor "GV / SV / Nhân sự" as Reporter
 
 rectangle "Phân hệ Cơ sở vật chất, Kho linh kiện & Sửa chữa" {
   usecase "Quản lý Phòng học, Phòng máy,\nSức chứa & Trạng thái phòng" as UC1
-  usecase "Quản lý Thiết bị & 5 loại\nLinh kiện Máy tính có Serial" as UC2
-  usecase "Báo sự cố thiết bị / phòng máy\n(Tự động giao KTV)" as UC3
+  usecase "Quản lý Thiết bị &\nLinh kiện Máy tính có Serial" as UC2
+  usecase "Báo sự cố thiết bị / phòng máy\n(Tự động giao nhân sự sửa chữa)" as UC3
   usecase "Tiếp nhận, Sửa chữa &\nThay thế linh kiện Serial" as UC4
   usecase "Nhập kho & Phê duyệt\nPhiếu xuất kho linh kiện" as UC5
   usecase "Tạo Yêu cầu xuất kho &\nKhai báo Chi phí sửa chữa" as UC6
   usecase "Điều phối giao việc thủ công,\nDuyệt Chi phí & Cấu hình Leo thang" as UC7
-  usecase "Xem 5 Báo cáo Thống kê CSVC" as UC8
+  usecase "Xem Báo cáo Thống kê CSVC" as UC8
 }
 
 Csv --> UC1
@@ -202,7 +206,7 @@ Head --> UC8
 Tech --> UC2
 Tech --> UC4
 Tech --> UC6
-User --> UC3
+Reporter --> UC3
 @enduml
 ```
 
@@ -211,54 +215,55 @@ User --> UC3
 ## 5. `PUML-ARCH-01` — Kiến trúc tổng thể Microservices & Triển khai (Mục 3.2.1 — Hình 3.5)
 
 ```plantuml
-@startuml PUML-ARCH-01
-skinparam componentStyle rectangle
+  @startuml
+  title PUML-ARCH-01 - Kien truc tong the Microservices & Trien khai
+  skinparam componentStyle rectangle
 
-node "Client Browser (Port 5173)" {
-  [React 19 + TypeScript 6\nVite 8 + Tailwind CSS v4\nTanStack Query + Zustand] as FE
-}
+  node "Client Browser (Port 5173)" {
+    [React 19 + TypeScript 6\nVite 8 + Tailwind CSS v4\nTanStack Query + Zustand] as FE
+  }
 
-node "Công cụ Triển khai Offline" {
-  [scripts/license-tool.mjs\n(Ký Ed25519)] as Tool
-}
+  node "Công cụ Triển khai Offline" {
+    [scripts/license-tool.mjs\n(Ký License Key)] as Tool
+  }
 
-node "Docker Network: mems-network" {
-  [APIGateway :8080\n(Spring Cloud Gateway)] as GW
-  [EurekaServer :8761\n(Service Discovery)] as Eureka
-  [IdentityService :8081\n(Auth, RBAC, License Ed25519)] as ID
-  [PeopleService :8082\n(Org, HR, Academic, Outbox)] as PPL
-  [ScheduleService :8083\n(Schedule, AutoScheduleSolver, Inbox)] as SCH
-  [FacilityService :8084\n(Rooms, Assets, Repairs, Stock)] as FAC
-}
+  node "Docker Network: mems-network" {
+    [APIGateway :8080\n(Spring Cloud Gateway,\nSecurity Headers, CORS Env,\nRate Limit, RequestId)] as GW
+    [EurekaServer :8761\n(Service Discovery)] as Eureka
+    [IdentityService :8081\n(Auth, RBAC, License Key)] as ID
+    [PeopleService :8082\n(Org, HR, Academic, Outbox)] as PPL
+    [ScheduleService :8083\n(Schedule, AutoScheduleSolver, Inbox)] as SCH
+    [FacilityService :8084\n(Rooms, Assets, Repairs, Stock)] as FAC
+  }
 
-database "MySQL 8.0 (:3306)" {
-  database "mems_identity_db\n(13 bảng lõi)" as DB_ID
-  database "mems_people_db\n(30 bảng lõi)" as DB_PPL
-  database "mems_schedule_db\n(11 bảng lõi)" as DB_SCH
-  database "mems_facility_db\n(13 bảng lõi)" as DB_FAC
-}
+  database "MySQL 8.0 (:3306)" {
+    database "mems_identity_db\n(13 bảng lõi)" as DB_ID
+    database "mems_people_db\n(30 bảng lõi)" as DB_PPL
+    database "mems_schedule_db\n(11 bảng lõi)" as DB_SCH
+    database "mems_facility_db\n(13 bảng lõi)" as DB_FAC
+  }
 
-node "Dịch vụ Phụ trợ Độc lập (Chưa tích hợp)" {
-  [ocr-service :8000\n(Python FastAPI + PaddleOCR)] as OCR
-}
+  node "Dịch vụ Phụ trợ Độc lập (Chưa tích hợp)" {
+    [ocr-service :8000\n(Python FastAPI + PaddleOCR)] as OCR
+  }
 
-FE --> GW : HTTPS / REST (/api/**)
-Tool --> GW : /api/v1/installer/**\n(X-Installer-Key)
-GW ..> Eureka : Service Discovery
-GW --> ID
-GW --> PPL
-GW --> SCH
-GW --> FAC
+  FE --> GW : HTTPS / REST (/api/**)
+  Tool --> GW : /api/v1/installer/**\n(X-Installer-Key)
+  GW ..> Eureka : Service Discovery
+  GW --> ID
+  GW --> PPL
+  GW --> SCH
+  GW --> FAC
 
-ID --> DB_ID : JDBC
-PPL --> DB_PPL : JDBC
-SCH --> DB_SCH : JDBC
-FAC --> DB_FAC : JDBC
+  ID --> DB_ID : JDBC
+  PPL --> DB_PPL : JDBC
+  SCH --> DB_SCH : JDBC
+  FAC --> DB_FAC : JDBC
 
-PPL ..> SCH : Outbox Event / Internal REST\n(X-Internal-Api-Key)
-SCH ..> FAC : Internal REST (roomsOfOrg)
-FAC ..> PPL : Internal REST (repairers)
-@enduml
+  PPL ..> SCH : Outbox Event / Internal REST\n(X-Internal-Api-Key)
+  SCH ..> FAC : Internal REST (roomsOfOrg)
+  FAC ..> PPL : Internal REST (repairers)
+  @enduml
 ```
 
 ---
@@ -266,7 +271,8 @@ FAC ..> PPL : Internal REST (repairers)
 ## 6. `PUML-FUNC-01` — Sơ đồ phân rã chức năng hệ thống (Mục 3.2.2 — Hình 3.6)
 
 ```plantuml
-@startuml PUML-FUNC-01
+@startuml
+title PUML-FUNC-01 - So do phan ra chuc nang he thong MEMS
 top to bottom direction
 skinparam rectangle {
   BackgroundColor #F8FAFC
@@ -275,14 +281,14 @@ skinparam rectangle {
 
 rectangle "HỆ THỐNG MEMS (SINGLE-ORG ON-PREMISE)" as ROOT {
   rectangle "1. Xác thực & Bản quyền" as F1 {
-    rectangle "1.1 Kích hoạt License Ed25519"
+    rectangle "1.1 Kích hoạt License Key"
     rectangle "1.2 Đăng nhập JWT & Refresh Token"
     rectangle "1.3 Đổi mật khẩu & Hồ sơ"
     rectangle "1.4 Xem Bản quyền & Module (Chỉ đọc)"
   }
   rectangle "2. Tổ chức & Nhân sự" as F2 {
     rectangle "2.1 Quản lý Phòng ban & Module"
-    rectangle "2.2 Chức vụ & 65 Quyền tiếng Việt"
+    rectangle "2.2 Chức vụ & Danh mục quyền tiếng Việt"
     rectangle "2.3 Nhân sự & Cấp tài khoản"
     rectangle "2.4 Nghỉ việc, Điều chuyển, Ủy quyền, Nhật ký"
   }
@@ -300,9 +306,9 @@ rectangle "HỆ THỐNG MEMS (SINGLE-ORG ON-PREMISE)" as ROOT {
   }
   rectangle "5. Cơ sở vật chất & Kho" as F5 {
     rectangle "5.1 Phòng học, Phòng máy & Thiết bị"
-    rectangle "5.2 Máy tính & 5 Linh kiện Serial"
+    rectangle "5.2 Máy tính & Linh kiện Serial"
     rectangle "5.3 Sự cố, Tự động giao KTV & Sửa chữa"
-    rectangle "5.4 Kho, Chi phí, Leo thang & 5 Báo cáo"
+    rectangle "5.4 Kho, Chi phí, Leo thang & Báo cáo"
   }
 }
 @enduml
@@ -313,7 +319,8 @@ rectangle "HỆ THỐNG MEMS (SINGLE-ORG ON-PREMISE)" as ROOT {
 ## 7. `PUML-CLS-01` — Biểu đồ lớp miền Xác thực, Bản quyền & Tổ chức (Mục 3.2.3 — Hình 3.7)
 
 ```plantuml
-@startuml PUML-CLS-01
+@startuml
+title PUML-CLS-01 - Xac thuc, Ban quyen & To chuc
 class Organization {
   +id: String
   +name: String
@@ -361,15 +368,14 @@ class RefreshToken {
 }
 
 class LicenseService {
-  +activateLicense(orgId, licenseKey): LicenseStatusResponse
-  +verifySignature(payload, sig): boolean
-  +requireUserQuotaAvailable(orgId): void
-  +getCurrentStatus(orgId): LicenseStatusResponse
+  +verifyToken(rawToken, expectedOrgId): LicensePayload
+  +activate(rawToken, expectedOrgId, activatedBy): Map
+  +getLicenseStatus(orgId): Map
 }
 
 class AccessProfileService {
   +buildProfile(accountId, orgId): AccessProfile
-  +resolveEffectivePermissions(accountId, orgId): List<String>
+  +resolveEffectivePermissions(accountId, orgId): List
 }
 
 Organization "1" -- "0..*" Account : contains >
@@ -387,7 +393,8 @@ AccessProfileService ..> Account : computes >
 ## 8. `PUML-CLS-02` — Biểu đồ lớp bộ giải Tự động xếp lịch `AutoScheduleSolver` (Mục 3.2.3 — Hình 3.8)
 
 ```plantuml
-@startuml PUML-CLS-02
+@startuml
+title PUML-CLS-02 - Bo giai Tu dong xep lich AutoScheduleSolver
 class AutoScheduleSolver {
   +solve(input: SolverInput, options: SolverOptions): SolverResult
   -chooseCell(plans, domains): int
@@ -466,16 +473,18 @@ SolverResult *-- SolverUnscheduled
 ## 9. `PUML-SEQ-01` — Biểu đồ tuần tự: Đăng nhập JWT, License & Access Profile (Mục 3.2.4 — Hình 3.9)
 
 ```plantuml
-@startuml PUML-SEQ-01
-actor "Người dùng" as User
+@startuml
+title PUML-SEQ-01 - Dang nhap JWT, License & Access Profile
+actor "Người dùng" as EndUser
 participant "React SPA\n(:5173)" as FE
 participant "APIGateway\n(:8080)" as GW
 participant "IdentityService\n(:8081)" as ID
 participant "PeopleService\n(:8082)" as PPL
 database "MySQL 8.0" as DB
 
-User -> FE : Nhập username, password & bấm Đăng nhập
+EndUser -> FE : Nhập username, password & bấm Đăng nhập
 FE -> GW : POST /api/v1/auth/login
+GW -> GW : Kiểm tra CORS Env, Rate Limit\n& gắn Security Headers / RequestId
 GW -> ID : Chuyển tiếp request
 ID -> DB : Kiểm tra account, BCrypt & organization_license
 DB --> ID : Trả thông tin tài khoản + trạng thái License
@@ -495,12 +504,13 @@ FE -> FE : Lưu Zustand store & hydrate moduleStates
 ## 10. `PUML-SEQ-02` — Biểu đồ tuần tự: Báo sự cố, Tự động giao Kỹ thuật viên, Kho & Chi phí (Mục 3.2.4 — Hình 3.10)
 
 ```plantuml
-@startuml PUML-SEQ-02
+@startuml
+title PUML-SEQ-02 - Bao su co, Tu dong giao KTV, Kho & Chi phi
 actor "GV / SV / Nhân sự" as Reporter
 participant "FacilityService\n(:8084)" as FAC
 participant "PeopleService\n(:8082)" as PPL
-actor "Kỹ thuật viên" as Tech
-actor "Trưởng CSVC / OWNER" as Head
+actor "Nhân sự Kỹ thuật\n(có quyền sửa chữa)" as Tech
+actor "Quản lý CSVC / Kho /\nOWNER (theo quyền duyệt)" as Head
 
 Reporter -> FAC : POST /api/facility/incidents (roomId, equipmentId, description)
 FAC -> PPL : GET /internal/facility/repairers\n(Tìm KTV phòng ban hoặc fallback toàn tổ chức)
@@ -512,7 +522,7 @@ Head -> FAC : POST /api/facility/stock/issue-requests/{id}/approve\n(Khóa FOR U
 Tech -> FAC : POST /api/facility/repairs/{incidentId}/complete\n(Gắn serial mới, đổi máy -> in_use)
 Tech -> FAC : POST /api/facility/repairs/{incidentId}/costs (Khai báo chi phí)
 Head -> FAC : POST /api/facility/repair-costs/{id}/approve
-FAC --> Reporter : Cập nhật trạng thái sự cố RESOLVED & thống kê 5 báo cáo
+FAC --> Reporter : Cập nhật trạng thái sự cố RESOLVED & thống kê báo cáo CSVC
 @enduml
 ```
 
@@ -521,17 +531,17 @@ FAC --> Reporter : Cập nhật trạng thái sự cố RESOLVED & thống kê 5
 ## 11. `PUML-ACT-01` — Biểu đồ hoạt động: Tự động xếp lịch & Xác nhận bản nháp (Mục 3.2.5 — Hình 3.11)
 
 ```plantuml
-@startuml PUML-ACT-01
+@startuml
+title PUML-ACT-01 - Thuat toan Tu dong xep lich & Xac nhan ban nhap
 start
-:Giáo vụ chọn danh sách Lớp & khoảng ngày xếp lịch;
-:Tải Khung tiết, Ngày học tổ chức, Môn lớp, GV đủ điều kiện (D1),\nĐịnh mức tiết, Lịch bận APPROVED & Phòng khả dụng;
+:Giáo vụ chọn Khoa, danh sách Lớp, khoảng ngày\nvà Phòng học khả dụng (GET /schedules/available-rooms);
+:Tải Khung tiết, Ngày học tổ chức, Môn lớp (theo stageNo),\nGV đủ điều kiện, Định mức tiết & Lịch bận APPROVED;
 :Tiền xử lý lọc miền ứng viên (Domain Filtering);
 if (Môn học có 0 ứng viên hợp lệ?) then (Có)
   :Tách riêng sang schedule_draft_unscheduled\nkèm mã lý do (NO_ELIGIBLE_TEACHER / NO_SUITABLE_ROOM);
-else (Không)
 endif
 :Chọn kế hoạch có ít phương án nhất (MRV - chooseCell);
-:Sắp xếp ứng viên theo Soft Constraints (CandidateOrder:\nPriority 1, cân bằng tải GV, hạn chế tiết trống & quá tải liên tiếp);
+:Sắp xếp ứng viên theo Soft Constraints (CandidateOrder:\nPriority 1, cân bằng tải GV & ngày trong tuần, hạn chế tiết trống);
 :Kiểm tra Hard Constraints & Quay lui (Backtracking)\n(Không trùng GV/Phòng/Lớp, đủ chỗ, đúng loại phòng, trong định mức);
 :Lưu bản nháp trạng thái DRAFT vào schedule_draft;
 :Giáo vụ xem lại, sửa buổi nháp (PATCH) nếu cần & bấm Xác nhận;
@@ -550,7 +560,8 @@ endif
 ## 12. `PUML-ERD-01` — Sơ đồ thực thể liên kết (ERD) 4 Schema MySQL 8.0 (Mục 3.3.1 — Hình 3.12)
 
 ```plantuml
-@startuml PUML-ERD-01
+@startuml
+title PUML-ERD-01 - ERD 4 Schema MySQL 8.0 he thong MEMS
 hide circle
 skinparam linetype ortho
 
@@ -618,9 +629,24 @@ package "mems_people_db" {
     --
     code : varchar(64) <<UK>>
   }
+  entity "curriculum_subject" as csub {
+    * id : char(36) <<PK>>
+    --
+    curriculum_id : char(36) <<FK>>
+    subject_id : char(36) <<FK>>
+    stage_no : int
+    required_sessions : int
+    sessions_per_week : int
+  }
+  entity "subject_category" as scat {
+    * id : char(36) <<PK>>
+    --
+    name : varchar(255)
+  }
   entity "subject" as subj {
     * id : char(36) <<PK>>
     --
+    category_id : char(36) <<FK>>
     code : varchar(64) <<UK>>
     room_requirement : varchar(20)
   }
@@ -630,6 +656,13 @@ package "mems_people_db" {
     class_code : varchar(64) <<UK>>
     curriculum_id : char(36) <<FK>>
   }
+  entity "class_subject" as clsub {
+    * id : char(36) <<PK>>
+    --
+    class_id : char(36) <<FK>>
+    subject_id : char(36) <<FK>>
+    stage_no : int
+  }
   entity "student" as stu {
     * id : char(36) <<PK>>
     --
@@ -637,7 +670,11 @@ package "mems_people_db" {
     class_id : char(36) <<FK>>
   }
   dept ||--o{ pos
+  cur ||--o{ csub
+  subj ||--o{ csub
+  scat ||--o{ subj
   cur ||--o{ scls
+  scls ||--o{ clsub
   scls ||--o{ stu
 }
 

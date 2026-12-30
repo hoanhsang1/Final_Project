@@ -12,6 +12,8 @@ import type {
   ClassUpdateInput,
   Curriculum,
   CurriculumCreateRequest,
+  CurriculumImportConfirmRequest,
+  CurriculumImportPreviewResponse,
   CurriculumSubject,
   CurriculumSubjectCreateRequest,
   CurriculumSubjectUpdateRequest,
@@ -22,6 +24,9 @@ import type {
   PrimarySubjectChangeRequest,
   PrimarySubjectChangeResponse,
   SchoolClass,
+  SchedulingRequestItem,
+  SemesterProgressSummary,
+  SemesterTransitionLog,
   SpecialtySubject,
   SpecialtySubjectUpdateRequest,
   Student,
@@ -148,10 +153,27 @@ export const classesApi = {
     departmentId?: string
     /** Chỉ lớp đã có môn học trong lớp (điều kiện xếp lịch được). */
     hasSubjects?: boolean
-    /** Lọc theo Khoa (subject_category.id). */
+    /** Lọc theo Khoa (subject_category.id - cũ). */
     categoryId?: string
+    /** Lọc chính xác theo Khoa quản lý lớp (department.id). */
+    facultyDepartmentId?: string
   }): Promise<PageResponse<SchoolClass>> {
     const { data } = await api.get<PageResponse<SchoolClass>>('/classes', { params })
+    return data
+  },
+
+  async unmappedFaculty(): Promise<
+    {
+      id: string
+      classCode: string
+      name: string
+      academicYear: string | null
+      curriculumId: string | null
+      curriculumName: string | null
+      curriculumFacultyDepartmentId: string | null
+    }[]
+  > {
+    const { data } = await api.get('/classes/unmapped-faculty')
     return data
   },
 
@@ -355,6 +377,7 @@ export const curriculaApi = {
   async list(params?: {
     q?: string
     isActive?: boolean
+    facultyDepartmentId?: string
     page?: number // 1-based
     size?: number
   }): Promise<PageResponse<CurriculumSummary>> {
@@ -362,6 +385,7 @@ export const curriculaApi = {
       params: {
         q: params?.q || undefined,
         isActive: params?.isActive !== undefined ? params.isActive : undefined,
+        facultyDepartmentId: params?.facultyDepartmentId || undefined,
         page: params?.page ?? 1,
         size: params?.size ?? 20,
       },
@@ -376,6 +400,25 @@ export const curriculaApi = {
 
   async create(input: CurriculumCreateRequest): Promise<Curriculum> {
     const { data } = await api.post<Curriculum>('/api/curricula', input)
+    return data
+  },
+
+  async previewImport(file: File, sessionMinutes = 90): Promise<CurriculumImportPreviewResponse> {
+    const formData = new FormData()
+    formData.append('file', file)
+    const { data } = await api.post<CurriculumImportPreviewResponse>(
+      '/api/curricula/import/preview',
+      formData,
+      {
+        params: { sessionMinutes },
+        headers: { 'Content-Type': 'multipart/form-data' },
+      },
+    )
+    return data
+  },
+
+  async confirmImport(input: CurriculumImportConfirmRequest): Promise<Curriculum> {
+    const { data } = await api.post<Curriculum>('/api/curricula/import/confirm', input)
     return data
   },
 
@@ -556,6 +599,50 @@ export const specialtySubjectsApi = {
       `/api/specialties/${specialtyId}/subjects`,
       input,
     )
+    return data
+  },
+}
+
+export const semestersApi = {
+  async progress(classId: string, semesterNo?: number): Promise<SemesterProgressSummary> {
+    const { data } = await api.get<SemesterProgressSummary>(
+      `/api/classes/${classId}/semesters/progress`,
+      { params: semesterNo ? { semesterNo } : undefined },
+    )
+    return data
+  },
+
+  async logs(classId: string): Promise<SemesterTransitionLog[]> {
+    const { data } = await api.get<SemesterTransitionLog[]>(
+      `/api/classes/${classId}/semesters/logs`,
+    )
+    return data
+  },
+
+  async review(classId: string, semesterNo: number, note?: string): Promise<SemesterProgressSummary> {
+    const { data } = await api.post<SemesterProgressSummary>(
+      `/api/classes/${classId}/semesters/${semesterNo}/review`,
+      { note },
+    )
+    return data
+  },
+
+  async confirmCompletion(
+    classId: string,
+    semesterNo: number,
+    payload?: { requestScheduling?: boolean; reason?: string; note?: string },
+  ): Promise<SemesterProgressSummary> {
+    const { data } = await api.post<SemesterProgressSummary>(
+      `/api/classes/${classId}/semesters/${semesterNo}/confirm-completion`,
+      payload ?? { requestScheduling: true },
+    )
+    return data
+  },
+
+  async schedulingRequests(facultyDepartmentId?: string): Promise<SchedulingRequestItem[]> {
+    const { data } = await api.get<SchedulingRequestItem[]>('/api/semesters/scheduling-requests', {
+      params: facultyDepartmentId ? { facultyDepartmentId } : undefined,
+    })
     return data
   },
 }

@@ -4,6 +4,7 @@ import { scheduleConfigApi, scheduleDraftsApi, schedulesApi } from '@/features/s
 import type {
   AutoScheduleRequest,
   ClassSlotRule,
+  ManualDraftItemRequest,
   ScheduleDraftPatch,
   ScheduleDraftRequest,
   ScheduleInput,
@@ -166,6 +167,11 @@ export function useScheduleDraftMutations(departmentId: string | null) {
       }) => scheduleDraftsApi.patchItem(departmentId!, draftId, itemId, patch),
       onSuccess: refresh,
     }),
+    addManualItem: useMutation({
+      mutationFn: ({ draftId, input }: { draftId: string; input: ManualDraftItemRequest }) =>
+        scheduleDraftsApi.addManualItem(departmentId!, draftId, input),
+      onSuccess: refresh,
+    }),
     confirm: useMutation({
       mutationFn: (draftId: string) => scheduleDraftsApi.confirm(departmentId!, draftId),
       onSuccess: async () => {
@@ -177,6 +183,42 @@ export function useScheduleDraftMutations(departmentId: string | null) {
     discard: useMutation({
       mutationFn: (draftId: string) => scheduleDraftsApi.discard(departmentId!, draftId),
       onSuccess: refresh,
+    }),
+    submit: useMutation({
+      mutationFn: ({ draftId, note }: { draftId: string; note?: string }) =>
+        scheduleDraftsApi.submit(departmentId!, draftId, note),
+      onSuccess: refresh,
+    }),
+    approve: useMutation({
+      mutationFn: ({ draftId, note }: { draftId: string; note?: string }) =>
+        scheduleDraftsApi.approve(departmentId!, draftId, note),
+      onSuccess: refresh,
+    }),
+    requestRevision: useMutation({
+      mutationFn: ({
+        draftId,
+        note,
+        itemIds,
+      }: {
+        draftId: string
+        note?: string
+        itemIds?: string[]
+      }) => scheduleDraftsApi.requestRevision(departmentId!, draftId, note, itemIds),
+      onSuccess: refresh,
+    }),
+    reject: useMutation({
+      mutationFn: ({ draftId, note }: { draftId: string; note?: string }) =>
+        scheduleDraftsApi.reject(departmentId!, draftId, note),
+      onSuccess: refresh,
+    }),
+    publish: useMutation({
+      mutationFn: (draftId: string) => scheduleDraftsApi.publish(departmentId!, draftId),
+      onSuccess: async (result) => {
+        if (result.created > 0) {
+          await refresh()
+          await queryClient.invalidateQueries({ queryKey: ['schedules'] })
+        }
+      },
     }),
   }
 }

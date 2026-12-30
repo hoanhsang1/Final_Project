@@ -15,10 +15,16 @@ public record SchoolClassUpdateRequest(
     LocalDate startDate,
     LocalDate endDate,
     @NotNull(message = "VERSION_REQUIRED")
-    @PositiveOrZero(message = "VERSION_INVALID") Long version
+    @PositiveOrZero(message = "VERSION_INVALID") Long version,
+    @Size(max = 36, message = "ID_TOO_LONG") String facultyDepartmentId
 ) {
     public SchoolClassUpdateRequest(String name, String academicYear,
                                     LocalDate startDate, LocalDate endDate, Long version) {
-        this(name, academicYear, null, startDate, endDate, version);
+        this(name, academicYear, null, startDate, endDate, version, null);
+    }
+
+    public SchoolClassUpdateRequest(String name, String academicYear, String subjectId,
+                                    LocalDate startDate, LocalDate endDate, Long version) {
+        this(name, academicYear, subjectId, startDate, endDate, version, null);
     }
 }
