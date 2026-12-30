@@ -58,10 +58,10 @@ public class IdentityDataInitializer implements ApplicationRunner {
         }
         for (var permission : PermissionCatalog.ENTRIES) {
             jdbc.update("""
-                INSERT INTO permission(code,description,module_code,allowed_scopes) VALUES (?,?,?,?)
-                ON DUPLICATE KEY UPDATE description=VALUES(description), module_code=VALUES(module_code),
-                    allowed_scopes=VALUES(allowed_scopes)
-                """, permission.code(), permission.description(), permission.moduleCode(),
+                INSERT INTO permission(code,description,name_vi,module_code,allowed_scopes,is_active) VALUES (?,?,?,?,?,TRUE)
+                ON DUPLICATE KEY UPDATE description=VALUES(description), name_vi=VALUES(name_vi),
+                    module_code=VALUES(module_code), allowed_scopes=VALUES(allowed_scopes), is_active=TRUE
+                """, permission.code(), permission.description(), permission.nameVi(), permission.moduleCode(),
                 String.join(",", new java.util.TreeSet<>(permission.allowedScopes())));
             jdbc.update("""
                 INSERT INTO role_permission(role_id,permission_id)
@@ -100,11 +100,11 @@ public class IdentityDataInitializer implements ApplicationRunner {
             """);
         for (var bundle : PermissionCatalog.BUNDLES) {
             jdbc.update("""
-                INSERT INTO permission_bundle(id,code,name,description,allowed_scopes)
-                SELECT ?,?,?,?,? FROM DUAL
+                INSERT INTO permission_bundle(id,org_id,code,name,description,allowed_scopes,scope_type,is_active,is_system)
+                SELECT ?,NULL,?,?,?,?,?,TRUE,TRUE FROM DUAL
                 WHERE NOT EXISTS (SELECT 1 FROM permission_bundle WHERE code=?)
                 """, UUID.randomUUID().toString(), bundle.code(), bundle.name(), bundle.description(),
-                String.join(",", new java.util.TreeSet<>(bundle.allowedScopes())), bundle.code());
+                String.join(",", new java.util.TreeSet<>(bundle.allowedScopes())), bundle.scopeType(), bundle.code());
             jdbc.update("DELETE FROM permission_bundle_item WHERE bundle_id=(SELECT id FROM permission_bundle WHERE code=?)",
                 bundle.code());
             for (String permission : new java.util.TreeSet<>(bundle.permissions())) {

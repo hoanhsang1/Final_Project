@@ -16,10 +16,17 @@ public record ScheduleDraftRequest(
     @NotNull LocalDate dateFrom,
     @NotNull LocalDate dateTo,
     List<Integer> sessionDays,
-    List<String> roomIds
+    List<String> roomIds,
+    String facultyDepartmentId,
+    Integer semesterNo
 ) {
     public ScheduleDraftRequest(List<String> classIds, LocalDate dateFrom, LocalDate dateTo,
                                 List<Integer> sessionDays) {
-        this(classIds, dateFrom, dateTo, sessionDays, null);
+        this(classIds, dateFrom, dateTo, sessionDays, null, null, null);
+    }
+
+    public ScheduleDraftRequest(List<String> classIds, LocalDate dateFrom, LocalDate dateTo,
+                                List<Integer> sessionDays, List<String> roomIds) {
+        this(classIds, dateFrom, dateTo, sessionDays, roomIds, null, null);
     }
 }

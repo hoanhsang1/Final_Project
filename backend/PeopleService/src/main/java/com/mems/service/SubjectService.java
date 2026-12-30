@@ -180,10 +180,13 @@ public class SubjectService {
         return trimmed;
     }
 
-    private String normalizeRoomRequirement(String value) {
+    public String normalizeRoomRequirement(String value) {
         if (value == null || value.isBlank()) return "ANY";
         String normalized = value.trim().toUpperCase(Locale.ROOT);
-        if (!normalized.equals("ANY") && !normalized.equals("COMPUTER")) {
+        if (!normalized.equals("ANY")
+            && !normalized.equals("THEORY")
+            && !normalized.equals("COMPUTER")
+            && !normalized.equals("OFF_CAMPUS")) {
             throw new AppException(ErrorCode.ROOM_REQUIREMENT_INVALID);
         }
         return normalized;

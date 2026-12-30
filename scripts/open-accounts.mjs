@@ -20,8 +20,8 @@ const ACCOUNTS = [
   { label: 'STAFF (Kỹ thuật)', username: 'kythuat02', password: '123456abcdef' },
   { label: 'MANAGER (CSVC)', username: 'csvc01', password: '123456abcdef' },
   { label: 'STAFF (CSVC)', username: 'csvc02', password: '123456abcdef' },
-  { label: 'TEACHER (Cơ hữu)', username: 'demo_gv01', password: '123456abcdef' },
-  { label: 'TEACHER (Thỉnh giảng)', username: 'demo_gv04', password: '123456abcdef' },
+  { label: 'TEACHER (Cơ hữu)', username: 'gv01', password: '123456abcdef' },
+  { label: 'TEACHER (Thỉnh giảng)', username: 'gv04', password: '123456abcdef' },
   { label: 'STUDENT', username: 'sv001@student.mems.edu.vn', password: '123456abcdef' },
 ]
 

@@ -421,7 +421,7 @@ public class FacilityService {
     public List<InternalRoomResponse> internalRooms(String orgId, String departmentId) {
         boolean byDepartment = departmentId != null && !departmentId.isBlank();
         String sql = """
-            SELECT c.id, c.code, c.name, c.capacity, c.room_type, c.status, c.department_id,
+            SELECT c.id, c.code, c.name, c.capacity, c.room_type, c.building, c.floor, c.status, c.department_id,
                    (SELECT COUNT(*) FROM equipment e
                      WHERE e.room_id=c.id AND e.org_id=c.org_id AND e.deleted_at IS NULL
                        AND e.status IN ('broken','out_of_service')) AS broken_equipment
@@ -437,13 +437,13 @@ public class FacilityService {
         return jdbc.query(sql, (rs, n) -> new InternalRoomResponse(rs.getString("id"),
             rs.getString("code"), rs.getString("name"), rs.getInt("capacity"),
             rs.getString("status"), rs.getString("department_id"), rs.getInt("broken_equipment"),
-            rs.getString("room_type")), args.toArray());
+            rs.getString("room_type"), rs.getString("building"), rs.getString("floor")), args.toArray());
     }
 
     @Transactional(readOnly = true)
     public InternalRoomResponse internalRoom(String orgId, String roomId) {
         List<InternalRoomResponse> rows = jdbc.query("""
-            SELECT c.id, c.code, c.name, c.capacity, c.room_type, c.status, c.department_id,
+            SELECT c.id, c.code, c.name, c.capacity, c.room_type, c.building, c.floor, c.status, c.department_id,
                    (SELECT COUNT(*) FROM equipment e
                      WHERE e.room_id=c.id AND e.org_id=c.org_id AND e.deleted_at IS NULL
                        AND e.status IN ('broken','out_of_service')) AS broken_equipment
@@ -452,7 +452,7 @@ public class FacilityService {
             """, (rs, n) -> new InternalRoomResponse(rs.getString("id"), rs.getString("code"),
             rs.getString("name"), rs.getInt("capacity"), rs.getString("status"),
             rs.getString("department_id"), rs.getInt("broken_equipment"),
-            rs.getString("room_type")), roomId, orgId);
+            rs.getString("room_type"), rs.getString("building"), rs.getString("floor")), roomId, orgId);
         if (rows.isEmpty()) throw new AppException(ErrorCode.ROOM_NOT_FOUND);
         return rows.get(0);
     }

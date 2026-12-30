@@ -26,6 +26,7 @@ import com.mems.repository.ScheduleDraftRepository;
 import com.mems.repository.ScheduleDraftRepository.DraftRow;
 import com.mems.repository.ScheduleDraftRepository.ItemRow;
 import com.mems.repository.ScheduleDraftRepository.UnscheduledRow;
+import com.mems.repository.ScheduleResourceReservationRepository;
 import com.mems.repository.TeacherAvailabilityRepository;
 import com.mems.repository.TeacherUnavailableTimeRepository;
 import com.mems.repository.TimeSlotRepository;
@@ -72,6 +73,7 @@ import java.util.UUID;
 public class ScheduleDraftService {
     private static final ZoneId ZONE = ScheduleRules.BUSINESS_ZONE;
     private static final int DRAFT_TTL_DAYS = 7;
+    private static final int RESERVATION_TTL_HOURS = 72;
     private static final long SOLVER_MAX_MILLIS = SolverOptions.DEFAULT_MAX_MILLIS;
     private static final int SOLVER_MAX_STEPS = SolverOptions.DEFAULT_MAX_STEPS;
     private static final double SOLVER_MIN_COVERAGE = SolverOptions.DEFAULT_MIN_COVERAGE;
@@ -90,6 +92,12 @@ public class ScheduleDraftService {
     private final FacilityClient facility;
     private final ObjectMapper mapper;
     private final TransactionTemplate transaction;
+    private ScheduleResourceReservationRepository reservations;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setReservations(ScheduleResourceReservationRepository reservations) {
+        this.reservations = reservations;
+    }
 
     public ScheduleDraftService(ScheduleDraftRepository drafts, SchedulingRequirementBuilder builder,
                                 AutoScheduleSolver solver, TimeSlotRepository timeSlots,
@@ -124,19 +132,37 @@ public class ScheduleDraftService {
         if (request.dateTo().isBefore(request.dateFrom())) {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Khoảng ngày không hợp lệ");
         }
+        // Backend tự xác thực quan hệ lớp - Khoa (không tin dữ liệu Frontend)
+        if (request.facultyDepartmentId() != null && !request.facultyDepartmentId().isBlank()) {
+            String expectedFaculty = request.facultyDepartmentId().trim();
+            for (String cid : request.classIds()) {
+                var cInfo = people.classInfo(orgId, cid);
+                if (cInfo == null) {
+                    throw new AppException(ErrorCode.CLASS_NOT_FOUND, "Không tìm thấy lớp " + cid);
+                }
+                if (cInfo.facultyDepartmentId() != null && !expectedFaculty.equals(cInfo.facultyDepartmentId())) {
+                    throw new AppException(ErrorCode.VALIDATION_ERROR,
+                        "Lớp " + cInfo.classCode() + " không thuộc Khoa đã chọn");
+                }
+            }
+        }
         List<TimeSlot> slots = timeSlots.listByOrg(orgId);
         if (slots.isEmpty()) throw new AppException(ErrorCode.SCHEDULE_CONFIG_MISSING);
 
+        Integer requestedSemester = (request.semesterNo() != null && request.semesterNo() > 0)
+            ? request.semesterNo() : null;
         SchedulingRequirements requirements = builder.build(orgId, request.classIds(),
-            request.dateFrom(), request.dateTo());
+            requestedSemester, request.dateFrom(), request.dateTo());
         List<SessionRequirement> items = requirements.requirements();
         if (items.isEmpty()) {
-            // Không lớp nào có môn trong chương trình: báo lỗi thay vì lưu lịch nháp rỗng.
+            // Không lớp nào có môn cần xếp phòng trong học kỳ đã chọn: báo lỗi rõ ràng thay vì lưu lịch nháp rỗng.
             String reason = requirements.unschedulable().stream()
                 .map(UnschedulableRequirement::reason)
                 .filter(Objects::nonNull)
                 .findFirst()
-                .orElse("Không lớp nào có môn học trong chương trình để xếp lịch");
+                .orElse(requestedSemester != null
+                    ? "Các lớp đã chọn chưa có môn học cần xếp phòng trong Học kỳ " + requestedSemester
+                    : "Không lớp nào có môn học trong chương trình để xếp lịch");
             throw new AppException(ErrorCode.VALIDATION_ERROR, reason);
         }
 
@@ -174,8 +200,11 @@ public class ScheduleDraftService {
             .max(LocalDate::compareTo).orElse(request.dateTo());
         Instant rangeStart = windowFrom.atStartOfDay(ZONE).toInstant();
         Instant rangeEnd = windowTo.plusDays(1).atStartOfDay(ZONE).toInstant();
-        List<com.mems.scheduling.ExistingSession> existing = scheduleService.listExistingSessions(
-            orgId, rangeStart, rangeEnd);
+        List<com.mems.scheduling.ExistingSession> existing = new ArrayList<>(
+            scheduleService.listExistingSessions(orgId, rangeStart, rangeEnd));
+        if (reservations != null) {
+            existing.addAll(reservations.listActiveAsExistingSessions(orgId, rangeStart, rangeEnd, null));
+        }
 
         OrgScheduleSetting orgSetting = orgSettings.getOrDefault(orgId);
         Map<String, EffectiveTeacherConstraint> constraintsMap = new HashMap<>();
@@ -231,11 +260,16 @@ public class ScheduleDraftService {
             result.stats().exceptionCount(), result.stats().complete(), result.stats().steps(),
             result.stats().elapsedMillis(), totalWeeks(request.dateFrom(), request.dateTo()));
 
-        drafts.insertDraft(draftId, orgId, departmentId, toJson(params), toJson(summary),
-            userId, Instant.now());
+        int semesterNo = request.semesterNo() != null && request.semesterNo() > 0 ? request.semesterNo() : 1;
+        String facultyDeptId = request.facultyDepartmentId() != null && !request.facultyDepartmentId().isBlank()
+            ? request.facultyDepartmentId().trim() : null;
+        drafts.insertDraft(draftId, orgId, departmentId, facultyDeptId, semesterNo,
+            toJson(params), toJson(summary), userId, Instant.now());
         itemRows.forEach(drafts::insertItem);
         unscheduledRows.forEach(row -> drafts.insertUnscheduled(row.id(), draftId, row.classId(),
             row.subjectId(), row.sessionNo(), row.reason()));
+        drafts.insertHistory(orgId, draftId, null, "DRAFT", userId, userId,
+            "CREATE", "Tạo bản nháp lịch tự động", null);
 
         return detail(orgId, departmentId, draftId, 1);
     }
@@ -244,15 +278,26 @@ public class ScheduleDraftService {
 
     @Transactional(readOnly = true)
     public List<ScheduleDraftSummaryResponse> list(String orgId, String departmentId, String status) {
+        return toSummaries(drafts.listDrafts(orgId, departmentId, status));
+    }
+
+    @Transactional(readOnly = true)
+    public List<ScheduleDraftSummaryResponse> listFacultyDrafts(String orgId, String facultyDepartmentId, String status) {
+        return toSummaries(drafts.listFacultyDrafts(orgId, facultyDepartmentId, status));
+    }
+
+    private List<ScheduleDraftSummaryResponse> toSummaries(List<DraftRow> rows) {
         List<ScheduleDraftSummaryResponse> result = new ArrayList<>();
-        for (DraftRow row : drafts.listDrafts(orgId, departmentId, status)) {
+        for (DraftRow row : rows) {
             DraftParams params = readParams(row.params());
             DraftSummary summary = readSummary(row.summary());
             result.add(new ScheduleDraftSummaryResponse(row.id(), row.status(),
-                row.departmentId(), params.classIds(), params.dateFrom(), params.dateTo(),
+                row.departmentId(), row.facultyDepartmentId(), row.semesterNo(),
+                params.classIds(), params.dateFrom(), params.dateTo(),
                 summary == null ? 0 : summary.itemCount(),
                 summary == null ? 0 : summary.unscheduledCount(),
                 summary == null ? 0 : summary.exceptionCount(),
+                row.reviewNote(), row.expiresAt(),
                 row.createdAt(), row.confirmedAt()));
         }
         return result;
@@ -272,6 +317,13 @@ public class ScheduleDraftService {
         List<TimeSlot> slots = timeSlots.listByOrg(orgId);
         List<ItemRow> all = drafts.listItems(orgId, draftId);
         Map<String, com.mems.client.ClassInfo> classCache = new HashMap<>();
+        Map<String, List<com.mems.client.ClassSubjectInfo>> classSubjectsCache = new HashMap<>();
+        Map<String, String> subjectNameCache = new HashMap<>();
+        for (ItemRow item : all) {
+            if (item.subjectId() != null && item.subjectName() != null) {
+                subjectNameCache.putIfAbsent(subjectKey(item.classId(), item.subjectId()), item.subjectName());
+            }
+        }
         List<ScheduleDraftItemResponse> items = new ArrayList<>();
         for (ItemRow item : all) {
             if (item.weekNo() != currentWeek) continue;
@@ -284,19 +336,170 @@ public class ScheduleDraftService {
                 item.roomCode(), item.start(), item.end(),
                 item.start().atZone(ZONE).toLocalDate(), periodsOf(item.start(), item.end(), slots),
                 item.weekNo(), item.exception(), item.exceptionType(), item.exceptionReason(),
-                item.manualEdit()));
+                item.manualEdit(), item.reviewNote(), item.revisionRequested()));
         }
-        List<ScheduleDraftUnscheduledResponse> unscheduled = drafts.listUnscheduled(orgId, draftId)
-            .stream()
-            .map(rowItem -> new ScheduleDraftUnscheduledResponse(rowItem.id(), rowItem.classId(),
-                rowItem.subjectId(), rowItem.sessionNo(), rowItem.reason()))
+        List<UnscheduledRow> rawUnscheduled = drafts.listUnscheduled(orgId, draftId);
+        List<ScheduleDraftUnscheduledResponse> unscheduled = rawUnscheduled.stream()
+            .map(rowItem -> new ScheduleDraftUnscheduledResponse(
+                rowItem.id(), rowItem.classId(), rowItem.subjectId(),
+                resolveSubjectName(orgId, rowItem.classId(), rowItem.subjectId(), classSubjectsCache, subjectNameCache),
+                rowItem.sessionNo(), rowItem.reason()))
             .toList();
+        List<ScheduleDraftDetailResponse.ClassScheduleProgress> classProgress =
+            buildClassProgress(orgId, row.semesterNo(), params.classIds(), all, rawUnscheduled, classCache, classSubjectsCache);
         int exceptionCount = (int) all.stream().filter(ItemRow::exception).count();
         return new ScheduleDraftDetailResponse(row.id(), row.status(), row.departmentId(),
+            row.facultyDepartmentId(), row.semesterNo(),
             params.classIds(), params.dateFrom(), params.dateTo(), currentWeek, totalWeeks,
             items, unscheduled, all.size(), exceptionCount, unscheduled.size(),
             summary != null && summary.complete(), summary == null ? 0 : summary.steps(),
-            summary == null ? 0 : summary.elapsedMillis(), row.createdAt(), row.confirmedAt());
+            summary == null ? 0 : summary.elapsedMillis(),
+            row.reviewNote(), row.expiresAt(), row.submittedAt(), row.reviewedAt(), row.publishedAt(),
+            row.createdAt(), row.confirmedAt(), classProgress);
+    }
+
+    public record ManualDraftItemRequest(
+        String unscheduledId,
+        String classId,
+        String subjectId,
+        String teacherId,
+        String roomId,
+        Instant startTime,
+        Instant endTime
+    ) {}
+
+    @Transactional
+    public ScheduleDraftDetailResponse addManualItem(String orgId, String departmentId, String draftId,
+                                                     String actorId, ManualDraftItemRequest request) {
+        DraftRow draft = drafts.lockDraft(orgId, departmentId, draftId);
+        if (draft == null) throw new AppException(ErrorCode.SCHEDULE_DRAFT_NOT_FOUND);
+        if (!"DRAFT".equals(draft.status())
+            && !"REVISION_REQUIRED".equals(draft.status())
+            && !"PENDING_FACULTY_REVIEW".equals(draft.status())) {
+            throw new AppException(ErrorCode.SCHEDULE_DRAFT_NOT_EDITABLE);
+        }
+        if (request.classId() == null || request.classId().isBlank()
+            || request.startTime() == null || request.endTime() == null) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Thiếu thông tin lớp hoặc khung giờ");
+        }
+        String roomId = blankToNull(request.roomId());
+        String teacherId = blankToNull(request.teacherId());
+        String teacherName = null;
+        if (teacherId != null) {
+            EligibleTeacherInfo teacher = people.teacherInfo(orgId, teacherId);
+            if (teacher == null) throw new AppException(ErrorCode.TEACHER_NOT_FOUND);
+            requireEligible(orgId, request.subjectId(), teacherId);
+            teacherName = teacher.fullName();
+        }
+        List<ItemRow> existingItems = drafts.listItems(orgId, draftId);
+        validator.validate(orgId, request.classId(), request.subjectId(), teacherId, roomId,
+            request.startTime(), request.endTime(), existingItems, draftId);
+
+        DraftParams params = readParams(draft.params());
+        LocalDate firstMonday = mondayOf(params.dateFrom());
+        LocalDate itemDate = request.startTime().atZone(ZONE).toLocalDate();
+        int weekNo = Math.max(1, weekOf(itemDate, firstMonday));
+        String subjectName = resolveSubjectName(orgId, request.classId(), request.subjectId(),
+            new HashMap<>(), new HashMap<>());
+
+        ItemRow newItem = new ItemRow(
+            UUID.randomUUID().toString(), draftId, request.classId(), request.subjectId(),
+            teacherId, teacherName, roomId, roomCode(orgId, roomId), subjectName,
+            request.startTime(), request.endTime(), weekNo,
+            false, null, null, true, null, false);
+        drafts.insertItem(newItem);
+
+        if (request.unscheduledId() != null && !request.unscheduledId().isBlank()) {
+            drafts.deleteUnscheduledById(orgId, draftId, request.unscheduledId());
+        } else if (request.subjectId() != null && !request.subjectId().isBlank()) {
+            drafts.deleteOneUnscheduledByClassSubject(orgId, draftId, request.classId(), request.subjectId());
+        }
+
+        List<ItemRow> updatedItems = drafts.listItems(orgId, draftId);
+        List<UnscheduledRow> remainingUnscheduled = drafts.listUnscheduled(orgId, draftId);
+        DraftSummary oldSummary = readSummary(draft.summary());
+        int exceptionCount = (int) updatedItems.stream().filter(ItemRow::exception).count();
+        DraftSummary newSummary = new DraftSummary(
+            updatedItems.size(), remainingUnscheduled.size(), exceptionCount,
+            remainingUnscheduled.isEmpty(),
+            oldSummary == null ? 0 : oldSummary.steps(),
+            oldSummary == null ? 0 : oldSummary.elapsedMillis(),
+            oldSummary == null ? totalWeeks(params.dateFrom(), params.dateTo()) : oldSummary.totalWeeks());
+        drafts.updateSummary(orgId, draftId, toJson(newSummary));
+
+        if ("PENDING_FACULTY_REVIEW".equals(draft.status()) && reservations != null) {
+            reservations.reserveForDraft(orgId, draftId, updatedItems, draft.expiresAt());
+        }
+        drafts.insertHistory(orgId, draftId, draft.status(), draft.status(),
+            actorId, actorId, "MANUAL_ADD", "Xếp thủ công buổi học bổ sung", subjectName);
+
+        return detail(orgId, departmentId, draftId, weekNo);
+    }
+
+    private String resolveSubjectName(String orgId, String classId, String subjectId,
+                                      Map<String, List<com.mems.client.ClassSubjectInfo>> classSubjectsCache,
+                                      Map<String, String> subjectNameCache) {
+        if (subjectId == null || subjectId.isBlank()) return null;
+        String key = subjectKey(classId, subjectId);
+        if (subjectNameCache.containsKey(key)) return subjectNameCache.get(key);
+        var list = classSubjectsCache.computeIfAbsent(classId, cid -> people.classSubjects(orgId, cid));
+        for (var cs : list) {
+            if (subjectId.equals(cs.subjectId())) {
+                subjectNameCache.put(key, cs.subjectName());
+                return cs.subjectName();
+            }
+        }
+        return null;
+    }
+
+    private List<ScheduleDraftDetailResponse.ClassScheduleProgress> buildClassProgress(
+        String orgId, int semesterNo, List<String> classIds, List<ItemRow> allItems,
+        List<UnscheduledRow> unscheduledRows,
+        Map<String, com.mems.client.ClassInfo> classCache,
+        Map<String, List<com.mems.client.ClassSubjectInfo>> classSubjectsCache
+    ) {
+        if (classIds == null || classIds.isEmpty()) return List.of();
+        List<ScheduleDraftDetailResponse.ClassScheduleProgress> result = new ArrayList<>();
+        for (String cid : classIds) {
+            var cInfo = resolveClassInfo(orgId, cid, classCache);
+            var allSubjects = classSubjectsCache.computeIfAbsent(cid, id -> people.classSubjects(orgId, id));
+            int targetSem = semesterNo > 0 ? semesterNo
+                : (cInfo != null && cInfo.currentSemesterNo() > 0 ? cInfo.currentSemesterNo() : 1);
+            var subjects = allSubjects == null ? List.<com.mems.client.ClassSubjectInfo>of()
+                : allSubjects.stream().filter(s -> s != null && s.resolvedSemesterNo() == targetSem).toList();
+            List<ScheduleDraftDetailResponse.SubjectScheduleProgress> subProgress = new ArrayList<>();
+            int completeSubjects = 0;
+            for (var cs : subjects) {
+                boolean offCampus = cs.isOffCampusExempt();
+                int planned = offCampus ? 0 : (cs.plannedSessions() != null ? cs.plannedSessions()
+                    : (cs.requiredSessions() != null ? cs.requiredSessions() : 0));
+                int official = offCampus ? 0
+                    : scheduleService.countScheduledSessions(orgId, cid, cs.subjectId(), cs.subjectName());
+                int inDraft = (int) allItems.stream()
+                    .filter(i -> cid.equals(i.classId()) && Objects.equals(cs.subjectId(), i.subjectId()))
+                    .count();
+                int unsched = (int) unscheduledRows.stream()
+                    .filter(u -> cid.equals(u.classId()) && Objects.equals(cs.subjectId(), u.subjectId()))
+                    .count();
+                int total = official + inDraft;
+                int missing = offCampus ? 0 : Math.max(0, planned - total);
+                boolean ok = offCampus || (missing == 0 && unsched == 0);
+                if (ok) completeSubjects++;
+                subProgress.add(new ScheduleDraftDetailResponse.SubjectScheduleProgress(
+                    cs.subjectId(), cs.subjectName(), planned, official, inDraft, unsched,
+                    total, missing, ok,
+                    cs.roomRequirement() == null ? "ANY" : cs.roomRequirement(),
+                    cs.credits(), cs.enterpriseHours(), offCampus));
+            }
+            boolean classOk = !subjects.isEmpty() && completeSubjects == subjects.size();
+            result.add(new ScheduleDraftDetailResponse.ClassScheduleProgress(
+                cid,
+                cInfo == null ? null : cInfo.classCode(),
+                cInfo == null ? null : cInfo.name(),
+                targetSem,
+                classOk, subjects.size(), completeSubjects, subProgress));
+        }
+        return result;
     }
 
     // ----------------------------------------------------------------- patch
@@ -306,7 +509,9 @@ public class ScheduleDraftService {
                                                String itemId, ScheduleDraftPatchRequest request) {
         DraftRow draft = drafts.findDraft(orgId, departmentId, draftId);
         if (draft == null) throw new AppException(ErrorCode.SCHEDULE_DRAFT_NOT_FOUND);
-        if (!"DRAFT".equals(draft.status())) {
+        if (!"DRAFT".equals(draft.status())
+            && !"REVISION_REQUIRED".equals(draft.status())
+            && !"PENDING_FACULTY_REVIEW".equals(draft.status())) {
             throw new AppException(ErrorCode.SCHEDULE_DRAFT_NOT_EDITABLE);
         }
         ItemRow item = drafts.findItem(orgId, draftId, itemId);
@@ -338,11 +543,15 @@ public class ScheduleDraftService {
         List<ItemRow> others = drafts.listItems(orgId, draftId).stream()
             .filter(other -> !other.id().equals(itemId)).toList();
         validator.validate(orgId, item.classId(), item.subjectId(), teacherId, roomId,
-            start, end, others);
+            start, end, others, draftId);
 
         drafts.updateItem(orgId, draftId, itemId, roomId, roomCode(orgId, roomId), teacherId,
             teacherName, start, end);
         ItemRow updated = drafts.findItem(orgId, draftId, itemId);
+        // Nếu đang giữ chỗ, cập nhật lại reservation cho draft
+        if ("PENDING_FACULTY_REVIEW".equals(draft.status()) && reservations != null) {
+            reservations.reserveForDraft(orgId, draftId, drafts.listItems(orgId, draftId), draft.expiresAt());
+        }
         List<TimeSlot> slots = timeSlots.listByOrg(orgId);
         var classInfo = resolveClassInfo(orgId, updated.classId(), new HashMap<>());
         return new ScheduleDraftItemResponse(updated.id(), updated.classId(),
@@ -357,13 +566,115 @@ public class ScheduleDraftService {
             updated.manualEdit());
     }
 
+    // --------------------------------------------------------------- workflow: submit / review / publish
+
+    @Transactional
+    public ScheduleDraftDetailResponse submitForFacultyReview(String orgId, String departmentId,
+                                                              String draftId, String actorId, String note) {
+        DraftRow draft = drafts.lockDraft(orgId, departmentId, draftId);
+        if (draft == null) throw new AppException(ErrorCode.SCHEDULE_DRAFT_NOT_FOUND);
+        if (!"DRAFT".equals(draft.status()) && !"REVISION_REQUIRED".equals(draft.status())) {
+            throw new AppException(ErrorCode.SCHEDULE_DRAFT_NOT_EDITABLE,
+                "Chỉ bản nháp ở trạng thái DRAFT hoặc REVISION_REQUIRED mới được gửi Khoa duyệt");
+        }
+        List<ItemRow> items = drafts.listItems(orgId, draftId);
+        if (items.isEmpty()) {
+            throw new AppException(ErrorCode.SCHEDULE_DRAFT_CONFIRM_FAILED,
+                "Bản nháp không có buổi học nào để gửi duyệt");
+        }
+        Instant now = Instant.now();
+        Instant expiresAt = now.plus(RESERVATION_TTL_HOURS, ChronoUnit.HOURS);
+        if (reservations != null) {
+            reservations.reserveForDraft(orgId, draftId, items, expiresAt);
+        }
+        drafts.markSubmitted(orgId, draftId, actorId, now, expiresAt);
+        drafts.insertHistory(orgId, draftId, draft.status(), "PENDING_FACULTY_REVIEW",
+            actorId, actorId, "SUBMIT_FOR_REVIEW", "Gửi bản nháp lịch đến Khoa duyệt", note);
+        syncDraftClassesSemester(orgId, draft, "SCHEDULE_DRAFT_PENDING_FACULTY", actorId, note);
+        return detail(orgId, departmentId, draftId, 1);
+    }
+
+    @Transactional
+    public ScheduleDraftDetailResponse facultyApprove(String orgId, String departmentId,
+                                                      String draftId, String actorId, String note) {
+        DraftRow draft = drafts.lockDraft(orgId, departmentId, draftId);
+        if (draft == null) throw new AppException(ErrorCode.SCHEDULE_DRAFT_NOT_FOUND);
+        if (!"PENDING_FACULTY_REVIEW".equals(draft.status())) {
+            throw new AppException(ErrorCode.SCHEDULE_DRAFT_NOT_EDITABLE,
+                "Chỉ bản nháp đang chờ Khoa duyệt mới có thể duyệt");
+        }
+        Instant now = Instant.now();
+        drafts.markFacultyApproved(orgId, draftId, actorId, note, now);
+        drafts.insertHistory(orgId, draftId, draft.status(), "FACULTY_APPROVED",
+            actorId, actorId, "FACULTY_APPROVE", "Khoa duyệt bản nháp lịch", note);
+        syncDraftClassesSemester(orgId, draft, "SCHEDULE_APPROVED", actorId, note);
+        return detail(orgId, departmentId, draftId, 1);
+    }
+
+    @Transactional
+    public ScheduleDraftDetailResponse requestRevision(String orgId, String departmentId,
+                                                       String draftId, String actorId,
+                                                       String note, List<String> itemIds) {
+        DraftRow draft = drafts.lockDraft(orgId, departmentId, draftId);
+        if (draft == null) throw new AppException(ErrorCode.SCHEDULE_DRAFT_NOT_FOUND);
+        if (!"PENDING_FACULTY_REVIEW".equals(draft.status())) {
+            throw new AppException(ErrorCode.SCHEDULE_DRAFT_NOT_EDITABLE,
+                "Chỉ bản nháp đang chờ Khoa duyệt mới có thể yêu cầu chỉnh sửa");
+        }
+        if (itemIds != null) {
+            for (String iid : itemIds) {
+                if (iid != null && !iid.isBlank()) {
+                    drafts.markItemRevision(orgId, draftId, iid, true, note);
+                }
+            }
+        }
+        Instant now = Instant.now();
+        drafts.markRevisionRequired(orgId, draftId, actorId, note, now);
+        drafts.insertHistory(orgId, draftId, draft.status(), "REVISION_REQUIRED",
+            actorId, actorId, "REQUEST_REVISION", "Khoa yêu cầu chỉnh sửa bản nháp", note);
+        syncDraftClassesSemester(orgId, draft, "SCHEDULE_REVISION_REQUIRED", actorId, note);
+        return detail(orgId, departmentId, draftId, 1);
+    }
+
+    @Transactional
+    public ScheduleDraftDetailResponse facultyReject(String orgId, String departmentId,
+                                                     String draftId, String actorId, String note) {
+        DraftRow draft = drafts.lockDraft(orgId, departmentId, draftId);
+        if (draft == null) throw new AppException(ErrorCode.SCHEDULE_DRAFT_NOT_FOUND);
+        if (!"PENDING_FACULTY_REVIEW".equals(draft.status())) {
+            throw new AppException(ErrorCode.SCHEDULE_DRAFT_NOT_EDITABLE,
+                "Chỉ bản nháp đang chờ Khoa duyệt mới có thể từ chối");
+        }
+        if (reservations != null) {
+            reservations.releaseForDraft(orgId, draftId);
+        }
+        Instant now = Instant.now();
+        drafts.markRejected(orgId, draftId, actorId, note, now);
+        drafts.insertHistory(orgId, draftId, draft.status(), "REJECTED",
+            actorId, actorId, "FACULTY_REJECT", "Khoa từ chối bản nháp, giải phóng tài nguyên", note);
+        return detail(orgId, departmentId, draftId, 1);
+    }
+
+    public ScheduleDraftConfirmResponse publish(String orgId, String departmentId, String draftId, String actorId) {
+        return confirmOrPublish(orgId, departmentId, draftId, actorId, true);
+    }
+
     // --------------------------------------------------------------- confirm
 
     public ScheduleDraftConfirmResponse confirm(String orgId, String departmentId, String draftId) {
+        return confirmOrPublish(orgId, departmentId, draftId, "SYSTEM", false);
+    }
+
+    private ScheduleDraftConfirmResponse confirmOrPublish(String orgId, String departmentId,
+                                                          String draftId, String actorId, boolean requireApproved) {
         ScheduleDraftConfirmResponse response = transaction.execute(status -> {
             DraftRow draft = drafts.lockDraft(orgId, departmentId, draftId);
             if (draft == null) throw new AppException(ErrorCode.SCHEDULE_DRAFT_NOT_FOUND);
-            if (!"DRAFT".equals(draft.status())) {
+            if (requireApproved && !"FACULTY_APPROVED".equals(draft.status())) {
+                throw new AppException(ErrorCode.SCHEDULE_DRAFT_NOT_EDITABLE,
+                    "Bản nháp phải được Khoa duyệt (FACULTY_APPROVED) trước khi công bố chính thức");
+            }
+            if (!requireApproved && !"DRAFT".equals(draft.status()) && !"FACULTY_APPROVED".equals(draft.status())) {
                 throw new AppException(ErrorCode.SCHEDULE_DRAFT_NOT_EDITABLE);
             }
             if (Instant.now().isAfter(draft.createdAt().plus(DRAFT_TTL_DAYS, ChronoUnit.DAYS))) {
@@ -373,6 +684,10 @@ public class ScheduleDraftService {
             if (items.isEmpty()) {
                 throw new AppException(ErrorCode.SCHEDULE_DRAFT_CONFIRM_FAILED,
                     "Lịch nháp không có buổi nào để xác nhận");
+            }
+            // Giải phóng tạm reservation của chính draft trước khi ghi session để assertNoConflicts không tự đụng chính mình
+            if (reservations != null) {
+                reservations.convertForDraft(orgId, draftId);
             }
             List<ScheduleDraftConfirmResponse.FailedItem> failed = new ArrayList<>();
             int created = 0;
@@ -391,7 +706,17 @@ public class ScheduleDraftService {
                 status.setRollbackOnly();
                 return new ScheduleDraftConfirmResponse(0, failed);
             }
-            drafts.markConfirmed(orgId, draftId, Instant.now());
+            Instant now = Instant.now();
+            if (requireApproved || "FACULTY_APPROVED".equals(draft.status())) {
+                drafts.markPublished(orgId, draftId, actorId, now);
+                drafts.insertHistory(orgId, draftId, draft.status(), "PUBLISHED",
+                    actorId, actorId, "PUBLISH", "Công bố lịch học chính thức", null);
+                syncDraftClassesSemester(orgId, draft, "PUBLISHED", actorId, null);
+            } else {
+                drafts.markConfirmed(orgId, draftId, now);
+                drafts.insertHistory(orgId, draftId, draft.status(), "CONFIRMED",
+                    actorId, actorId, "CONFIRM", "Xác nhận lịch học chính thức", null);
+            }
             return new ScheduleDraftConfirmResponse(created, List.of());
         });
         return response == null ? new ScheduleDraftConfirmResponse(0, List.of()) : response;
@@ -403,10 +728,31 @@ public class ScheduleDraftService {
     public void discard(String orgId, String departmentId, String draftId) {
         DraftRow draft = drafts.lockDraft(orgId, departmentId, draftId);
         if (draft == null) throw new AppException(ErrorCode.SCHEDULE_DRAFT_NOT_FOUND);
-        if (!"DRAFT".equals(draft.status())) {
+        if ("CONFIRMED".equals(draft.status()) || "PUBLISHED".equals(draft.status())) {
             throw new AppException(ErrorCode.SCHEDULE_DRAFT_NOT_EDITABLE);
         }
+        if (reservations != null) {
+            reservations.releaseForDraft(orgId, draftId);
+        }
         drafts.markDiscarded(orgId, draftId, Instant.now());
+        drafts.insertHistory(orgId, draftId, draft.status(), "DISCARDED",
+            "SYSTEM", "Hệ thống", "DISCARD", "Hủy bản nháp và giải phóng tài nguyên", null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> history(String orgId, String departmentId, String draftId) {
+        DraftRow draft = drafts.findDraft(orgId, departmentId, draftId);
+        if (draft == null) throw new AppException(ErrorCode.SCHEDULE_DRAFT_NOT_FOUND);
+        return drafts.listHistory(orgId, draftId);
+    }
+
+    private void syncDraftClassesSemester(String orgId, DraftRow draft, String targetStatus,
+                                          String actorId, String note) {
+        DraftParams params = readParams(draft.params());
+        if (params == null || params.classIds() == null) return;
+        for (String classId : params.classIds()) {
+            people.syncSemesterStatus(orgId, classId, draft.semesterNo(), targetStatus, actorId, note);
+        }
     }
 
     // --------------------------------------------------------------- helpers
@@ -459,8 +805,11 @@ public class ScheduleDraftService {
 
         Instant rangeStart = dateFrom.atStartOfDay(ZONE).toInstant();
         Instant rangeEnd = dateTo.plusDays(1).atStartOfDay(ZONE).toInstant();
-        List<com.mems.scheduling.ExistingSession> existing = scheduleService.listExistingSessions(
-            orgId, rangeStart, rangeEnd);
+        List<com.mems.scheduling.ExistingSession> existing = new ArrayList<>(
+            scheduleService.listExistingSessions(orgId, rangeStart, rangeEnd));
+        if (reservations != null) {
+            existing.addAll(reservations.listActiveAsExistingSessions(orgId, rangeStart, rangeEnd, null));
+        }
         Map<String, List<com.mems.scheduling.ExistingSession>> byRoom = new HashMap<>();
         for (var s : existing) {
             if (s.roomId() != null) {
@@ -498,7 +847,8 @@ public class ScheduleDraftService {
             if (freeSlots <= 0) continue; // Ẩn phòng đã kín 100% khung giờ hợp lệ
             String status = freeSlots == totalSlots ? "AVAILABLE" : "PARTIAL";
             result.add(new AvailableRoomResponse(room.id(), room.code(), room.name(),
-                room.capacity(), room.roomType(), totalSlots, freeSlots, status));
+                room.capacity(), room.roomType(), room.building(), room.floor(),
+                totalSlots, freeSlots, status));
         }
         return result;
     }

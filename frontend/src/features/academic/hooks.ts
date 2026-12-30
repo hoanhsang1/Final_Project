@@ -4,6 +4,7 @@ import {
   classSubjectsApi,
   classesApi,
   curriculaApi,
+  semestersApi,
   specialtySubjectsApi,
   studentsApi,
   subjectCategoriesApi,
@@ -19,6 +20,7 @@ import type {
   ClassSubjectUpdateRequest,
   ClassUpdateInput,
   CurriculumCreateRequest,
+  CurriculumImportConfirmRequest,
   CurriculumSubjectCreateRequest,
   CurriculumSubjectUpdateRequest,
   CurriculumUpdateRequest,
@@ -197,6 +199,7 @@ export function useClasses(
     departmentId?: string
     hasSubjects?: boolean
     categoryId?: string
+    facultyDepartmentId?: string
   },
   enabled = true,
 ) {
@@ -204,7 +207,7 @@ export function useClasses(
     queryKey: academicKeys.classes(params),
     queryFn: () => classesApi.list(params),
     enabled,
-    placeholderData: (previous) => previous,
+    placeholderData: params.facultyDepartmentId || params.categoryId ? undefined : (previous) => previous,
   })
 }
 
@@ -420,12 +423,12 @@ export function useSubjectCategoryMutations() {
 // ============================================================================
 
 export function useCurricula(
-  params: { q?: string; isActive?: boolean; page?: number; size?: number } = {},
+  params: { q?: string; isActive?: boolean; facultyDepartmentId?: string; page?: number; size?: number } = {},
 ) {
   return useQuery({
     queryKey: academicKeys.curricula(params),
     queryFn: () => curriculaApi.list(params),
-    placeholderData: (previous) => previous,
+    placeholderData: params.facultyDepartmentId ? undefined : (previous) => previous,
   })
 }
 
@@ -454,6 +457,17 @@ export function useCurriculumMutations() {
     create: useMutation({
       mutationFn: (input: CurriculumCreateRequest) => curriculaApi.create(input),
       onSuccess: invalidate,
+    }),
+    previewImport: useMutation({
+      mutationFn: ({ file, sessionMinutes = 90 }: { file: File; sessionMinutes?: number }) =>
+        curriculaApi.previewImport(file, sessionMinutes),
+    }),
+    confirmImport: useMutation({
+      mutationFn: (input: CurriculumImportConfirmRequest) => curriculaApi.confirmImport(input),
+      onSuccess: async () => {
+        await invalidate()
+        await queryClient.invalidateQueries({ queryKey: ['subjects'] })
+      },
     }),
     update: useMutation({
       mutationFn: ({ id, input }: { id: string; input: CurriculumUpdateRequest }) =>
@@ -651,4 +665,58 @@ export function useEligibleTeachers(subjectId: string | undefined, enabled = tru
     enabled: Boolean(subjectId) && enabled,
     staleTime: 60_000,
   })
+}
+
+export function useSemesterProgress(classId: string | undefined, semesterNo?: number) {
+  return useQuery({
+    queryKey: ['academic', 'semester-progress', classId ?? '', semesterNo ?? 0] as const,
+    queryFn: () => semestersApi.progress(classId!, semesterNo),
+    enabled: Boolean(classId),
+  })
+}
+
+export function useSemesterLogs(classId: string | undefined) {
+  return useQuery({
+    queryKey: ['academic', 'semester-logs', classId ?? ''] as const,
+    queryFn: () => semestersApi.logs(classId!),
+    enabled: Boolean(classId),
+  })
+}
+
+export function useSchedulingRequests(facultyDepartmentId?: string) {
+  return useQuery({
+    queryKey: ['academic', 'scheduling-requests', facultyDepartmentId ?? ''] as const,
+    queryFn: () => semestersApi.schedulingRequests(facultyDepartmentId),
+  })
+}
+
+export function useSemesterMutations(classId: string) {
+  const queryClient = useQueryClient()
+  const invalidate = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['academic', 'semester-progress', classId] })
+    await queryClient.invalidateQueries({ queryKey: ['academic', 'semester-logs', classId] })
+    await queryClient.invalidateQueries({ queryKey: ['academic', 'scheduling-requests'] })
+    await queryClient.invalidateQueries({ queryKey: ['classes'] })
+  }
+  return {
+    review: useMutation({
+      mutationFn: ({ semesterNo, note }: { semesterNo: number; note?: string }) =>
+        semestersApi.review(classId, semesterNo, note),
+      onSuccess: invalidate,
+    }),
+    confirmCompletion: useMutation({
+      mutationFn: ({
+        semesterNo,
+        requestScheduling = true,
+        reason,
+        note,
+      }: {
+        semesterNo: number
+        requestScheduling?: boolean
+        reason?: string
+        note?: string
+      }) => semestersApi.confirmCompletion(classId, semesterNo, { requestScheduling, reason, note }),
+      onSuccess: invalidate,
+    }),
+  }
 }

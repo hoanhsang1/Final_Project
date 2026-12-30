@@ -386,6 +386,7 @@ export function FacilityPage() {
   const [deletingRoom, setDeletingRoom] = useState<Room | null>(null)
   const [deletingEquipment, setDeletingEquipment] = useState<Equipment | null>(null)
   const [roomTypeFilter, setRoomTypeFilter] = useState('all')
+  const [buildingFilter, setBuildingFilter] = useState('all')
   const [equipmentSearch, setEquipmentSearch] = useState('')
 
   useEffect(() => {
@@ -406,8 +407,14 @@ export function FacilityPage() {
   const issues = useIssues(effectiveDepartmentId)
   const mutations = useFacilityMutations(effectiveDepartmentId)
 
-  const roomRows = (rooms.data ?? []).filter((room) =>
-    roomTypeFilter === 'all' ? true : room.roomType === roomTypeFilter,
+  const roomBuildings = Array.from(
+    new Set((rooms.data ?? []).map((room) => room.building).filter((b): b is string => Boolean(b?.trim()))),
+  ).sort()
+
+  const roomRows = (rooms.data ?? []).filter(
+    (room) =>
+      (roomTypeFilter === 'all' || room.roomType === roomTypeFilter) &&
+      (buildingFilter === 'all' || room.building === buildingFilter),
   )
   const selectedRoom = (rooms.data ?? []).find((room) => room.id === selectedRoomId) ?? null
   const roomEquipment = isEquipmentOnlyViewer
@@ -672,16 +679,31 @@ export function FacilityPage() {
           {showRoomsSection ? (
             <div>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <Select value={roomTypeFilter} onValueChange={setRoomTypeFilter}>
-                  <SelectTrigger className="w-48">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Mọi loại phòng</SelectItem>
-                    <SelectItem value="classroom">Phòng học</SelectItem>
-                    <SelectItem value="computer_room">Phòng máy</SelectItem>
-                  </SelectContent>
-                </Select>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Select value={buildingFilter} onValueChange={setBuildingFilter}>
+                    <SelectTrigger className="w-44" aria-label="Lọc theo tòa khu">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Mọi tòa / khu</SelectItem>
+                      {roomBuildings.map((building) => (
+                        <SelectItem key={building} value={building}>
+                          {building}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={roomTypeFilter} onValueChange={setRoomTypeFilter}>
+                    <SelectTrigger className="w-48" aria-label="Lọc theo loại phòng">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Mọi chức năng phòng</SelectItem>
+                      <SelectItem value="classroom">Phòng học lý thuyết</SelectItem>
+                      <SelectItem value="computer_room">Phòng máy / Thực hành</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
                 {writable && (can(PERM.facilityRoomCreate) || can(PERM.facilityManage)) ? (
                   <Button size="sm" onClick={() => setRoomDialog({ open: true, room: null })}>
                     <Plus aria-hidden="true" />

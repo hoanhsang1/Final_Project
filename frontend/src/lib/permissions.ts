@@ -49,6 +49,7 @@ export const PERM = {
   // D-14: Quyền Curriculum riêng (scope ORGANIZATION)
   curriculumView: 'curriculum.view',
   curriculumManage: 'curriculum.manage',
+  semesterConfirmCompletion: 'semester.confirm_completion',
 
   // Lịch học
   scheduleView: 'schedule.view',
@@ -60,6 +61,8 @@ export const PERM = {
   scheduleConfig: 'schedule.config',
   scheduleAvailabilitySelf: 'schedule.availability.self',
   scheduleAvailabilityApprove: 'schedule.availability.approve',
+  scheduleFacultyReview: 'schedule.faculty_review',
+  schedulePublish: 'schedule.publish',
   scheduleRecurringCreate: 'schedule.recurring.create',
   schedulePreview: 'schedule.preview',
   scheduleAttendanceMark: 'schedule.attendance.mark',
@@ -105,6 +108,7 @@ export const PERM = {
   // Tổ chức (OWNER)
   orgModuleToggle: 'org.module.toggle',
   orgAuditView: 'org.audit.view',
+  permissionPackageManage: 'permission_package.manage',
 
   // Nền tảng (SUPER_ADMIN)
   moduleCatalogManage: 'module.catalog.manage',
@@ -198,6 +202,7 @@ export const PERMISSION_GROUPS: { label: string; permissions: PermissionMeta[] }
       { code: PERM.subjectManage, label: 'Quản lý môn học', bundle: 'ACADEMIC_MANAGEMENT' },
       { code: PERM.curriculumView, label: 'Xem chương trình đào tạo', bundle: 'ACADEMIC_MANAGEMENT' },
       { code: PERM.curriculumManage, label: 'Quản lý chương trình đào tạo', bundle: 'ACADEMIC_MANAGEMENT' },
+      { code: PERM.semesterConfirmCompletion, label: 'Xác nhận hoàn thành học kỳ và đề nghị chuyển kỳ', bundle: 'ACADEMIC_MANAGEMENT' },
     ],
   },
   {
@@ -212,6 +217,8 @@ export const PERMISSION_GROUPS: { label: string; permissions: PermissionMeta[] }
       // Cấu hình tiết học/lịch rảnh ở phạm vi tổ chức, không nằm trong bundle.
       { code: PERM.scheduleConfig, label: 'Cấu hình lịch của tổ chức', bundle: 'ORG' },
       { code: PERM.scheduleAvailabilityApprove, label: 'Duyệt lịch bận giáo viên', bundle: 'ORG' },
+      { code: PERM.scheduleFacultyReview, label: 'Kiểm tra và duyệt bản nháp lịch học theo Khoa', bundle: 'SCHEDULE_MANAGEMENT' },
+      { code: PERM.schedulePublish, label: 'Công bố lịch học chính thức', bundle: 'ORG' },
       { code: PERM.scheduleRecurringCreate, label: 'Xếp lịch lặp', bundle: 'SCHEDULE_MANAGEMENT' },
       { code: PERM.schedulePreview, label: 'Xem trước lịch lặp', bundle: 'SCHEDULE_MANAGEMENT' },
       { code: PERM.scheduleAttendanceMark, label: 'Điểm danh', bundle: 'SCHEDULE_MANAGEMENT' },
@@ -270,6 +277,7 @@ export const PERMISSION_GROUPS: { label: string; permissions: PermissionMeta[] }
     permissions: [
       { code: PERM.orgModuleToggle, label: 'Bật / tắt module tổ chức', bundle: 'ORG' },
       { code: PERM.orgAuditView, label: 'Xem nhật ký tổ chức', bundle: 'ORG' },
+      { code: PERM.permissionPackageManage, label: 'Quản lý gói quyền linh hoạt', bundle: 'ORG' },
       { code: PERM.orgModuleOverride, label: 'Ghi đè / khoá module', bundle: 'PLATFORM' },
       { code: PERM.moduleCatalogManage, label: 'Quản lý danh mục module', bundle: 'PLATFORM' },
     ],

@@ -10,6 +10,7 @@ import com.mems.repository.ClassSubjectRepository;
 import com.mems.repository.SchoolClassRepository;
 import com.mems.repository.StudentRepository;
 import com.mems.repository.TeacherRepository;
+import com.mems.service.SemesterProgressService;
 import com.mems.service.TeacherConstraintService;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -29,15 +30,29 @@ public class InternalScheduleLookupController {
     private final TeacherRepository teachers;
     private final ClassSubjectRepository classSubjects;
     private final TeacherConstraintService constraintService;
+    private final SemesterProgressService semesterProgressService;
 
     public InternalScheduleLookupController(SchoolClassRepository classes, StudentRepository students,
                                             TeacherRepository teachers, ClassSubjectRepository classSubjects,
-                                            TeacherConstraintService constraintService) {
+                                            TeacherConstraintService constraintService,
+                                            SemesterProgressService semesterProgressService) {
         this.classes = classes;
         this.students = students;
         this.teachers = teachers;
         this.classSubjects = classSubjects;
         this.constraintService = constraintService;
+        this.semesterProgressService = semesterProgressService;
+    }
+
+    public record SemesterStatusSyncRequest(String orgId, int semesterNo, String targetStatus, String actorId, String note) {}
+
+    @PostMapping("/classes/{classId}/semester-status")
+    @Transactional
+    public void syncSemesterStatus(@PathVariable String classId,
+                                   @RequestBody SemesterStatusSyncRequest request) {
+        semesterProgressService.syncSemesterScheduleStatus(
+            request.orgId(), classId, request.semesterNo(),
+            request.targetStatus(), request.actorId(), request.note());
     }
 
     @GetMapping("/classes/{classId}")
@@ -47,7 +62,8 @@ public class InternalScheduleLookupController {
         return new ClassScheduleInfo(info.id(), info.orgId(), info.classCode(), info.name(),
             info.status(), info.closeState(), info.teacher() == null ? null : info.teacher().id(),
             info.teacher() == null ? null : info.teacher().fullName(),
-            info.startDate(), info.endDate(), info.subjectId(), info.subjectName(), info.studentCount());
+            info.startDate(), info.endDate(), info.subjectId(), info.subjectName(), info.studentCount(),
+            info.facultyDepartmentId(), info.currentSemesterNo());
     }
 
     @GetMapping("/classes/{classId}/subjects")

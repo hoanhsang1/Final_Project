@@ -138,12 +138,27 @@ export const WEEKDAY_LABELS: Record<number, string> = {
 
 // ---- Lịch nháp (P8) ----
 
-export type ScheduleDraftStatus = 'DRAFT' | 'CONFIRMED' | 'DISCARDED'
+export type ScheduleDraftStatus =
+  | 'DRAFT'
+  | 'PENDING_FACULTY_REVIEW'
+  | 'REVISION_REQUIRED'
+  | 'FACULTY_APPROVED'
+  | 'PUBLISHED'
+  | 'CONFIRMED'
+  | 'REJECTED'
+  | 'DISCARDED'
+  | 'EXPIRED'
 
 export const DRAFT_STATUS_LABELS: Record<ScheduleDraftStatus, string> = {
   DRAFT: 'Bản nháp',
+  PENDING_FACULTY_REVIEW: 'Chờ Khoa duyệt',
+  REVISION_REQUIRED: 'Yêu cầu chỉnh sửa',
+  FACULTY_APPROVED: 'Khoa đã duyệt',
+  PUBLISHED: 'Đã công bố chính thức',
   CONFIRMED: 'Đã xác nhận',
+  REJECTED: 'Khoa từ chối',
   DISCARDED: 'Đã huỷ',
+  EXPIRED: 'Quá hạn giữ chỗ',
 }
 
 export const EXCEPTION_TYPE_LABELS: Record<string, string> = {
@@ -158,6 +173,8 @@ export interface AvailableRoom {
   name: string
   capacity: number
   roomType: 'classroom' | 'computer_room' | string | null
+  building?: string | null
+  floor?: string | null
   totalSlots: number
   freeSlots: number
   availabilityStatus: 'AVAILABLE' | 'PARTIAL' | 'FULL'
@@ -169,6 +186,8 @@ export interface ScheduleDraftRequest {
   dateTo: string   // "YYYY-MM-DD"
   sessionDays?: number[] // 1 = Thứ 2 … 7 = Chủ nhật
   roomIds?: string[]
+  facultyDepartmentId?: string
+  semesterNo?: number
 }
 
 export interface ScheduleDraftItem {
@@ -197,20 +216,62 @@ export interface ScheduleDraftUnscheduled {
   id: string
   classId: string
   subjectId: string | null
+  subjectName?: string | null
   sessionNo: number | null
   reason: string
+}
+
+export interface SubjectScheduleProgress {
+  subjectId: string
+  subjectName: string
+  plannedSessions: number
+  existingOfficialSessions: number
+  draftSessions: number
+  unscheduledSessions: number
+  totalScheduled: number
+  missingSessions: number
+  complete: boolean
+  roomRequirement?: string | null
+  credits?: number | null
+  enterpriseHours?: number | null
+  offCampusExempt?: boolean
+}
+
+export interface ClassScheduleProgress {
+  classId: string
+  classCode: string | null
+  className: string | null
+  semesterNo: number
+  complete: boolean
+  totalSubjects: number
+  completeSubjects: number
+  subjects: SubjectScheduleProgress[]
+}
+
+export interface ManualDraftItemRequest {
+  unscheduledId?: string
+  classId: string
+  subjectId: string | null
+  teacherId?: string
+  roomId?: string
+  startTime: string
+  endTime: string
 }
 
 export interface ScheduleDraftSummary {
   id: string
   status: ScheduleDraftStatus
   departmentId: string
+  facultyDepartmentId?: string | null
+  semesterNo?: number
   classIds: string[]
   dateFrom: string
   dateTo: string
   itemCount: number
   unscheduledCount: number
   exceptionCount: number
+  reviewNote?: string | null
+  expiresAt?: string | null
   createdAt: string
   confirmedAt: string | null
 }
@@ -219,6 +280,8 @@ export interface ScheduleDraftDetail {
   id: string
   status: ScheduleDraftStatus
   departmentId: string
+  facultyDepartmentId?: string | null
+  semesterNo?: number
   classIds: string[]
   dateFrom: string
   dateTo: string
@@ -232,8 +295,14 @@ export interface ScheduleDraftDetail {
   complete: boolean
   steps: number
   elapsedMillis: number
+  reviewNote?: string | null
+  expiresAt?: string | null
+  submittedAt?: string | null
+  reviewedAt?: string | null
+  publishedAt?: string | null
   createdAt: string
   confirmedAt: string | null
+  classProgress?: ClassScheduleProgress[]
 }
 
 export interface ScheduleDraftPatch {

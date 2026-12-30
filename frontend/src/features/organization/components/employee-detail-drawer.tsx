@@ -49,11 +49,7 @@ import {
 import { useMemberEffectivePermissions } from '@/features/workflows/hooks'
 import { getInitials, formatDate } from '@/lib/format'
 import { ApiError } from '@/lib/api-error'
-import { ALL_PERMISSION_META, PERM } from '@/lib/permissions'
-
-function permissionLabel(code: string): string {
-  return ALL_PERMISSION_META.find((item) => item.code === code)?.label ?? code
-}
+import { PERM, permissionLabel } from '@/lib/permissions'
 
 export function EmployeeDetailDrawer({
   open,

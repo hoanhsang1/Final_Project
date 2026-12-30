@@ -37,6 +37,10 @@ public class ScheduleDraftController {
     private static final String MODULE = "SCHEDULE_MANAGEMENT";
     private static final Set<String> VIEW = Set.of("schedule.view");
     private static final Set<String> WRITE = Set.of("schedule.create");
+    private static final Set<String> FACULTY_REVIEW = Set.of("schedule.faculty_review", "schedule.create");
+    private static final Set<String> PUBLISH = Set.of("schedule.publish", "schedule.create");
+
+    public record ReviewActionRequest(String note, List<String> itemIds) {}
 
     private final ScheduleDraftService drafts;
     private final Actor actor;
@@ -82,6 +86,14 @@ public class ScheduleDraftController {
         return drafts.patchItem(actor.orgId(), departmentId, draftId, itemId, request);
     }
 
+    @PostMapping("/{draftId}/items/manual")
+    public ScheduleDraftDetailResponse addManualItem(@PathVariable String departmentId,
+                                                     @PathVariable String draftId,
+                                                     @RequestBody ScheduleDraftService.ManualDraftItemRequest request) {
+        authorizeWrite(departmentId);
+        return drafts.addManualItem(actor.orgId(), departmentId, draftId, actor.userId(), request);
+    }
+
     /** 200 khi tạo đủ; 409 kèm danh sách buổi lỗi và transaction đã rollback. */
     @PostMapping("/{draftId}/confirm")
     public ResponseEntity<ScheduleDraftConfirmResponse> confirm(@PathVariable String departmentId,
@@ -91,6 +103,64 @@ public class ScheduleDraftController {
         return result.created() == 0 && !result.failed().isEmpty()
             ? ResponseEntity.status(HttpStatus.CONFLICT).body(result)
             : ResponseEntity.ok(result);
+    }
+
+    @PostMapping("/{draftId}/submit")
+    public ScheduleDraftDetailResponse submit(@PathVariable String departmentId,
+                                              @PathVariable String draftId,
+                                              @RequestBody(required = false) ReviewActionRequest request) {
+        authorizeWrite(departmentId);
+        return drafts.submitForFacultyReview(actor.orgId(), departmentId, draftId,
+            actor.userId(), request == null ? null : request.note());
+    }
+
+    @PostMapping("/{draftId}/approve")
+    public ScheduleDraftDetailResponse approve(@PathVariable String departmentId,
+                                               @PathVariable String draftId,
+                                               @RequestBody(required = false) ReviewActionRequest request) {
+        modules.requireModule(actor.orgId(), MODULE);
+        actor.requireAnyPermissionIn(FACULTY_REVIEW, departmentId);
+        return drafts.facultyApprove(actor.orgId(), departmentId, draftId,
+            actor.userId(), request == null ? null : request.note());
+    }
+
+    @PostMapping("/{draftId}/request-revision")
+    public ScheduleDraftDetailResponse requestRevision(@PathVariable String departmentId,
+                                                       @PathVariable String draftId,
+                                                       @RequestBody(required = false) ReviewActionRequest request) {
+        modules.requireModule(actor.orgId(), MODULE);
+        actor.requireAnyPermissionIn(FACULTY_REVIEW, departmentId);
+        return drafts.requestRevision(actor.orgId(), departmentId, draftId,
+            actor.userId(), request == null ? null : request.note(),
+            request == null ? null : request.itemIds());
+    }
+
+    @PostMapping("/{draftId}/reject")
+    public ScheduleDraftDetailResponse reject(@PathVariable String departmentId,
+                                              @PathVariable String draftId,
+                                              @RequestBody(required = false) ReviewActionRequest request) {
+        modules.requireModule(actor.orgId(), MODULE);
+        actor.requireAnyPermissionIn(FACULTY_REVIEW, departmentId);
+        return drafts.facultyReject(actor.orgId(), departmentId, draftId,
+            actor.userId(), request == null ? null : request.note());
+    }
+
+    @PostMapping("/{draftId}/publish")
+    public ResponseEntity<ScheduleDraftConfirmResponse> publish(@PathVariable String departmentId,
+                                                                @PathVariable String draftId) {
+        modules.requireModule(actor.orgId(), MODULE);
+        actor.requireAnyPermissionIn(PUBLISH, departmentId);
+        ScheduleDraftConfirmResponse result = drafts.publish(actor.orgId(), departmentId, draftId, actor.userId());
+        return result.created() == 0 && !result.failed().isEmpty()
+            ? ResponseEntity.status(HttpStatus.CONFLICT).body(result)
+            : ResponseEntity.ok(result);
+    }
+
+    @GetMapping("/{draftId}/history")
+    public List<java.util.Map<String, Object>> history(@PathVariable String departmentId,
+                                                       @PathVariable String draftId) {
+        authorizeRead(departmentId);
+        return drafts.history(actor.orgId(), departmentId, draftId);
     }
 
     @DeleteMapping("/{draftId}")

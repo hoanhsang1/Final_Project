@@ -56,6 +56,10 @@ public final class AutoScheduleSolver {
         return "COMPUTER".equalsIgnoreCase(requirement.roomRequirement());
     }
 
+    private static boolean isTheoryRequirement(SessionRequirement requirement) {
+        return "THEORY".equalsIgnoreCase(requirement.roomRequirement());
+    }
+
     private static String subjectLabel(SessionRequirement requirement) {
         return Diagnostics.name(requirement);
     }
@@ -262,9 +266,10 @@ public final class AutoScheduleSolver {
             }
 
             boolean computer = isComputerRequirement(requirement);
+            boolean theoryOnly = isTheoryRequirement(requirement);
             List<SolverRoom> typedRooms = roomsFor(requirement);
             if (typedRooms.isEmpty()) {
-                diagnostics.hit(computer ? Diagnostics.NO_ROOM_TYPE : Diagnostics.CAPACITY);
+                diagnostics.hit((computer || theoryOnly) ? Diagnostics.NO_ROOM_TYPE : Diagnostics.CAPACITY);
                 return new RequirementPlan(List.of(), cellCount);
             }
             List<SolverRoom> fitRooms = new ArrayList<>();
@@ -379,6 +384,7 @@ public final class AutoScheduleSolver {
                     continue;
                 }
                 if (isComputerRequirement(requirement) && !room.isComputerRoom()) continue;
+                if (isTheoryRequirement(requirement) && room.isComputerRoom()) continue;
                 result.add(room);
             }
             result.sort(CandidateOrder.roomPreference());

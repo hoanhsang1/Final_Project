@@ -232,7 +232,9 @@ function SubjectDialog({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ANY">{ROOM_REQUIREMENT_LABELS.ANY}</SelectItem>
+                  <SelectItem value="THEORY">{ROOM_REQUIREMENT_LABELS.THEORY}</SelectItem>
                   <SelectItem value="COMPUTER">{ROOM_REQUIREMENT_LABELS.COMPUTER}</SelectItem>
+                  <SelectItem value="OFF_CAMPUS">{ROOM_REQUIREMENT_LABELS.OFF_CAMPUS}</SelectItem>
                 </SelectContent>
               </Select>
             </Field>

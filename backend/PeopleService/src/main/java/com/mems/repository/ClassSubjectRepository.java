@@ -23,7 +23,6 @@ public class ClassSubjectRepository {
     }
 
     public ClassSubjectListResponse list(String classId) {
-        // Get curriculum_id from class
         List<String> curriculumIds = jdbc.queryForList(
             "SELECT curriculum_id FROM school_class WHERE id=?", String.class, classId);
         String curriculumId = curriculumIds.isEmpty() ? null : curriculumIds.get(0);
@@ -36,7 +35,7 @@ public class ClassSubjectRepository {
             JOIN subject s ON s.id = cs.subject_id
             LEFT JOIN staff_profile sp ON sp.user_id = cs.teacher_id
             WHERE cs.class_id=?
-            ORDER BY cs.is_primary DESC, cs.stage_no, cs.created_at
+            ORDER BY cs.semester_no, cs.stage_no, cs.is_primary DESC, cs.created_at
             """, (rs, n) -> mapSubject(rs), classId);
 
         return new ClassSubjectListResponse(classId, curriculumId, subjects);
@@ -45,13 +44,11 @@ public class ClassSubjectRepository {
     public ClassSubjectResponse addSubject(String classId, String subjectId, int plannedSessions,
                                            int sessionMinutes, Integer sessionsPerWeek, int stageNo,
                                            String teacherId, String source, String curriculumId) {
-        // Check duplicate
         Integer count = jdbc.queryForObject(
             "SELECT COUNT(*) FROM class_subject WHERE class_id=? AND subject_id=?",
             Integer.class, classId, subjectId);
         if (count != null && count > 0) throw new AppException(ErrorCode.CLASS_SUBJECT_EXISTS);
 
-        // Check if this is first subject → mark as primary
         Integer existing = jdbc.queryForObject(
             "SELECT COUNT(*) FROM class_subject WHERE class_id=?", Integer.class, classId);
         boolean isPrimary = (existing == null || existing == 0);
@@ -65,8 +62,6 @@ public class ClassSubjectRepository {
             sessionMinutes, sessionsPerWeek, stageNo, teacherId, isPrimary,
             Timestamp.from(Instant.now()));
 
-        // Nếu đây là môn học chính (primary), đồng bộ school_class.subject_id để ScheduleService có thể
-        // xác định eligible teachers theo D-06 (teacher_subject.status='APPROVED').
         if (isPrimary) {
             jdbc.update("UPDATE school_class SET subject_id=? WHERE id=?", subjectId, classId);
         }
@@ -78,7 +73,6 @@ public class ClassSubjectRepository {
                                               Integer plannedSessions, Integer sessionMinutes,
                                               Integer sessionsPerWeek, Integer stageNo,
                                               String teacherId) {
-        // ensure exists
         getSubject(classId, subjectId);
         jdbc.update("""
             UPDATE class_subject SET
@@ -95,12 +89,20 @@ public class ClassSubjectRepository {
     }
 
     /**
-     * Áp chương trình: chỉ THÊM môn còn thiếu (bỏ qua môn đã có), không xoá môn MANUAL.
-     * Môn đầu tiên của lớp vẫn được đánh dấu chính và đồng bộ school_class.subject_id.
-     * Trả về số dòng đã thêm.
+     * Áp chương trình: chỉ THÊM môn còn thiếu (bỏ qua môn đã có), không xoá môn MANUAL,
+     * sao chép snapshot học kỳ + tín chỉ + 5 cột giờ và đồng bộ Khoa quản lý sang school_class nếu lớp chưa gán Khoa.
      */
     public int applyCurriculum(String classId, String curriculumId,
                                List<com.mems.dto.CurriculumSubjectResponse> curriculumSubjects) {
+        List<String> curFaculties = jdbc.queryForList(
+            "SELECT faculty_department_id FROM curriculum WHERE id=? AND faculty_department_id IS NOT NULL",
+            String.class, curriculumId);
+        if (!curFaculties.isEmpty() && curFaculties.get(0) != null) {
+            jdbc.update(
+                "UPDATE school_class SET faculty_department_id=? WHERE id=? AND faculty_department_id IS NULL",
+                curFaculties.get(0), classId);
+        }
+
         Integer existing = jdbc.queryForObject(
             "SELECT COUNT(*) FROM class_subject WHERE class_id=?", Integer.class, classId);
         boolean primaryAssigned = existing != null && existing > 0;
@@ -114,15 +116,21 @@ public class ClassSubjectRepository {
 
             boolean isPrimary = !primaryAssigned;
             int sessionsPerWeek = cs.sessionsPerWeek() != null ? cs.sessionsPerWeek() : 2;
-            int stageNo = cs.stageNo() > 0 ? cs.stageNo() : Math.max(1, cs.sequenceNo());
+            int stageNo = cs.stageNo() > 0 ? cs.stageNo() : 1;
+            int semesterNo = cs.semesterNo() > 0 ? cs.semesterNo() : 1;
             jdbc.update("""
                 INSERT INTO class_subject(class_id, subject_id, source, curriculum_id,
                                           required_sessions, planned_sessions, session_minutes,
-                                          sessions_per_week, stage_no, teacher_id, is_primary,
-                                          status, created_at)
-                VALUES (?, ?, 'CURRICULUM', ?, ?, ?, ?, ?, ?, NULL, ?, 'PLANNED', ?)
-                """, classId, cs.subjectId(), curriculumId, cs.requiredSessions(),
-                cs.requiredSessions(), cs.sessionMinutes(), sessionsPerWeek, stageNo,
+                                          sessions_per_week, stage_no, semester_no,
+                                          credits, knowledge_block, total_hours, theory_hours,
+                                          practice_hours, enterprise_hours, exam_hours,
+                                          teacher_id, is_primary, status, created_at)
+                VALUES (?, ?, 'CURRICULUM', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 'PLANNED', ?)
+                """, classId, cs.subjectId(), curriculumId,
+                cs.requiredSessions(), cs.requiredSessions(), cs.sessionMinutes(),
+                sessionsPerWeek, stageNo, semesterNo,
+                cs.credits(), cs.knowledgeBlock(), cs.totalHours(), cs.theoryHours(),
+                cs.practiceHours(), cs.enterpriseHours(), cs.examHours(),
                 isPrimary, now);
             if (isPrimary) {
                 primaryAssigned = true;
@@ -135,7 +143,6 @@ public class ClassSubjectRepository {
     }
 
     public void removeSubject(String classId, String subjectId) {
-        // Check exists
         ClassSubjectResponse cs = getSubject(classId, subjectId);
         if (cs.isPrimary()) throw new AppException(ErrorCode.CLASS_SUBJECT_PRIMARY_DELETE);
         jdbc.update("DELETE FROM class_subject WHERE class_id=? AND subject_id=?", classId, subjectId);
@@ -163,13 +170,24 @@ public class ClassSubjectRepository {
             getIntOrNull(rs, "required_sessions"), getIntOrNull(rs, "planned_sessions"),
             getIntOrNull(rs, "session_minutes"),
             getIntOrNull(rs, "sessions_per_week"), getIntOrNull(rs, "stage_no"),
+            Math.max(1, rs.getInt("semester_no")),
+            getDoubleOrNull(rs, "credits"), rs.getString("knowledge_block"),
+            getDoubleOrNull(rs, "total_hours"), getDoubleOrNull(rs, "theory_hours"),
+            getDoubleOrNull(rs, "practice_hours"), getDoubleOrNull(rs, "enterprise_hours"),
+            getDoubleOrNull(rs, "exam_hours"),
             rs.getString("category_id"), rs.getString("room_requirement"),
             rs.getString("teacher_id"), rs.getString("teacher_name"),
-            rs.getBoolean("is_primary"), rs.getString("status"));
+            rs.getBoolean("is_primary"), rs.getString("status"),
+            rs.getInt("executed_sessions"), rs.getString("evaluation_status"));
     }
 
     private Integer getIntOrNull(ResultSet rs, String col) throws SQLException {
         int v = rs.getInt(col);
+        return rs.wasNull() ? null : v;
+    }
+
+    private Double getDoubleOrNull(ResultSet rs, String col) throws SQLException {
+        double v = rs.getDouble(col);
         return rs.wasNull() ? null : v;
     }
 }
