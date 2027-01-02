@@ -26,4 +26,12 @@ public class InternalFacilityScheduleController {
         return Map.of("busyTeacherIds",
             schedules.busyTeacherIds(request.orgId(), at, request.teacherIds()));
     }
+
+    @GetMapping("/class-semester-summary")
+    public Map<String, ScheduleService.SubjectSessionSummary> classSemesterSummary(
+        @RequestParam String orgId,
+        @RequestParam String classId
+    ) {
+        return schedules.classSemesterSummary(orgId, classId);
+    }
 }

@@ -21,7 +21,9 @@ import { Field, Input, Textarea } from '@/components/ui/input'
 import { PageHeader } from '@/components/ui/page-header'
 import { SearchInput } from '@/components/ui/search-input'
 import { ErrorState } from '@/components/ui/states'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PageContainer } from '@/components/layout/page-container'
+import { PermissionPackagesSection } from '@/features/organization/components/permission-packages-section'
 import { usePermission } from '@/features/auth/hooks'
 import {
   useAvailablePermissions,
@@ -340,48 +342,60 @@ export function PositionsPage() {
         }
       />
 
-      {positions.isError ? (
-        <ErrorState
-          className="mt-6"
-          title="Không tải được chức danh"
-          description={ApiError.from(positions.error).message}
-          onRetry={() => void positions.refetch()}
-        />
-      ) : (
-        <div className="mt-5 overflow-hidden rounded-lg border border-line bg-surface shadow-xs">
-          <TableToolbar
-            actions={
-              <span className="text-xs text-ink-400">{rows.length} chức danh</span>
-            }
-          >
-            <SearchInput
-              value={search}
-              onValueChange={setSearch}
-              placeholder="Tìm theo tên hoặc mã quyền…"
-              aria-label="Tìm chức danh"
+      <Tabs defaultValue="positions" className="mt-5">
+        <TabsList>
+          <TabsTrigger value="positions">Chức vụ</TabsTrigger>
+          <TabsTrigger value="packages">Gói quyền linh hoạt</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="positions" className="mt-4">
+          {positions.isError ? (
+            <ErrorState
+              title="Không tải được chức danh"
+              description={ApiError.from(positions.error).message}
+              onRetry={() => void positions.refetch()}
             />
-          </TableToolbar>
-          <DataTable
-            columns={columns}
-            data={rows}
-            rowKey={(row) => row.id}
-            isLoading={positions.isLoading}
-            initialPageSize={10}
-            empty={
-              <EmptyState
-                icon={<KeyRound className="size-5" aria-hidden="true" />}
-                title="Chưa có chức danh"
-                description="Tạo chức danh để gán quyền cho nhân sự theo phạm vi tổ chức hoặc phòng ban."
-                action={
-                  canManage
-                    ? { label: 'Tạo chức danh', onClick: openCreate }
-                    : undefined
+          ) : (
+            <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-xs">
+              <TableToolbar
+                actions={
+                  <span className="text-xs text-ink-400">{rows.length} chức danh</span>
+                }
+              >
+                <SearchInput
+                  value={search}
+                  onValueChange={setSearch}
+                  placeholder="Tìm theo tên hoặc mã quyền…"
+                  aria-label="Tìm chức danh"
+                />
+              </TableToolbar>
+              <DataTable
+                columns={columns}
+                data={rows}
+                rowKey={(row) => row.id}
+                isLoading={positions.isLoading}
+                initialPageSize={10}
+                empty={
+                  <EmptyState
+                    icon={<KeyRound className="size-5" aria-hidden="true" />}
+                    title="Chưa có chức danh"
+                    description="Tạo chức danh để gán quyền cho nhân sự theo phạm vi tổ chức hoặc phòng ban."
+                    action={
+                      canManage
+                        ? { label: 'Tạo chức danh', onClick: openCreate }
+                        : undefined
+                    }
+                  />
                 }
               />
-            }
-          />
-        </div>
-      )}
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="packages" className="mt-4">
+          <PermissionPackagesSection />
+        </TabsContent>
+      </Tabs>
 
       <Dialog
         open={formOpen}
@@ -644,8 +658,8 @@ export function PositionsPage() {
                   {cloneResult.droppedBundles.length} gói quyền ngoài module đích.
                 </p>
                 {cloneResult.removedPermissions.length ? (
-                  <p className="mt-1 font-mono text-2xs">
-                    {cloneResult.removedPermissions.join(', ')}
+                  <p className="mt-1 text-2xs">
+                    {cloneResult.removedPermissions.map((code) => permissionLabel(code)).join(', ')}
                   </p>
                 ) : null}
               </Alert>

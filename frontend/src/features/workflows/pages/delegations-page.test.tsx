@@ -94,7 +94,7 @@ describe('DelegationsPage — uỷ quyền', () => {
 
     renderPage(<DelegationsPage />)
 
-    expect(await screen.findByText('employee.approve_resignation')).toBeInTheDocument()
+    expect(await screen.findByText('Duyệt nghỉ việc')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Tạo uỷ quyền' }))
     const dialog = await screen.findByRole('dialog')

@@ -14,6 +14,7 @@ import type {
   ScheduleDraftPatch,
   ScheduleDraftRequest,
   ScheduleDraftSummary,
+  ManualDraftItemRequest,
   ScheduleInput,
   ScheduleSession,
   ScheduleTimeSlot,
@@ -159,6 +160,18 @@ export const scheduleDraftsApi = {
     return data
   },
 
+  async addManualItem(
+    departmentId: string,
+    draftId: string,
+    input: ManualDraftItemRequest,
+  ): Promise<ScheduleDraftDetail> {
+    const { data } = await api.post<ScheduleDraftDetail>(
+      `/api/departments/${departmentId}/schedules/drafts/${draftId}/items/manual`,
+      input,
+    )
+    return data
+  },
+
   /** 409 là kết quả nghiệp vụ (rollback toàn bộ) — trả về danh sách buổi lỗi thay vì ném lỗi. */
   async confirm(departmentId: string, draftId: string): Promise<ScheduleDraftConfirmResult> {
     const response = await api.post<ScheduleDraftConfirmResult>(
@@ -171,6 +184,62 @@ export const scheduleDraftsApi = {
 
   async discard(departmentId: string, draftId: string): Promise<void> {
     await api.delete(`/api/departments/${departmentId}/schedules/drafts/${draftId}`)
+  },
+
+  async submit(departmentId: string, draftId: string, note?: string): Promise<ScheduleDraftDetail> {
+    const { data } = await api.post<ScheduleDraftDetail>(
+      `/api/departments/${departmentId}/schedules/drafts/${draftId}/submit`,
+      { note },
+    )
+    return data
+  },
+
+  async approve(departmentId: string, draftId: string, note?: string): Promise<ScheduleDraftDetail> {
+    const { data } = await api.post<ScheduleDraftDetail>(
+      `/api/departments/${departmentId}/schedules/drafts/${draftId}/approve`,
+      { note },
+    )
+    return data
+  },
+
+  async requestRevision(
+    departmentId: string,
+    draftId: string,
+    note?: string,
+    itemIds?: string[],
+  ): Promise<ScheduleDraftDetail> {
+    const { data } = await api.post<ScheduleDraftDetail>(
+      `/api/departments/${departmentId}/schedules/drafts/${draftId}/request-revision`,
+      { note, itemIds },
+    )
+    return data
+  },
+
+  async reject(departmentId: string, draftId: string, note?: string): Promise<ScheduleDraftDetail> {
+    const { data } = await api.post<ScheduleDraftDetail>(
+      `/api/departments/${departmentId}/schedules/drafts/${draftId}/reject`,
+      { note },
+    )
+    return data
+  },
+
+  async publish(departmentId: string, draftId: string): Promise<ScheduleDraftConfirmResult> {
+    const response = await api.post<ScheduleDraftConfirmResult>(
+      `/api/departments/${departmentId}/schedules/drafts/${draftId}/publish`,
+      undefined,
+      { validateStatus: (status) => status === 200 || status === 409 },
+    )
+    return response.data
+  },
+
+  async facultyDrafts(
+    facultyDepartmentId?: string,
+    status?: string,
+  ): Promise<ScheduleDraftSummary[]> {
+    const { data } = await api.get<ScheduleDraftSummary[]>('/api/schedules/faculty-drafts', {
+      params: { facultyDepartmentId, status },
+    })
+    return data
   },
 }
 

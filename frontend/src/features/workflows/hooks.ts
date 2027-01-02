@@ -7,12 +7,14 @@ import {
   approvalInboxApi,
   delegationsApi,
   effectivePermissionsApi,
+  permissionPackagesApi,
   permissionsApi,
   resignationsApi,
   transferWorkflowApi,
 } from '@/features/workflows/api'
 import type {
   DelegationInput,
+  PermissionPackageInput,
   ResignationStatus,
   TransferDecisionInput,
   TransferStepCode,
@@ -246,6 +248,48 @@ export function usePermissionBundles() {
     queryFn: () => permissionsApi.bundles(),
     staleTime: 10 * 60_000,
   })
+}
+
+export function usePermissionPackages(params?: {
+  q?: string
+  scopeType?: string
+  activeOnly?: boolean
+}) {
+  return useQuery({
+    queryKey: ['permissions', 'packages', params ?? {}],
+    queryFn: () => permissionPackagesApi.list(params),
+    staleTime: 30_000,
+  })
+}
+
+export function usePermissionPackageMutations() {
+  const queryClient = useQueryClient()
+  const invalidate = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['permissions', 'packages'] })
+    await queryClient.invalidateQueries({ queryKey: ['permissions', 'bundles'] })
+    await queryClient.invalidateQueries({ queryKey: ['positions'] })
+  }
+  return {
+    create: useMutation({
+      mutationFn: (input: PermissionPackageInput) => permissionPackagesApi.create(input),
+      onSuccess: invalidate,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, input }: { id: string; input: PermissionPackageInput }) =>
+        permissionPackagesApi.update(id, input),
+      onSuccess: invalidate,
+    }),
+    clone: useMutation({
+      mutationFn: ({ id, name }: { id: string; name?: string }) =>
+        permissionPackagesApi.clone(id, name),
+      onSuccess: invalidate,
+    }),
+    setStatus: useMutation({
+      mutationFn: ({ id, active }: { id: string; active: boolean }) =>
+        permissionPackagesApi.setStatus(id, active),
+      onSuccess: invalidate,
+    }),
+  }
 }
 
 export function useEffectivePermissionsMe() {

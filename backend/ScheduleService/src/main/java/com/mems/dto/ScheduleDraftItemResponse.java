@@ -14,7 +14,7 @@ public record ScheduleDraftItemResponse(
     String teacherId, String teacherName, String roomId, String roomCode,
     Instant startTime, Instant endTime, LocalDate date, List<Integer> periods,
     int weekNo, boolean exception, String exceptionType, String exceptionReason,
-    boolean manualEdit
+    boolean manualEdit, String reviewNote, boolean revisionRequested
 ) {
     public ScheduleDraftItemResponse(
         String id, String classId, String subjectId, String subjectName,
@@ -25,6 +25,19 @@ public record ScheduleDraftItemResponse(
     ) {
         this(id, classId, null, null, subjectId, subjectName, teacherId, teacherName,
             roomId, roomCode, startTime, endTime, date, periods, weekNo, exception,
-            exceptionType, exceptionReason, manualEdit);
+            exceptionType, exceptionReason, manualEdit, null, false);
+    }
+
+    public ScheduleDraftItemResponse(
+        String id, String classId, String classCode, String className,
+        String subjectId, String subjectName,
+        String teacherId, String teacherName, String roomId, String roomCode,
+        Instant startTime, Instant endTime, LocalDate date, List<Integer> periods,
+        int weekNo, boolean exception, String exceptionType, String exceptionReason,
+        boolean manualEdit
+    ) {
+        this(id, classId, classCode, className, subjectId, subjectName, teacherId, teacherName,
+            roomId, roomCode, startTime, endTime, date, periods, weekNo, exception,
+            exceptionType, exceptionReason, manualEdit, null, false);
     }
 }

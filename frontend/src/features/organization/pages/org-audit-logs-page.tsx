@@ -3,6 +3,7 @@ import { Eye, ScrollText, Search } from 'lucide-react'
 import { useState } from 'react'
 
 import { PageContainer } from '@/components/layout/page-container'
+import { permissionLabel } from '@/lib/permissions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DataTable, TableToolbar, type DataColumn } from '@/components/ui/data-table'
@@ -223,7 +224,11 @@ function formatReadableValue(val: unknown): string {
   if (val == null || val === '') return 'Không có'
   if (typeof val === 'boolean') return val ? 'Có' : 'Không'
   if (Array.isArray(val)) {
-    return val.length === 0 ? 'Trống' : `${val.length} mục`
+    if (val.length === 0) return 'Trống'
+    if (val.every((item) => typeof item === 'string')) {
+      return val.map((item) => permissionLabel(item)).join(', ')
+    }
+    return `${val.length} mục`
   }
   const str = String(val)
   return VALUE_LABELS[str] ?? str

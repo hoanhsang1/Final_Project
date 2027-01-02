@@ -11,9 +11,11 @@ import com.mems.dto.ScheduleRequest;
 import com.mems.dto.ScheduleResponse;
 import com.mems.exception.AppException;
 import com.mems.exception.ErrorCode;
+import com.mems.repository.ScheduleResourceReservationRepository;
 import com.mems.schedule.ScheduleRules;
 import com.mems.scheduling.ExistingSession;
 import com.mems.scheduling.SolverOptions;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -47,12 +49,20 @@ public class ScheduleService {
     private final JdbcTemplate jdbc;
     private final PeopleClient people;
     private final FacilityClient facility;
+    private ScheduleResourceReservationRepository reservations;
 
     public ScheduleService(JdbcTemplate jdbc, PeopleClient people, FacilityClient facility) {
         this.jdbc = jdbc;
         this.people = people;
         this.facility = facility;
     }
+
+    @Autowired
+    public void setReservations(ScheduleResourceReservationRepository reservations) {
+        this.reservations = reservations;
+    }
+
+    public record SubjectSessionSummary(int scheduledSessions, int executedSessions, int remainingScheduledSessions) {}
 
     // --------------------------------------------------------------- queries
 
@@ -381,6 +391,10 @@ public class ScheduleService {
             throw new AppException(ErrorCode.ROOM_TYPE_MISMATCH,
                 "This subject requires a computer room");
         }
+        if ("THEORY".equalsIgnoreCase(requiredRoomType) && room.isComputerRoom()) {
+            throw new AppException(ErrorCode.ROOM_TYPE_MISMATCH,
+                "Môn lý thuyết không xếp vào phòng máy tính");
+        }
     }
 
     private boolean requiresComputerRoom(String requiredRoomType) {
@@ -452,12 +466,27 @@ public class ScheduleService {
 
     void assertNoConflicts(String orgId, String teacherId, String roomId, String classId,
                            Instant start, Instant end, String excludeId) {
+        assertNoConflicts(orgId, teacherId, roomId, classId, start, end, excludeId, null);
+    }
+
+    void assertNoConflicts(String orgId, String teacherId, String roomId, String classId,
+                           Instant start, Instant end, String excludeId, String excludeDraftId) {
         if (countConflicts(orgId, "s.teacher_id", teacherId, start, end, excludeId) > 0) {
             throw new AppException(ErrorCode.TEACHER_SCHEDULE_CONFLICT);
+        }
+        if (reservations != null && teacherId != null && !teacherId.isBlank()
+            && reservations.hasActiveReservationConflict(orgId, "TEACHER", teacherId, start, end, excludeDraftId)) {
+            throw new AppException(ErrorCode.TEACHER_SCHEDULE_CONFLICT,
+                "Giáo viên đang được giữ chỗ trong một bản nháp lịch chờ duyệt khác");
         }
         if (roomId != null && !roomId.isBlank()
             && countConflicts(orgId, "s.room_id", roomId, start, end, excludeId) > 0) {
             throw new AppException(ErrorCode.ROOM_SCHEDULE_CONFLICT);
+        }
+        if (reservations != null && roomId != null && !roomId.isBlank()
+            && reservations.hasActiveReservationConflict(orgId, "ROOM", roomId, start, end, excludeDraftId)) {
+            throw new AppException(ErrorCode.ROOM_SCHEDULE_CONFLICT,
+                "Phòng học đang được giữ chỗ trong một bản nháp lịch chờ duyệt khác");
         }
         if (countConflicts(orgId, "s.class_id", classId, start, end, excludeId) > 0) {
             throw new AppException(ErrorCode.CLASS_SCHEDULE_CONFLICT);
@@ -647,6 +676,27 @@ public class ScheduleService {
             )
             ORDER BY s.teacher_id
             """, String.class, args.toArray());
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Map<String, SubjectSessionSummary> classSemesterSummary(String orgId, String classId) {
+        java.util.Map<String, SubjectSessionSummary> result = new java.util.LinkedHashMap<>();
+        jdbc.query("""
+            SELECT s.subject_id,
+                   COUNT(*) AS scheduled_cnt,
+                   SUM(CASE WHEN s.status='completed' THEN 1 ELSE 0 END) AS executed_cnt,
+                   SUM(CASE WHEN s.status='scheduled' THEN 1 ELSE 0 END) AS remaining_cnt
+            FROM session s JOIN `class` c ON c.id=s.class_id
+            WHERE c.org_id=? AND s.class_id=? AND s.deleted_at IS NULL
+              AND s.status<>'cancelled' AND s.subject_id IS NOT NULL
+            GROUP BY s.subject_id
+            """, rs -> {
+            result.put(rs.getString("subject_id"), new SubjectSessionSummary(
+                rs.getInt("scheduled_cnt"),
+                rs.getInt("executed_cnt"),
+                rs.getInt("remaining_cnt")));
+        }, orgId, classId);
+        return result;
     }
 
 }

@@ -66,7 +66,7 @@ export function PositionPicker({
                       ) : null}
                       {position.bundleCodes.length > 0 ? (
                         <Badge tone="neutral" size="sm">
-                          {position.bundleCodes.length} bundle
+                          {position.bundleCodes.length} gói quyền
                         </Badge>
                       ) : null}
                     </span>

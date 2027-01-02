@@ -19,9 +19,10 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * Dựng danh sách yêu cầu xếp lịch từ chương trình lớp: mỗi môn còn thiếu buổi
- * thành một {@link SessionRequirement} kèm cửa sổ ngày theo giai đoạn; môn/lớp
- * không xếp được ghi vào danh sách riêng với lý do. Một môn lỗi không làm hỏng cả lượt.
+ * Dựng danh sách yêu cầu xếp lịch từ chương trình lớp theo đúng học kỳ cần xếp:
+ * mỗi môn còn thiếu buổi tại trường thành một {@link SessionRequirement} kèm cửa sổ ngày
+ * theo giai đoạn; môn thực tập ngoài trường (OFF_CAMPUS / 0 buổi tại trường) được miễn xếp phòng;
+ * môn/lớp không xếp được ghi vào danh sách riêng với lý do.
  */
 @Service
 public class SchedulingRequirementBuilder {
@@ -40,6 +41,11 @@ public class SchedulingRequirementBuilder {
 
     public SchedulingRequirements build(String orgId, List<String> classIds, LocalDate dateFrom,
                                        LocalDate dateTo) {
+        return build(orgId, classIds, null, dateFrom, dateTo);
+    }
+
+    public SchedulingRequirements build(String orgId, List<String> classIds, Integer semesterNo,
+                                       LocalDate dateFrom, LocalDate dateTo) {
         List<SessionRequirement> requirements = new ArrayList<>();
         List<UnschedulableRequirement> unschedulable = new ArrayList<>();
         if (classIds == null || classIds.isEmpty()) {
@@ -47,12 +53,13 @@ public class SchedulingRequirementBuilder {
         }
         for (String classId : new LinkedHashSet<>(classIds)) {
             if (classId == null || classId.isBlank()) continue;
-            buildClass(orgId, classId, dateFrom, dateTo, requirements, unschedulable);
+            buildClass(orgId, classId, semesterNo, dateFrom, dateTo, requirements, unschedulable);
         }
         return new SchedulingRequirements(requirements, unschedulable);
     }
 
-    private void buildClass(String orgId, String classId, LocalDate dateFrom, LocalDate dateTo,
+    private void buildClass(String orgId, String classId, Integer semesterNo,
+                            LocalDate dateFrom, LocalDate dateTo,
                             List<SessionRequirement> requirements,
                             List<UnschedulableRequirement> unschedulable) {
         ClassInfo info = people.classInfo(orgId, classId);
@@ -67,10 +74,21 @@ public class SchedulingRequirementBuilder {
             return;
         }
 
-        List<ClassSubjectInfo> subjects = people.classSubjects(orgId, classId);
-        if (subjects == null || subjects.isEmpty()) {
+        List<ClassSubjectInfo> allSubjects = people.classSubjects(orgId, classId);
+        if (allSubjects == null || allSubjects.isEmpty()) {
             unschedulable.add(entry(info, null, "NO_SUBJECTS",
                 "Lớp chưa có môn học trong chương trình"));
+            return;
+        }
+
+        List<ClassSubjectInfo> subjects = (semesterNo != null && semesterNo > 0)
+            ? allSubjects.stream().filter(s -> s != null && s.resolvedSemesterNo() == semesterNo).toList()
+            : allSubjects;
+
+        if (subjects.isEmpty()) {
+            unschedulable.add(entry(info, null, "NO_SUBJECTS_IN_SEMESTER",
+                "Lớp " + (info.classCode() != null ? info.classCode() : info.name())
+                    + " chưa có môn học nào thuộc Học kỳ " + semesterNo));
             return;
         }
 
@@ -109,8 +127,7 @@ public class SchedulingRequirementBuilder {
         }
         if (accepted.isEmpty()) return;
 
-        LocalDate cursor = info.startDate() != null ? info.startDate()
-            : dateFrom != null ? dateFrom : LocalDate.now();
+        LocalDate cursor = resolveInitialCursor(info, dateFrom);
         Map<Integer, List<Accepted>> byStage = new TreeMap<>();
         accepted.forEach(a -> byStage
             .computeIfAbsent(stageNo(a.plan().subject()), key -> new ArrayList<>()).add(a));
@@ -131,7 +148,16 @@ public class SchedulingRequirementBuilder {
         }
     }
 
-    /** Trả `null` khi môn đã đủ buổi; trả plan khi còn phải xếp; ghi lý do khi môn lỗi. */
+    private LocalDate resolveInitialCursor(ClassInfo info, LocalDate dateFrom) {
+        if (dateFrom != null && info.startDate() != null) {
+            return dateFrom.isAfter(info.startDate()) ? dateFrom : info.startDate();
+        }
+        if (info.startDate() != null) return info.startDate();
+        if (dateFrom != null) return dateFrom;
+        return LocalDate.now();
+    }
+
+    /** Trả `null` khi môn đã đủ buổi hoặc miễn xếp phòng (OFF_CAMPUS); trả plan khi còn phải xếp; ghi lý do khi môn lỗi. */
     private SubjectPlan planSubject(String orgId, ClassInfo info, ClassSubjectInfo subject,
                                     LocalDate dateFrom, LocalDate dateTo,
                                     List<UnschedulableRequirement> unschedulable) {
@@ -139,7 +165,11 @@ public class SchedulingRequirementBuilder {
             unschedulable.add(entry(info, subject, "SUBJECT_INVALID", "Môn học thiếu subjectId"));
             return null;
         }
-        if (subject.categoryId() == null || subject.categoryId().isBlank()) {
+        if (subject.isOffCampusExempt()) {
+            return null;
+        }
+        boolean isGeneralSubject = "GENERAL".equalsIgnoreCase(subject.knowledgeBlock());
+        if (!isGeneralSubject && (subject.categoryId() == null || subject.categoryId().isBlank())) {
             unschedulable.add(entry(info, subject, "SUBJECT_CATEGORY_MISSING",
                 "Môn " + subjectName(subject) + " chưa được gán danh mục môn học"));
             return null;
@@ -167,10 +197,6 @@ public class SchedulingRequirementBuilder {
         return new SubjectPlan(subject, needed, perWeek, assigned);
     }
 
-    /**
-     * Số buổi kế hoạch của môn: ưu tiên planned, rồi required (không vượt tổng của môn),
-     * cuối cùng suy ra từ cửa sổ ngày của lượt xếp/lớp để xếp vừa đủ tuần × số buổi mỗi tuần.
-     */
     private int plannedSessions(ClassSubjectInfo subject, ClassInfo info,
                                 LocalDate dateFrom, LocalDate dateTo, int perWeek) {
         if (subject.plannedSessions() != null && subject.plannedSessions() > 0) {

@@ -6,6 +6,7 @@ import type {
   EffectivePermissions,
   PermissionBundle,
   PermissionDefinition,
+  PermissionPackageInput,
   ResignationRequest,
   TransferDecisionInput,
   TransferRequest,
@@ -181,6 +182,37 @@ export const permissionsApi = {
     const { data } = await api.get<PermissionDefinition[]>(
       `/departments/${departmentId}/available-permissions`,
     )
+    return data
+  },
+}
+
+export const permissionPackagesApi = {
+  async list(params?: { q?: string; scopeType?: string; activeOnly?: boolean }): Promise<PermissionBundle[]> {
+    const { data } = await api.get<PermissionBundle[]>('/api/v1/permission-packages', { params })
+    return data
+  },
+
+  async create(input: PermissionPackageInput): Promise<PermissionBundle> {
+    const { data } = await api.post<PermissionBundle>('/api/v1/permission-packages', input)
+    return data
+  },
+
+  async update(id: string, input: PermissionPackageInput): Promise<PermissionBundle> {
+    const { data } = await api.put<PermissionBundle>(`/api/v1/permission-packages/${id}`, input)
+    return data
+  },
+
+  async clone(id: string, name?: string): Promise<PermissionBundle> {
+    const { data } = await api.post<PermissionBundle>(`/api/v1/permission-packages/${id}/clone`, {
+      name,
+    })
+    return data
+  },
+
+  async setStatus(id: string, active: boolean): Promise<PermissionBundle> {
+    const { data } = await api.patch<PermissionBundle>(`/api/v1/permission-packages/${id}/status`, {
+      active,
+    })
     return data
   },
 }

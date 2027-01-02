@@ -198,6 +198,65 @@ class SchedulingRequirementBuilderTest {
         assertThat(result.requirements().get(0).sessionsNeeded()).isEqualTo(6);
     }
 
+    @Test
+    @DisplayName("TC-BUILD-009: lọc đúng môn thuộc Học kỳ yêu cầu và lấy mốc ngày từ dateFrom ở HK2..HK4")
+    void filtersBySemesterAndStartsWindowAtSemesterDateFrom() {
+        // Lớp nhập học từ 01/09/2026, nay xếp lịch cho Học kỳ 2 bắt đầu 01/02/2027
+        when(people.classInfo(ORG, CLASS_ID)).thenReturn(classInfo("DANG_HOC", "NONE",
+            LocalDate.of(2026, 9, 1), LocalDate.of(2028, 6, 30)));
+        ClassSubjectInfo hk1General = new ClassSubjectInfo(CLASS_ID, "mh-01", "MH 01", "Pháp luật",
+            "CURRICULUM", "cur-1", 7, 7, 90, 1, 1, 1,
+            1.0, "GENERAL", 15.0, 9.0, 5.0, 0.0, 1.0,
+            null, "THEORY", "t-1", "GV Pháp luật", true, "COMPLETED");
+        ClassSubjectInfo hk2Csdl = new ClassSubjectInfo(CLASS_ID, "thud-03", "THUD 03", "Cơ sở dữ liệu",
+            "CURRICULUM", "cur-1", 29, 29, 90, 2, 1, 2,
+            3.0, "FOUNDATION", 60.0, 15.0, 42.0, 0.0, 3.0,
+            "cat-cntt", "COMPUTER", "t-2", "GV CSDL", false, "PLANNED");
+        ClassSubjectInfo hk4Intern = new ClassSubjectInfo(CLASS_ID, "thud-16", "THUD 16", "Thực tập tốt nghiệp",
+            "CURRICULUM", "cur-1", 0, 0, 90, 1, 1, 4,
+            8.0, "INTERNSHIP", 225.0, 0.0, 0.0, 220.0, 5.0,
+            "cat-cntt", "OFF_CAMPUS", null, null, false, "PLANNED");
+        when(people.classSubjects(ORG, CLASS_ID)).thenReturn(List.of(hk1General, hk2Csdl, hk4Intern));
+        when(scheduleService.countScheduledSessions(ORG, CLASS_ID, "thud-03", "Cơ sở dữ liệu")).thenReturn(0);
+
+        SchedulingRequirements result = builder.build(ORG, List.of(CLASS_ID), 2,
+            LocalDate.of(2027, 2, 1), LocalDate.of(2027, 5, 30));
+
+        assertThat(result.unschedulable()).isEmpty();
+        assertThat(result.requirements()).singleElement().satisfies(req -> {
+            assertThat(req.subjectId()).isEqualTo("thud-03");
+            assertThat(req.roomRequirement()).isEqualTo("COMPUTER");
+            assertThat(req.windowFrom()).isEqualTo(LocalDate.of(2027, 2, 1));
+            assertThat(req.sessionsNeeded()).isEqualTo(29);
+        });
+    }
+
+    @Test
+    @DisplayName("TC-BUILD-010: môn chung (GENERAL, categoryId=null) được xếp lịch và môn OFF_CAMPUS được miễn xếp phòng")
+    void supportsGeneralSubjectWithoutCategoryAndExemptsOffCampus() {
+        when(people.classInfo(ORG, CLASS_ID)).thenReturn(classInfo("DANG_HOC", "NONE",
+            LocalDate.of(2026, 9, 1), LocalDate.of(2028, 6, 30)));
+        ClassSubjectInfo generalLaw = new ClassSubjectInfo(CLASS_ID, "mh-02", "MH 02", "Pháp luật",
+            "CURRICULUM", "cur-1", 7, 7, 90, 1, 1, 1,
+            1.0, "GENERAL", 15.0, 9.0, 5.0, 0.0, 1.0,
+            null, "THEORY", "t-law", "GV Luật", true, "PLANNED");
+        ClassSubjectInfo offCampusPe = new ClassSubjectInfo(CLASS_ID, "mh-03", "MH 03", "Giáo dục thể chất",
+            "CURRICULUM", "cur-1", 0, 0, 90, 1, 1, 1,
+            1.0, "GENERAL", 30.0, 4.0, 24.0, 0.0, 2.0,
+            null, "OFF_CAMPUS", null, null, false, "PLANNED");
+        when(people.classSubjects(ORG, CLASS_ID)).thenReturn(List.of(generalLaw, offCampusPe));
+        when(scheduleService.countScheduledSessions(ORG, CLASS_ID, "mh-02", "Pháp luật")).thenReturn(0);
+
+        SchedulingRequirements result = builder.build(ORG, List.of(CLASS_ID), 1,
+            LocalDate.of(2026, 9, 1), LocalDate.of(2026, 12, 20));
+
+        assertThat(result.unschedulable()).isEmpty();
+        assertThat(result.requirements()).singleElement().satisfies(req -> {
+            assertThat(req.subjectId()).isEqualTo("mh-02");
+            assertThat(req.roomRequirement()).isEqualTo("THEORY");
+        });
+    }
+
     private ClassInfo classInfo(String status, String closeState, LocalDate start, LocalDate end) {
         return new ClassInfo(CLASS_ID, ORG, "C1", "Lớp 1", status, closeState,
             "homeroom-1", "GV chủ nhiệm", start, end, "sub-1", "Toán", 20);

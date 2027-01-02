@@ -92,15 +92,30 @@ public class SchoolClassService {
     public Map<String, Object> list(int page, int size, String q, String status, boolean selectable,
                                     Boolean needsReassignment, String departmentId,
                                     boolean hasSubjects, String categoryId) {
+        return list(page, size, q, status, selectable, needsReassignment, departmentId, hasSubjects, categoryId, null);
+    }
+
+    @Transactional
+    public Map<String, Object> list(int page, int size, String q, String status, boolean selectable,
+                                    Boolean needsReassignment, String departmentId,
+                                    boolean hasSubjects, String categoryId, String facultyDepartmentId) {
         String orgId = actor.orgId();
         moduleGuard.requireModuleReadable(orgId, "STUDENT_MANAGEMENT");
         classStatusService.refreshOrganization(orgId);
-        if (categoryId == null || categoryId.isBlank()) {
+        if ((categoryId == null || categoryId.isBlank())
+            && (facultyDepartmentId == null || facultyDepartmentId.isBlank())) {
             return repository.list(orgId, page, size, q, status, selectable, needsReassignment,
                 null, departmentViewScope(departmentId), hasSubjects);
         }
         return repository.list(orgId, page, size, q, status, selectable, needsReassignment,
-            null, departmentViewScope(departmentId), hasSubjects, categoryId);
+            null, departmentViewScope(departmentId), hasSubjects, categoryId, facultyDepartmentId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> listUnmappedFacultyClasses() {
+        String orgId = actor.orgId();
+        moduleGuard.requireModuleReadable(orgId, "STUDENT_MANAGEMENT");
+        return repository.listUnmappedFacultyClasses(orgId);
     }
 
     /** Lọc theo một phòng ban cụ thể nhưng không vượt quá phạm vi xem lớp của người dùng. */
@@ -145,12 +160,20 @@ public class SchoolClassService {
         var subject = subjectRepository.nullableActive(request.subjectId(), orgId);
 
         String id = UUID.randomUUID().toString();
-        SchoolClassResponse created = repository.create(
-            id, orgId, request.classCode().trim(), request.name().trim(),
-            request.academicYear() != null ? request.academicYear().trim() : null,
-            subject == null ? null : subject.id(),
-            request.startDate(), request.endDate(), null, actor.userId()
-        );
+        String facultyDeptId = request.facultyDepartmentId() != null && !request.facultyDepartmentId().isBlank()
+            ? request.facultyDepartmentId().trim() : null;
+        SchoolClassResponse created = facultyDeptId == null
+            ? repository.create(
+                id, orgId, request.classCode().trim(), request.name().trim(),
+                request.academicYear() != null ? request.academicYear().trim() : null,
+                subject == null ? null : subject.id(),
+                request.startDate(), request.endDate(), null, actor.userId())
+            : repository.create(
+                id, orgId, request.classCode().trim(), request.name().trim(),
+                request.academicYear() != null ? request.academicYear().trim() : null,
+                subject == null ? null : subject.id(),
+                facultyDeptId,
+                request.startDate(), request.endDate(), null, actor.userId());
 
         audit.record(orgId, actor.userId(), "CLASS_CREATED", id, created);
 
@@ -174,10 +197,13 @@ public class SchoolClassService {
         validateDates(request.startDate(), request.endDate());
         var subject = subjectRepository.nullableActive(request.subjectId(), orgId);
 
+        String facultyDeptId = request.facultyDepartmentId() != null && !request.facultyDepartmentId().isBlank()
+            ? request.facultyDepartmentId().trim() : null;
         int updated = repository.update(
             id, orgId, request.name().trim(),
             request.academicYear() != null ? request.academicYear().trim() : null,
             subject == null ? null : subject.id(),
+            facultyDeptId,
             request.startDate(), request.endDate(), request.version()
         );
         if (updated == 0) {

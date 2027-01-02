@@ -23,6 +23,7 @@ import { SearchInput } from '@/components/ui/search-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/ui/states'
+import { ClassSemesterSection } from '@/features/academic/components/class-semester-section'
 import { PageContainer } from '@/components/layout/page-container'
 import {
   useAssignableTeachers,
@@ -971,6 +972,11 @@ function ClassDetailDialog({
                 classId={schoolClass.id}
                 classStatus={schoolClass.status}
                 classVersion={schoolClass.version}
+              />
+
+              <ClassSemesterSection
+                classId={schoolClass.id}
+                semesterNo={schoolClass.currentSemesterNo ?? 1}
               />
 
               <section className="space-y-3">

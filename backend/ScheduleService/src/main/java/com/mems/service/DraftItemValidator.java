@@ -55,6 +55,12 @@ public class DraftItemValidator {
     public void validate(String orgId, String classId, String subjectId, String teacherId,
                          String roomId, Instant start, Instant end,
                          List<ItemRow> otherItems) {
+        validate(orgId, classId, subjectId, teacherId, roomId, start, end, otherItems, null);
+    }
+
+    public void validate(String orgId, String classId, String subjectId, String teacherId,
+                         String roomId, Instant start, Instant end,
+                         List<ItemRow> otherItems, String excludeDraftId) {
         if (start == null || end == null || !end.isAfter(start)) {
             throw new AppException(ErrorCode.INVALID_TIME_RANGE);
         }
@@ -108,7 +114,7 @@ public class DraftItemValidator {
         }
 
         scheduleService.validateRoom(orgId, info, roomId, roomRequirement(orgId, classId, subjectId));
-        scheduleService.assertNoConflicts(orgId, teacherId, roomId, classId, start, end, null);
+        scheduleService.assertNoConflicts(orgId, teacherId, roomId, classId, start, end, null, excludeDraftId);
         assertNoDraftConflict(otherItems, classId, subjectId, teacherId, roomId,
             start, end, date);
     }

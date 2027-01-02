@@ -9,7 +9,14 @@ public record AvailableRoomResponse(
     String name,
     int capacity,
     String roomType,
+    String building,
+    String floor,
     int totalSlots,
     int freeSlots,
     String availabilityStatus
-) {}
+) {
+    public AvailableRoomResponse(String id, String code, String name, int capacity,
+                                 String roomType, int totalSlots, int freeSlots, String availabilityStatus) {
+        this(id, code, name, capacity, roomType, null, null, totalSlots, freeSlots, availabilityStatus);
+    }
+}

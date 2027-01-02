@@ -60,7 +60,10 @@ public class SchoolClassRepository {
             rs.getString("cancel_state"),
             rs.getString("cancel_request_reason"),
             rs.getString("curriculum_id"),
-            rs.getString("curriculum_name")
+            rs.getString("curriculum_name"),
+            rs.getString("faculty_department_id"),
+            rs.getString("faculty_department_name"),
+            Math.max(1, rs.getInt("current_semester_no"))
         );
     }
 
@@ -91,6 +94,14 @@ public class SchoolClassRepository {
                                     boolean selectable, Boolean needsReassignment,
                                     String teacherId, Set<String> departmentIds,
                                     boolean hasSubjects, String categoryId) {
+        return list(orgId, page, size, q, status, selectable, needsReassignment,
+            teacherId, departmentIds, hasSubjects, categoryId, null);
+    }
+
+    public Map<String, Object> list(String orgId, int page, int size, String q, String status,
+                                    boolean selectable, Boolean needsReassignment,
+                                    String teacherId, Set<String> departmentIds,
+                                    boolean hasSubjects, String categoryId, String facultyDepartmentId) {
         if (page < 1) page = 1;
         if (size < 1) size = 20;
         if (size > 100) size = 100;
@@ -119,17 +130,29 @@ public class SchoolClassRepository {
 
         appendDepartmentFilter(where, params, departmentIds);
 
+        if (facultyDepartmentId != null && !facultyDepartmentId.isBlank()) {
+            // Lọc chính xác theo Khoa quản lý lớp (không dùng OR EXISTS qua môn học tránh lẫn lớp Khoa khác).
+            where.append(" AND c.faculty_department_id = ? ");
+            params.add(facultyDepartmentId.trim());
+        }
+
         if (hasSubjects) {
             // class_subject không có org_id trên schema thật; class_id đã thuộc lớp trong org.
             where.append(" AND EXISTS (SELECT 1 FROM class_subject csx "
                 + "WHERE csx.class_id = c.id) ");
         }
 
-        if (categoryId != null && !categoryId.isBlank()) {
+        if ((facultyDepartmentId == null || facultyDepartmentId.isBlank())
+            && categoryId != null && !categoryId.isBlank()) {
+            // Nếu lớp đã gán Khoa trực tiếp (faculty_department_id) thì lọc chính xác theo Khoa đó;
+            // nếu dữ liệu cũ chưa gán (NULL) thì chỉ đối chiếu theo môn chính (is_primary) hoặc subject_id,
+            // tuyệt đối không quét toàn bộ môn chung để tránh lẫn lớp Khoa khác.
             where.append(" AND ("
-                + "EXISTS (SELECT 1 FROM class_subject csc JOIN subject scs ON scs.id = csc.subject_id WHERE csc.class_id = c.id AND scs.category_id = ?) "
-                + "OR EXISTS (SELECT 1 FROM curriculum_subject curs JOIN subject sc2 ON sc2.id = curs.subject_id WHERE curs.curriculum_id = c.curriculum_id AND sc2.category_id = ?) "
+                + "(c.faculty_department_id IS NOT NULL AND c.faculty_department_id = ?) "
+                + "OR (c.faculty_department_id IS NULL AND ("
+                + "EXISTS (SELECT 1 FROM class_subject csc JOIN subject scs ON scs.id = csc.subject_id WHERE csc.class_id = c.id AND csc.is_primary = TRUE AND scs.category_id = ?) "
                 + "OR EXISTS (SELECT 1 FROM subject sc3 WHERE sc3.id = c.subject_id AND sc3.category_id = ?)"
+                + "))"
                 + ") ");
             params.add(categoryId);
             params.add(categoryId);
@@ -150,6 +173,8 @@ public class SchoolClassRepository {
         int offset = (page - 1) * size;
         String querySql = """
             SELECT c.id, c.org_id, c.class_code, c.name, c.academic_year,
+                   c.faculty_department_id, fd.name AS faculty_department_name,
+                   c.current_semester_no,
                    c.start_date, c.end_date, c.status,
                    c.teacher_id, c.close_state, c.version,
                    c.needs_reassignment, c.reassignment_reason,
@@ -160,12 +185,14 @@ public class SchoolClassRepository {
                    COUNT(cs.student_id) AS student_count,
                    c.created_by, c.created_at, c.updated_at
             FROM school_class c
+            LEFT JOIN department fd ON fd.id = c.faculty_department_id AND fd.org_id = c.org_id
             LEFT JOIN class_student cs ON cs.class_id = c.id AND cs.org_id = c.org_id
             LEFT JOIN staff_profile t ON t.user_id = c.teacher_id AND t.org_id = c.org_id
             LEFT JOIN subject sub ON sub.id = c.subject_id AND sub.org_id = c.org_id
             LEFT JOIN curriculum cur ON cur.id = c.curriculum_id AND cur.org_id = c.org_id
             """ + where + """
             GROUP BY c.id, c.org_id, c.class_code, c.name, c.academic_year,
+                     c.faculty_department_id, fd.name, c.current_semester_no,
                      c.start_date, c.end_date, c.status,
                      c.teacher_id, c.close_state, c.version,
                      c.needs_reassignment, c.reassignment_reason,
@@ -202,6 +229,8 @@ public class SchoolClassRepository {
 
         String sql = """
             SELECT c.id, c.org_id, c.class_code, c.name, c.academic_year,
+                   c.faculty_department_id, fd.name AS faculty_department_name,
+                   c.current_semester_no,
                    c.start_date, c.end_date, c.status,
                    c.teacher_id, c.close_state, c.version,
                    c.needs_reassignment, c.reassignment_reason,
@@ -221,12 +250,14 @@ public class SchoolClassRepository {
                     WHERE e.class_id = c.id AND e.org_id = c.org_id AND e.action = 'REJECTED'
                     ORDER BY e.created_at DESC, e.id DESC LIMIT 1) AS close_reject_reason
             FROM school_class c
+            LEFT JOIN department fd ON fd.id = c.faculty_department_id AND fd.org_id = c.org_id
             LEFT JOIN class_student cs ON cs.class_id = c.id AND cs.org_id = c.org_id
             LEFT JOIN staff_profile t ON t.user_id = c.teacher_id AND t.org_id = c.org_id
             LEFT JOIN subject sub ON sub.id = c.subject_id AND sub.org_id = c.org_id
             LEFT JOIN curriculum cur ON cur.id = c.curriculum_id AND cur.org_id = c.org_id
             WHERE c.id = ? AND c.org_id = ? AND c.deleted_at IS NULL
             GROUP BY c.id, c.org_id, c.class_code, c.name, c.academic_year,
+                     c.faculty_department_id, fd.name, c.current_semester_no,
                      c.start_date, c.end_date, c.status,
                      c.teacher_id, c.close_state, c.version,
                      c.needs_reassignment, c.reassignment_reason,
@@ -306,14 +337,21 @@ public class SchoolClassRepository {
                                       String academicYear, String subjectId,
                                       LocalDate startDate, LocalDate endDate,
                                       String status, String createdBy) {
+        return create(id, orgId, classCode, name, academicYear, subjectId, null, startDate, endDate, status, createdBy);
+    }
+
+    public SchoolClassResponse create(String id, String orgId, String classCode, String name,
+                                      String academicYear, String subjectId, String facultyDepartmentId,
+                                      LocalDate startDate, LocalDate endDate,
+                                      String status, String createdBy) {
         Instant now = Instant.now();
         jdbc.update(
             """
-            INSERT INTO school_class(id, org_id, class_code, name, academic_year, subject_id,
-                                     start_date, end_date, status, created_by, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO school_class(id, org_id, faculty_department_id, class_code, name, academic_year,
+                                     current_semester_no, subject_id, start_date, end_date, status, created_by, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
             """,
-            id, orgId, classCode, name, academicYear, subjectId,
+            id, orgId, facultyDepartmentId, classCode, name, academicYear, subjectId,
             startDate != null ? Date.valueOf(startDate) : null,
             endDate != null ? Date.valueOf(endDate) : null,
             normalizeStatus(status), createdBy, Timestamp.from(now)
@@ -323,18 +361,38 @@ public class SchoolClassRepository {
 
     public int update(String id, String orgId, String name, String academicYear, String subjectId,
                       LocalDate startDate, LocalDate endDate, long expectedVersion) {
+        return update(id, orgId, name, academicYear, subjectId, null, startDate, endDate, expectedVersion);
+    }
+
+    public int update(String id, String orgId, String name, String academicYear, String subjectId,
+                      String facultyDepartmentId,
+                      LocalDate startDate, LocalDate endDate, long expectedVersion) {
         return jdbc.update(
             """
             UPDATE school_class
-            SET name = ?, academic_year = ?, subject_id = ?, start_date = ?, end_date = ?,
+            SET name = ?, academic_year = ?, subject_id = ?,
+                faculty_department_id = COALESCE(?, faculty_department_id),
+                start_date = ?, end_date = ?,
                 version = version + 1, updated_at = ?
             WHERE id = ? AND org_id = ? AND deleted_at IS NULL AND version = ?
             """,
-            name, academicYear, subjectId,
+            name, academicYear, subjectId, facultyDepartmentId,
             startDate != null ? Date.valueOf(startDate) : null,
             endDate != null ? Date.valueOf(endDate) : null,
             Timestamp.from(Instant.now()), id, orgId, expectedVersion
         );
+    }
+
+    public List<Map<String, Object>> listUnmappedFacultyClasses(String orgId) {
+        return jdbc.queryForList("""
+            SELECT c.id, c.class_code AS classCode, c.name, c.academic_year AS academicYear,
+                   c.curriculum_id AS curriculumId, cur.name AS curriculumName,
+                   cur.faculty_department_id AS curriculumFacultyDepartmentId
+            FROM school_class c
+            LEFT JOIN curriculum cur ON cur.id = c.curriculum_id AND cur.org_id = c.org_id
+            WHERE c.org_id = ? AND c.deleted_at IS NULL AND c.faculty_department_id IS NULL
+            ORDER BY c.class_code ASC
+            """, orgId);
     }
 
     /** Đặt chương trình đào tạo áp dụng cho lớp và tăng version (optimistic lock). */

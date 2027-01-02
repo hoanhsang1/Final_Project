@@ -88,9 +88,15 @@ CREATE TABLE IF NOT EXISTS teacher_unavailable_time (
 );
 CREATE TABLE IF NOT EXISTS schedule_draft (
  id VARCHAR(36) PRIMARY KEY,org_id VARCHAR(36) NOT NULL,department_id VARCHAR(36) NOT NULL,
- status VARCHAR(16) NOT NULL DEFAULT 'DRAFT',params LONGTEXT NOT NULL,summary LONGTEXT,
- created_by VARCHAR(36),created_at TIMESTAMP NOT NULL,confirmed_at TIMESTAMP,updated_at TIMESTAMP,
- CHECK (status IN ('DRAFT','CONFIRMED','DISCARDED'))
+ faculty_department_id VARCHAR(36), semester_no INT NOT NULL DEFAULT 1,
+ status VARCHAR(40) NOT NULL DEFAULT 'DRAFT',params LONGTEXT NOT NULL,summary LONGTEXT,
+ review_note VARCHAR(1000),
+ created_by VARCHAR(36),submitted_by VARCHAR(36),submitted_at TIMESTAMP,
+ reviewed_by VARCHAR(36),reviewed_at TIMESTAMP,
+ published_by VARCHAR(36),published_at TIMESTAMP,
+ expires_at TIMESTAMP,reminder_sent_at TIMESTAMP,
+ created_at TIMESTAMP NOT NULL,confirmed_at TIMESTAMP,updated_at TIMESTAMP,
+ CHECK (status IN ('DRAFT','PENDING_FACULTY_REVIEW','REVISION_REQUIRED','FACULTY_APPROVED','PUBLISHED','CONFIRMED','REJECTED','DISCARDED','EXPIRED'))
 );
 CREATE TABLE IF NOT EXISTS schedule_draft_item (
  id VARCHAR(36) PRIMARY KEY,draft_id VARCHAR(36) NOT NULL,class_id VARCHAR(36) NOT NULL,
@@ -99,10 +105,27 @@ CREATE TABLE IF NOT EXISTS schedule_draft_item (
  start_time TIMESTAMP NOT NULL,end_time TIMESTAMP NOT NULL,week_no INT NOT NULL,
  is_exception BOOLEAN NOT NULL DEFAULT FALSE,exception_type VARCHAR(20),
  exception_reason VARCHAR(500),is_manual_edit BOOLEAN NOT NULL DEFAULT FALSE,
+ review_note VARCHAR(500),revision_requested BOOLEAN NOT NULL DEFAULT FALSE,
  CHECK (end_time > start_time),CHECK (week_no >= 1),
  CHECK (exception_type IS NULL OR exception_type IN ('ROOM_CHANGED','PERIOD_CHANGED','DAY_CHANGED'))
 );
 CREATE TABLE IF NOT EXISTS schedule_draft_unscheduled (
  id VARCHAR(36) PRIMARY KEY,draft_id VARCHAR(36) NOT NULL,class_id VARCHAR(36) NOT NULL,
  subject_id VARCHAR(36),session_no INT,reason VARCHAR(500) NOT NULL
+);
+CREATE TABLE IF NOT EXISTS schedule_draft_history (
+ id VARCHAR(36) PRIMARY KEY,org_id VARCHAR(36) NOT NULL,draft_id VARCHAR(36) NOT NULL,
+ from_status VARCHAR(40),to_status VARCHAR(40) NOT NULL,
+ actor_id VARCHAR(36) NOT NULL,actor_name VARCHAR(200),action VARCHAR(60) NOT NULL,
+ reason VARCHAR(500),note VARCHAR(1000),created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS schedule_resource_reservation (
+ id VARCHAR(36) PRIMARY KEY,org_id VARCHAR(36) NOT NULL,draft_id VARCHAR(36) NOT NULL,
+ draft_item_id VARCHAR(36) NOT NULL,resource_type VARCHAR(20) NOT NULL,resource_id VARCHAR(36) NOT NULL,
+ start_time TIMESTAMP NOT NULL,end_time TIMESTAMP NOT NULL,
+ status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',expires_at TIMESTAMP,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,released_at TIMESTAMP,
+ CHECK (resource_type IN ('TEACHER','ROOM')),
+ CHECK (status IN ('ACTIVE','RELEASED','CONVERTED')),
+ CHECK (end_time > start_time)
 );

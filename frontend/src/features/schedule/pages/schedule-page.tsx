@@ -288,6 +288,10 @@ export function SchedulePage() {
   const scope = useDepartmentScope()
   const departments = useDepartments({ enabled: !scope.isScoped })
   const faculties = useSubjectCategories()
+  const schedulingDepartments = useMemo(
+    () => (departments.data ?? []).filter((d) => d.modules.includes('SCHEDULE_MANAGEMENT')),
+    [departments.data],
+  )
   const [selectedFacultyId, setSelectedFacultyId] = useState('')
   const classes = useClasses({
     page: 1,
@@ -308,10 +312,10 @@ export function SchedulePage() {
   const [deleting, setDeleting] = useState<ScheduleSession | null>(null)
 
   useEffect(() => {
-    if (!scope.isScoped && !departmentId && departments.data?.length) {
-      setDepartmentId(departments.data[0]!.id)
+    if (!scope.isScoped && !departmentId && schedulingDepartments.length) {
+      setDepartmentId(schedulingDepartments[0]!.id)
     }
-  }, [scope.isScoped, departmentId, departments.data])
+  }, [scope.isScoped, departmentId, schedulingDepartments])
 
   const createDepartmentId = scope.isScoped ? scope.departmentId : departmentId || null
   const anchor = parseDateKey(anchorKey)
@@ -329,11 +333,11 @@ export function SchedulePage() {
   }, [anchorKey, filterClassId, filterRoomId])
 
   const weekDepartments = useMemo(() => {
-    if (!scope.isScoped) return (departments.data ?? []).map(({ id, name }) => ({ id, name }))
+    if (!scope.isScoped) return schedulingDepartments.map(({ id, name }) => ({ id, name }))
     if (!scope.departmentId) return []
     const found = (departments.data ?? []).find((department) => department.id === scope.departmentId)
     return [{ id: scope.departmentId, name: found?.name ?? 'Phòng ban của tôi' }]
-  }, [scope.isScoped, scope.departmentId, departments.data])
+  }, [scope.isScoped, scope.departmentId, departments.data, schedulingDepartments])
 
   const weekQueries = useSchedulesByDepartments(
     weekDepartments.map((department) => department.id),
@@ -682,35 +686,38 @@ export function SchedulePage() {
         </div>
 
         <TabsContent value="week" className="mt-3 space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {weekDepartments.map((department, index) => (
-              <div
-                key={department.id}
-                className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-2.5 py-1"
-              >
-                <Checkbox
-                  id={`week-dept-${department.id}`}
-                  checked={!hiddenDepartmentIds.includes(department.id)}
-                  onCheckedChange={(checked) => toggleDepartment(department.id, checked === true)}
-                />
-                <label
-                  htmlFor={`week-dept-${department.id}`}
-                  className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-ink-700"
-                >
-                  <span
-                    className={`size-2.5 rounded-full ${laneStyle(index).dot}`}
-                    aria-hidden="true"
-                  />
-                  {department.name}
-                </label>
-              </div>
-            ))}
-            {weekErrors.map((entry) => (
-              <Badge key={entry.name} tone="danger">
-                {entry.name}: {ApiError.from(entry.query.error).message}
-              </Badge>
-            ))}
-          </div>
+          {(weekDepartments.length > 1 || weekErrors.length > 0) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {weekDepartments.length > 1 &&
+                weekDepartments.map((department, index) => (
+                  <div
+                    key={department.id}
+                    className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-2.5 py-1"
+                  >
+                    <Checkbox
+                      id={`week-dept-${department.id}`}
+                      checked={!hiddenDepartmentIds.includes(department.id)}
+                      onCheckedChange={(checked) => toggleDepartment(department.id, checked === true)}
+                    />
+                    <label
+                      htmlFor={`week-dept-${department.id}`}
+                      className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-ink-700"
+                    >
+                      <span
+                        className={`size-2.5 rounded-full ${laneStyle(index).dot}`}
+                        aria-hidden="true"
+                      />
+                      {department.name}
+                    </label>
+                  </div>
+                ))}
+              {weekErrors.map((entry) => (
+                <Badge key={entry.name} tone="danger">
+                  {entry.name}: {ApiError.from(entry.query.error).message}
+                </Badge>
+              ))}
+            </div>
+          )}
 
           {weekFailed ? (
             <ErrorState
