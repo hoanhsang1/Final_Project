@@ -60,6 +60,8 @@ export interface NavItem {
   studentOnly?: boolean
   /** Ẩn với tài khoản chỉ có vai trò STUDENT (VD: Lớp giáo viên phụ trách /classes/me). */
   excludePureStudent?: boolean
+  /** Chỉ nhân sự nội bộ (OWNER / MANAGER / STAFF), ẩn với STUDENT và TEACHER. */
+  staffOnly?: boolean
   description?: string
 }
 
@@ -104,6 +106,14 @@ export function isPureStudent(session: Session | null | undefined): boolean {
   )
 }
 
+export function isOrgStaffRole(session: Session | null | undefined): boolean {
+  return Boolean(
+    session?.roles.some(
+      (role) => role === 'OWNER' || role === 'ORG_OWNER' || role === 'MANAGER' || role === 'STAFF',
+    ),
+  )
+}
+
 export function hasPermission(session: Session | null | undefined, code: string): boolean {
   if (!session) return false
   return isOwner(session) || session.permissions.includes(code)
@@ -138,6 +148,7 @@ export function canSeeItem(session: Session | null, item: NavItem): boolean {
   if (item.ownerOnly && !isOwner(session)) return false
   if (item.studentOnly && !isStudentRole(session)) return false
   if (item.excludePureStudent && isPureStudent(session)) return false
+  if (item.staffOnly && !isOrgStaffRole(session)) return false
   if (item.capability === 'approvals' && session.approvals?.any) return true
   if (item.modules?.length && !item.modules.some((code) => hasModule(session, code))) return false
   if (!item.permissions?.length) return true
@@ -156,6 +167,7 @@ const ACADEMIC_PREFIXES = [
   'student.view',
   'subject.',
   'curriculum.',
+  'teacher.',
   'schedule.',
   'facility.',
   'teacher.',
@@ -381,7 +393,13 @@ export const WORKSPACES: Workspace[] = [
             icon: UserRound,
             // PeopleService không gate API giáo viên bằng module nào; chỉ kiểm
             // quyền nhân sự (employee.* / class.assign_teacher / teacher.change_status).
-            permissions: [PERM.employeeView, PERM.teacherChangeStatus, PERM.classAssignTeacher],
+            permissions: [
+              PERM.employeeView,
+              PERM.teacherView,
+              PERM.teacherManage,
+              PERM.teacherChangeStatus,
+              PERM.classAssignTeacher,
+            ],
             status: 'ready',
           },
           {
@@ -617,6 +635,7 @@ export const WORKSPACES: Workspace[] = [
             label: 'Yêu cầu của tôi',
             to: '/ho-so/yeu-cau',
             icon: FileText,
+            staffOnly: true,
             status: 'ready',
           },
           {
@@ -672,6 +691,7 @@ export const WORKSPACES: Workspace[] = [
             label: 'Quyền được ủy quyền',
             to: '/uy-quyen',
             icon: FileBadge,
+            staffOnly: true,
             status: 'ready',
           },
         ],

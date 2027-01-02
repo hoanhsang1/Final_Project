@@ -338,7 +338,9 @@ export function AvailabilityApprovalTab() {
                   ) : (
                     weekly.map((item) => (
                       <TR key={item.id}>
-                        <TD className="font-mono text-xs">{item.teacherId.slice(0, 8)}…</TD>
+                        <TD className="text-sm font-medium text-ink-800">
+                          {(item as { teacherName?: string }).teacherName ?? 'Giáo viên'}
+                        </TD>
                         <TD>
                           {WEEKDAY_LABELS[item.weekday]} · Tiết {item.fromPeriod}–{item.toPeriod}
                         </TD>
@@ -400,7 +402,9 @@ export function AvailabilityApprovalTab() {
                   ) : (
                     adHoc.map((item) => (
                       <TR key={item.id}>
-                        <TD className="font-mono text-xs">{item.teacherId.slice(0, 8)}…</TD>
+                        <TD className="text-sm font-medium text-ink-800">
+                          {(item as { teacherName?: string }).teacherName ?? 'Giáo viên'}
+                        </TD>
                         <TD className="text-xs">
                           {formatDateTime(item.startAt)} → {formatDateTime(item.endAt)}
                         </TD>

@@ -4,7 +4,7 @@ import { Logo } from '@/components/brand/logo'
 import { ForbiddenState } from '@/components/ui/states'
 import { useAuthStatus, useSession } from '@/features/auth/hooks'
 import { canEnter, defaultRouteFor, hasModule } from '@/routes/access'
-import { isPureStudent, isStudentRole, moduleState, type WorkspaceId } from '@/lib/nav'
+import { isOrgStaffRole, isPureStudent, isStudentRole, moduleState, type WorkspaceId } from '@/lib/nav'
 
 /** Màn hình chờ khi đang khôi phục phiên từ token. */
 export function BootSplash() {
@@ -69,6 +69,7 @@ export function PermissionGuard({
   ownerOnly,
   studentOnly,
   excludePureStudent,
+  staffOnly,
   children,
 }: {
   permission?: string
@@ -76,6 +77,7 @@ export function PermissionGuard({
   ownerOnly?: boolean
   studentOnly?: boolean
   excludePureStudent?: boolean
+  staffOnly?: boolean
   children: React.ReactNode
 }) {
   const session = useSession()
@@ -88,6 +90,13 @@ export function PermissionGuard({
     )
   }
   if (excludePureStudent && isPureStudent(session)) {
+    return (
+      <div className="py-10">
+        <ForbiddenState />
+      </div>
+    )
+  }
+  if (staffOnly && !isOrgStaffRole(session)) {
     return (
       <div className="py-10">
         <ForbiddenState />

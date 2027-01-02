@@ -280,9 +280,7 @@ export function EmployeeDetailDrawer({
                       {effective.data.delegatedPermissions.length > 0
                         ? ` · ${effective.data.delegatedPermissions.length} quyền từ ủy quyền`
                         : ''}
-                      {effective.data.departmentId
-                        ? ` · phạm vi phòng ban ${effective.data.departmentId.slice(0, 8)}`
-                        : ''}
+                      {effective.data.departmentId ? ' · phạm vi phòng ban' : ''}
                       .
                     </p>
                   ) : null}

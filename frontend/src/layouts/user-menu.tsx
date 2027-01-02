@@ -6,7 +6,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
@@ -18,6 +17,7 @@ function roleLabel(roles: string[]): string {
   if (roles.includes('SUPER_ADMIN')) return 'Quản trị hệ thống'
   if (roles.some((role) => role === 'OWNER' || role === 'ORG_OWNER')) return 'Chủ tổ chức'
   if (roles.includes('MANAGER')) return 'Quản lý phòng ban'
+  if (roles.includes('TEACHER')) return 'Giáo viên'
   if (roles.includes('STUDENT')) return 'Sinh viên'
   return 'Nhân viên'
 }
@@ -28,11 +28,7 @@ export function UserMenu() {
   if (!session) return null
 
   const displayName = session.user.fullName ?? session.user.username
-  const organization = session.user.organizationName
-    ? session.user.organizationName
-    : session.user.organizationId
-      ? `Tổ chức · ${session.user.organizationId.slice(0, 8)}`
-      : 'Toàn hệ thống'
+  const organization = session.user.organizationName ?? 'Tổ chức hiện tại'
 
   return (
     <DropdownMenu>
@@ -97,10 +93,6 @@ export function UserMenu() {
           <LogOut aria-hidden="true" />
           {logout.isPending ? 'Đang đăng xuất…' : 'Đăng xuất'}
         </DropdownMenuItem>
-        <DropdownMenuLabel className="normal-case tracking-normal text-ink-400">
-          Quyền hiệu lực: {session.permissions.length} · Ủy quyền:{' '}
-          {session.delegatedPermissions.length}
-        </DropdownMenuLabel>
       </DropdownMenuContent>
     </DropdownMenu>
   )

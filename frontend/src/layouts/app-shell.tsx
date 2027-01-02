@@ -78,8 +78,7 @@ export function AppShell() {
         </main>
         <footer className="border-t border-line px-4 py-4 text-2xs text-ink-400 sm:px-6 lg:px-8">
           <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-2">
-            <span>© 2026 MEMS — Nền tảng quản lý giáo dục đa tổ chức</span>
-            <span>Giao diện lọc theo quyền hiệu lực; máy chủ luôn kiểm tra lại quyền thật.</span>
+            <span>© 2026 MEMS — Hệ thống quản lý giáo dục và cơ sở vật chất</span>
           </div>
         </footer>
       </div>

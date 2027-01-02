@@ -6,7 +6,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -103,10 +102,6 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
             </DropdownMenuItem>
           )
         })}
-        <DropdownMenuSeparator className="bg-sidebar-line" />
-        <p className="px-2.5 py-1.5 text-2xs leading-relaxed text-sidebar-muted">
-          Menu bên dưới được lọc theo quyền hiệu lực của bạn.
-        </p>
       </DropdownMenuContent>
     </DropdownMenu>
   )

@@ -26,6 +26,8 @@ export const PERM = {
   departmentManage: 'department.manage',
 
   // Đào tạo
+  teacherView: 'teacher.view',
+  teacherManage: 'teacher.manage',
   studentView: 'student.view',
   studentCreate: 'student.create',
   studentEdit: 'student.edit',
@@ -180,6 +182,8 @@ export const PERMISSION_GROUPS: { label: string; permissions: PermissionMeta[] }
   {
     label: 'Đào tạo',
     permissions: [
+      { code: PERM.teacherView, label: 'Xem danh sách và hồ sơ giáo viên', bundle: 'ACADEMIC_MANAGEMENT' },
+      { code: PERM.teacherManage, label: 'Tạo và cập nhật hồ sơ giáo viên', bundle: 'ACADEMIC_MANAGEMENT' },
       { code: PERM.studentView, label: 'Xem sinh viên', bundle: 'ACADEMIC_MANAGEMENT' },
       { code: PERM.studentCreate, label: 'Tạo sinh viên', bundle: 'ACADEMIC_MANAGEMENT' },
       { code: PERM.studentEdit, label: 'Sửa sinh viên', bundle: 'ACADEMIC_MANAGEMENT' },

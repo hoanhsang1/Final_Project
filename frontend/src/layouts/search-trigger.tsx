@@ -24,7 +24,7 @@ export function SearchTrigger({ onOpen }: { onOpen: () => void }) {
       <Search className="size-4" aria-hidden="true" />
       <span className="hidden md:inline">Tìm nhanh</span>
       <kbd className="ml-2 hidden rounded-xs border border-line bg-ink-50 px-1.5 py-0.5 text-2xs font-medium text-ink-500 md:inline">
-        ⌘K
+        Ctrl+K
       </kbd>
     </button>
   )

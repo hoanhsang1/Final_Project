@@ -192,7 +192,7 @@ export function AutoSchedulePage() {
   const teachersInDraft = useMemo(() => {
     const map = new Map<string, string>()
     detailData?.items.forEach((item) => {
-      if (item.teacherId) map.set(item.teacherId, item.teacherName ?? item.teacherId.slice(0, 8))
+      if (item.teacherId) map.set(item.teacherId, item.teacherName ?? 'Giáo viên')
     })
     return Array.from(map.entries())
   }, [detailData])
