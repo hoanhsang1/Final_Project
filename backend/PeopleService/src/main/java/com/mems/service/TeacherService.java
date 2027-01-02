@@ -64,7 +64,10 @@ public class TeacherService {
     public Map<String, Object> list(int page, int size, String q, String specialtyId, String teachingStatus) {
         String orgId = actor.orgId();
         String departmentId = null;
-        if (!actor.owner() && !actor.hasPermissionIn("employee.view", null)) {
+        if (!actor.owner()
+                && !actor.hasPermissionIn("employee.view", null)
+                && !actor.hasPermissionIn("teacher.view", null)
+                && !actor.hasPermissionIn("teacher.manage", null)) {
             departmentId = actor.departmentIdOrNull();
             if (departmentId == null || departmentId.isBlank()) {
                 throw actor.forbidden("Department access denied");
@@ -79,11 +82,18 @@ public class TeacherService {
         return teachers.assignable(actor.orgId(), q, page, size);
     }
 
+    private void requireAny(String fallbackPerm, Set<String> altPerms, String departmentId) {
+        for (String p : altPerms) {
+            if (actor.hasPermissionIn(p, departmentId)) return;
+        }
+        actor.requirePermissionIn(fallbackPerm, departmentId);
+    }
+
     @Transactional(readOnly = true)
     public TeacherDetailResponse get(String userId) {
         String orgId = actor.orgId();
         var row = teachers.requireTeacher(userId, orgId, false);
-        actor.requirePermissionIn("employee.view", row.departmentId());
+        requireAny("employee.view", Set.of("employee.edit", "teacher.view", "teacher.manage"), row.departmentId());
         return detail(row, actor.hasPermissionIn("employee.view_detail", row.departmentId()));
     }
 
@@ -106,7 +116,7 @@ public class TeacherService {
     public List<TeacherSubjectResponse> teachableSubjects(String userId) {
         String orgId = actor.orgId();
         var row = teachers.requireTeacher(userId, orgId, false);
-        actor.requirePermissionIn("employee.view", row.departmentId());
+        requireAny("employee.view", Set.of("employee.edit", "teacher.view", "teacher.manage"), row.departmentId());
         return teachers.teachableSubjects(userId, orgId);
     }
 
@@ -116,7 +126,7 @@ public class TeacherService {
                                                                TeacherSubjectUpdateRequest request) {
         String orgId = actor.orgId();
         var row = teachers.requireTeacher(userId, orgId, true);
-        actor.requirePermissionIn("employee.edit", row.departmentId());
+        requireAny("employee.edit", Set.of("teacher.manage"), row.departmentId());
 
         List<String> subjectIds = request.subjectIds().stream()
             .map(String::trim).filter(id -> !id.isEmpty()).distinct().toList();
@@ -163,7 +173,7 @@ public class TeacherService {
     @Transactional
     public TeacherDetailResponse update(String userId, TeacherUpdateRequest request) {        String orgId = actor.orgId(), actorId = actor.userId();
         var row = teachers.requireTeacher(userId, orgId, true);
-        actor.requirePermissionIn("employee.edit", row.departmentId());
+        requireAny("employee.edit", Set.of("teacher.manage"), row.departmentId());
         specialtyService.validateIds(orgId, request.specialtyIds());
 
         String fullName = request.fullName().trim();

@@ -386,11 +386,11 @@ export function SchedulePage() {
     const map = new Map(knownRoomsRef.current)
     for (const q of weekQueries) {
       for (const s of q.data ?? []) {
-        if (s.roomId) map.set(s.roomId, s.roomCode ?? s.roomId.slice(0, 8))
+        if (s.roomId) map.set(s.roomId, s.roomCode ?? 'Phòng học')
       }
     }
     for (const s of listRows) {
-      if (s.roomId) map.set(s.roomId, s.roomCode ?? s.roomId.slice(0, 8))
+      if (s.roomId) map.set(s.roomId, s.roomCode ?? 'Phòng học')
     }
     knownRoomsRef.current = map
     return Array.from(map.entries())
@@ -441,7 +441,7 @@ export function SchedulePage() {
       header: 'Giáo viên',
       cell: (row) => (
         <span className="text-sm text-ink-800">
-          {row.teacherName ?? (row.teacherId ? `${row.teacherId.slice(0, 8)}…` : '—')}
+          {row.teacherName ?? (row.teacherId ? 'Giáo viên chưa xác định' : '—')}
         </span>
       ),
     },
@@ -451,7 +451,7 @@ export function SchedulePage() {
       cell: (row) => (
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-ink-900">
-            {row.roomCode ?? (row.roomId ? `${row.roomId.slice(0, 8)}…` : '—')}
+            {row.roomCode ?? (row.roomId ? 'Phòng chưa xác định' : '—')}
           </p>
           <p className="truncate text-xs text-ink-500">{row.roomId ? 'Đã xếp phòng' : 'Chưa có phòng'}</p>
         </div>

@@ -286,9 +286,9 @@ export function FacilityIssuesPage() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Link to={`/dao-tao/co-so-vat-chat/sua-chua/${issue.id}`}>
-                  <Button size="sm" variant="ghost">
+                  <Button size="sm" variant="outline">
                     <Wrench aria-hidden="true" />
-                    Phiếu sửa
+                    Xử lý / Phiếu sửa
                   </Button>
                 </Link>
                 {canResolve && issue.status !== 'resolved' && issue.status !== 'unresolved' ? (

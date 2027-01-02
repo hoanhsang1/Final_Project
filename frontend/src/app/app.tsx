@@ -217,7 +217,13 @@ export function App() {
             element={
               <WorkspaceGuard workspaceId="academic">
                 <PermissionGuard
-                  anyOf={[PERM.employeeView, PERM.teacherChangeStatus, PERM.classAssignTeacher]}
+                  anyOf={[
+                    PERM.employeeView,
+                    PERM.teacherView,
+                    PERM.teacherManage,
+                    PERM.teacherChangeStatus,
+                    PERM.classAssignTeacher,
+                  ]}
                 >
                   <TeachersPage />
                 </PermissionGuard>
@@ -558,7 +564,9 @@ export function App() {
             path="/ho-so/yeu-cau"
             element={
               <WorkspaceGuard workspaceId="self">
-                <MyRequestsPage />
+                <PermissionGuard staffOnly>
+                  <MyRequestsPage />
+                </PermissionGuard>
               </WorkspaceGuard>
             }
           />
@@ -588,7 +596,9 @@ export function App() {
             path="/uy-quyen"
             element={
               <WorkspaceGuard workspaceId="self">
-                <MyDelegationsPage />
+                <PermissionGuard staffOnly>
+                  <MyDelegationsPage />
+                </PermissionGuard>
               </WorkspaceGuard>
             }
           />

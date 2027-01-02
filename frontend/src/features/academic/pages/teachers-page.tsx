@@ -726,7 +726,7 @@ export function TeachersPage() {
             <UserRound aria-hidden="true" />
             Hồ sơ
           </Button>
-          {can(PERM.employeeEdit) ? (
+          {can(PERM.employeeEdit) || can(PERM.teacherManage) ? (
             <Button variant="ghost" size="sm" onClick={() => setEditUser(row.userId)}>
               <Pencil aria-hidden="true" />
               Sửa
@@ -751,13 +751,13 @@ export function TeachersPage() {
         description="Danh sách giáo viên theo phòng ban, chuyên môn và tình trạng giảng dạy."
         actions={
           <div className="flex items-center gap-2">
-            {can(PERM.employeeEdit) ? (
+            {can(PERM.employeeEdit) || can(PERM.teacherManage) ? (
               <Button size="sm" variant="outline" onClick={() => setSpecialtyOpen(true)}>
                 <Settings2 aria-hidden="true" />
                 Chuyên môn
               </Button>
             ) : null}
-            {can(PERM.employeeCreate) ? (
+            {can(PERM.employeeCreate) || can(PERM.teacherManage) ? (
               <Button size="sm" onClick={() => setCreateOpen(true)}>
                 <Plus aria-hidden="true" />
                 Thêm giáo viên

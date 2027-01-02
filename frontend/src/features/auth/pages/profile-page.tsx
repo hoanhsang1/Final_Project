@@ -1,7 +1,19 @@
-import { Building2, KeyRound, LogOut, Mail, ShieldCheck, UserRound } from 'lucide-react'
-import { useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import {
+  BadgeCheck,
+  Building2,
+  Calendar,
+  GraduationCap,
+  KeyRound,
+  LogOut,
+  Mail,
+  Phone,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react'
 import { Link } from 'react-router-dom'
 
+import { PageContainer } from '@/components/layout/page-container'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -9,24 +21,30 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import { Spinner } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/ui/states'
-import { PageContainer } from '@/components/layout/page-container'
 import { useLogout, useSession } from '@/features/auth/hooks'
-import { useEffectivePermissionsMe } from '@/features/workflows/hooks'
-import { errorMessage } from '@/lib/api-error'
+import { ApiError } from '@/lib/api-error'
 import { getInitials } from '@/lib/format'
-import { isOwner } from '@/lib/nav'
-import { PERMISSION_GROUPS, permissionLabel } from '@/lib/permissions'
+import { api } from '@/services/http'
 
-const SCOPE_LABELS: Record<string, string> = {
-  ORGANIZATION: 'Cấp tổ chức',
-  DEPARTMENT: 'Phòng ban',
-  SELF: 'Cá nhân',
+interface UserProfileResponse {
+  userId: string
+  fullName: string | null
+  staffCode: string | null
+  studentCode: string | null
+  email: string | null
+  phone: string | null
+  dateOfBirth: string | null
+  departmentName: string | null
+  positionNames: string[]
+  className: string | null
+  status: string | null
 }
 
 function roleLabel(roles: string[]): string {
   if (roles.includes('SUPER_ADMIN')) return 'Quản trị hệ thống'
   if (roles.some((role) => role === 'OWNER' || role === 'ORG_OWNER')) return 'Chủ tổ chức'
   if (roles.includes('MANAGER')) return 'Quản lý phòng ban'
+  if (roles.includes('TEACHER')) return 'Giáo viên'
   if (roles.includes('STUDENT')) return 'Sinh viên'
   return 'Nhân viên'
 }
@@ -34,38 +52,37 @@ function roleLabel(roles: string[]): string {
 export function ProfilePage() {
   const session = useSession()
   const logout = useLogout()
-  const effective = useEffectivePermissionsMe()
 
-  const scopeGroups = useMemo(() => {
-    const data = effective.data
-    if (!data) return []
-    const buckets = new Map<string, string[]>()
-    for (const code of data.permissions) {
-      for (const scope of data.permissionScopes[code] ?? ['UNKNOWN']) {
-        const list = buckets.get(scope) ?? []
-        list.push(code)
-        buckets.set(scope, list)
-      }
-    }
-    return [...buckets.entries()]
-  }, [effective.data])
+  const profileQuery = useQuery({
+    queryKey: ['users', 'me', 'profile'],
+    enabled: Boolean(session),
+    queryFn: async () => {
+      const { data } = await api.get<UserProfileResponse>('/users/me/profile')
+      return data
+    },
+  })
 
   if (!session) return null
 
-  const displayName = session.user.fullName ?? session.user.username
-  const granted = PERMISSION_GROUPS.map((group) => ({
-    ...group,
-    permissions: group.permissions.filter((permission) =>
-      isOwner(session) || session.permissions.includes(permission.code),
-    ),
-  })).filter((group) => group.permissions.length > 0)
+  const profile = profileQuery.data
+  const displayName = profile?.fullName ?? session.user.fullName ?? session.user.username
+  const email = profile?.email ?? session.user.email ?? '—'
+  const phone = profile?.phone ?? '—'
+  const positionsText =
+    profile?.positionNames && profile.positionNames.length > 0
+      ? profile.positionNames.join(', ')
+      : roleLabel(session.roles)
+  const dobText = profile?.dateOfBirth
+    ? new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(
+        new Date(profile.dateOfBirth),
+      )
+    : null
 
   return (
     <PageContainer>
       <PageHeader
         eyebrow="Cá nhân"
         title="Hồ sơ cá nhân"
-        description="Thông tin phiên đăng nhập hiện tại và quyền hiệu lực bạn đang có."
         actions={
           <>
             <Button variant="outline" size="sm" asChild>
@@ -100,203 +117,121 @@ export function ProfilePage() {
               {session.user.mustChangePassword ? (
                 <Badge tone="warning">Đang dùng mật khẩu tạm</Badge>
               ) : (
-                <Badge tone="success">Mật khẩu đã đổi</Badge>
+                <Badge tone="success">Đang hoạt động</Badge>
               )}
             </div>
           </CardContent>
-          <div className="border-t border-line px-5 py-4">
-            <dl className="flex flex-col gap-3 text-sm">
-              <div className="flex items-start justify-between gap-3">
-                <dt className="flex items-center gap-2 text-ink-500">
-                  <Building2 className="size-4" aria-hidden="true" />
-                  Tổ chức
-                </dt>
-                <dd className="max-w-[60%] text-right text-ink-800">
-                  {session.user.organizationName ??
-                    (session.user.organizationId
-                      ? `Mã ${session.user.organizationId.slice(0, 8)}`
-                      : 'Toàn hệ thống')}
-                </dd>
-              </div>
-              <div className="flex items-start justify-between gap-3">
-                <dt className="flex items-center gap-2 text-ink-500">
-                  <UserRound className="size-4" aria-hidden="true" />
-                  Phòng ban
-                </dt>
-                <dd className="text-right text-ink-800">
-                  {session.user.departmentId ? `Mã ${session.user.departmentId}` : 'Cấp tổ chức'}
-                </dd>
-              </div>
-              <div className="flex items-start justify-between gap-3">
-                <dt className="flex items-center gap-2 text-ink-500">
-                  <Mail className="size-4" aria-hidden="true" />
-                  Email
-                </dt>
-                <dd className="text-right text-ink-800">{session.user.email ?? '—'}</dd>
-              </div>
-              <div className="flex items-start justify-between gap-3">
-                <dt className="flex items-center gap-2 text-ink-500">
-                  <ShieldCheck className="size-4" aria-hidden="true" />
-                  Hết hạn phiên
-                </dt>
-                <dd className="text-right text-ink-800">
-                  {session.expiresAt
-                    ? new Intl.DateTimeFormat('vi-VN', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        day: '2-digit',
-                        month: '2-digit',
-                      }).format(new Date(session.expiresAt))
-                    : '—'}
-                </dd>
-              </div>
-            </dl>
-          </div>
-          <div className="border-t border-line bg-surface-muted px-5 py-3 text-2xs leading-relaxed text-ink-400">
-            Họ tên và email lấy từ JWT. Backend chưa có endpoint <code>GET /me</code>; khi được bổ
-            sung, trang này sẽ đọc dữ liệu hồ sơ đầy đủ.
-          </div>
         </Card>
 
-        <div className="flex flex-col gap-5 lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle>Quyền hiệu lực</CardTitle>
-                <p className="mt-0.5 text-sm text-ink-500">
-                  {session.permissions.length} quyền từ vai trò, chức vụ và ủy quyền còn hiệu lực.
-                </p>
-              </div>
-              <Badge tone={isOwner(session) ? 'brand' : 'neutral'}>
-                {isOwner(session) ? 'OWNER — toàn quyền tổ chức' : 'Theo chức vụ'}
-              </Badge>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4 pt-2">
-              {granted.length === 0 ? (
-                <p className="text-sm text-ink-500">
-                  Tài khoản chưa được gán quyền nghiệp vụ nào ngoài quyền cá nhân.
-                </p>
-              ) : (
-                granted.map((group) => (
-                  <div key={group.label}>
-                    <p className="mb-1.5 text-2xs font-semibold uppercase tracking-[0.1em] text-ink-400">
-                      {group.label}
-                    </p>
-                    <ul className="flex flex-wrap gap-1.5">
-                      {group.permissions.map((permission) => (
-                        <li
-                          key={permission.code}
-                          className="rounded-full border border-line bg-surface-muted px-2 py-0.5 text-2xs text-ink-600"
-                          title={permission.code}
-                        >
-                          {permission.label}
-                        </li>
-                      ))}
-                    </ul>
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Thông tin cá nhân</CardTitle>
+          </CardHeader>
+          <CardContent className="pt-2">
+            {profileQuery.isLoading ? <Spinner label="Đang tải hồ sơ…" /> : null}
+            {profileQuery.isError ? (
+              <ErrorState
+                title="Không tải được thông tin hồ sơ"
+                description={ApiError.from(profileQuery.error).message}
+                onRetry={() => void profileQuery.refetch()}
+              />
+            ) : (
+              <dl className="grid gap-4 text-sm sm:grid-cols-2">
+                <div className="space-y-1">
+                  <dt className="flex items-center gap-2 text-xs text-ink-500">
+                    <UserRound className="size-4" aria-hidden="true" />
+                    Họ và tên
+                  </dt>
+                  <dd className="font-medium text-ink-900">{displayName}</dd>
+                </div>
+
+                {profile?.staffCode ? (
+                  <div className="space-y-1">
+                    <dt className="flex items-center gap-2 text-xs text-ink-500">
+                      <BadgeCheck className="size-4" aria-hidden="true" />
+                      Mã nhân sự
+                    </dt>
+                    <dd className="font-medium text-ink-900">{profile.staffCode}</dd>
                   </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
+                ) : null}
 
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle>Quyền nhận qua ủy quyền</CardTitle>
-                <p className="mt-0.5 text-sm text-ink-500">
-                  Có thời hạn, do Chủ tổ chức cấp và có thể thu hồi.
-                </p>
-              </div>
-              <Button variant="outline" size="sm" asChild>
-                <Link to="/uy-quyen">Xem chi tiết</Link>
-              </Button>
-            </CardHeader>
-            <CardContent className="pt-2">
-              {session.delegatedPermissions.length === 0 ? (
-                <p className="text-sm text-ink-500">
-                  Bạn không nhận quyền ủy quyền nào. Chức danh Tổng quản lý không tự kèm quyền.
-                </p>
-              ) : (
-                <ul className="flex flex-wrap gap-1.5">
-                  {session.delegatedPermissions.map((code) => (
-                    <li
-                      key={code}
-                      className="rounded-full border border-info-100 bg-info-50 px-2 py-0.5 text-2xs text-info-600"
-                    >
-                      {permissionLabel(code)}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
+                {profile?.studentCode ? (
+                  <div className="space-y-1">
+                    <dt className="flex items-center gap-2 text-xs text-ink-500">
+                      <GraduationCap className="size-4" aria-hidden="true" />
+                      Mã sinh viên
+                    </dt>
+                    <dd className="font-medium text-ink-900">{profile.studentCode}</dd>
+                  </div>
+                ) : null}
 
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle>Quyền hiệu lực từ backend</CardTitle>
-                <p className="mt-0.5 text-sm text-ink-500">
-                  Backend tính lại theo chức vụ, bundle và ủy quyền còn hiệu lực tại thời điểm tải.
-                </p>
-              </div>
-              {effective.data ? (
-                <Badge tone="neutral">{effective.data.permissions.length} quyền</Badge>
-              ) : null}
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4 pt-2">
-              {effective.isLoading ? <Spinner label="Đang tải quyền hiệu lực…" /> : null}
-              {effective.isError ? (
-                <ErrorState
-                  title="Không tải được quyền hiệu lực"
-                  description={errorMessage(effective.error)}
-                  onRetry={() => void effective.refetch()}
-                />
-              ) : null}
-              {effective.data ? (
-                <>
-                  {effective.data.departmentId ? (
-                    <p className="text-xs text-ink-400">
-                      Phòng ban đang xét: <span className="font-mono">{effective.data.departmentId}</span>
-                    </p>
-                  ) : null}
-                  {scopeGroups.length === 0 ? (
-                    <p className="text-sm text-ink-500">Backend không trả về quyền nghiệp vụ nào.</p>
-                  ) : (
-                    scopeGroups.map(([scope, codes]) => (
-                      <div key={scope}>
-                        <p className="mb-1.5 text-2xs font-semibold uppercase tracking-[0.1em] text-ink-400">
-                          {SCOPE_LABELS[scope] ?? scope}
-                        </p>
-                        <ul className="flex flex-wrap gap-1.5">
-                          {codes.slice(0, 16).map((code) => (
-                            <li
-                              key={code}
-                              className="rounded-full border border-line bg-surface-muted px-2 py-0.5 text-2xs text-ink-600"
-                              title={code}
-                            >
-                              {permissionLabel(code)}
-                            </li>
-                          ))}
-                          {codes.length > 16 ? (
-                            <li className="rounded-full bg-ink-100 px-2 py-0.5 text-2xs text-ink-500">
-                              +{codes.length - 16}
-                            </li>
-                          ) : null}
-                        </ul>
-                      </div>
-                    ))
-                  )}
-                  {effective.data.delegatedPermissions.length > 0 ? (
-                    <p className="text-xs text-ink-500">
-                      Trong đó {effective.data.delegatedPermissions.length} quyền đến từ ủy quyền còn
-                      hiệu lực.
-                    </p>
-                  ) : null}
-                </>
-              ) : null}
-            </CardContent>
-          </Card>
-        </div>
+                <div className="space-y-1">
+                  <dt className="flex items-center gap-2 text-xs text-ink-500">
+                    <Mail className="size-4" aria-hidden="true" />
+                    Email
+                  </dt>
+                  <dd className="font-medium text-ink-900">{email}</dd>
+                </div>
+
+                <div className="space-y-1">
+                  <dt className="flex items-center gap-2 text-xs text-ink-500">
+                    <Phone className="size-4" aria-hidden="true" />
+                    Số điện thoại
+                  </dt>
+                  <dd className="font-medium text-ink-900">{phone}</dd>
+                </div>
+
+                {dobText ? (
+                  <div className="space-y-1">
+                    <dt className="flex items-center gap-2 text-xs text-ink-500">
+                      <Calendar className="size-4" aria-hidden="true" />
+                      Ngày sinh
+                    </dt>
+                    <dd className="font-medium text-ink-900">{dobText}</dd>
+                  </div>
+                ) : null}
+
+                <div className="space-y-1">
+                  <dt className="flex items-center gap-2 text-xs text-ink-500">
+                    <Building2 className="size-4" aria-hidden="true" />
+                    Tổ chức
+                  </dt>
+                  <dd className="font-medium text-ink-900">
+                    {session.user.organizationName ?? 'Tổ chức hiện tại'}
+                  </dd>
+                </div>
+
+                {profile?.className ? (
+                  <div className="space-y-1">
+                    <dt className="flex items-center gap-2 text-xs text-ink-500">
+                      <GraduationCap className="size-4" aria-hidden="true" />
+                      Lớp học
+                    </dt>
+                    <dd className="font-medium text-ink-900">{profile.className}</dd>
+                  </div>
+                ) : (
+                  <div className="space-y-1">
+                    <dt className="flex items-center gap-2 text-xs text-ink-500">
+                      <Building2 className="size-4" aria-hidden="true" />
+                      Đơn vị / Phòng ban
+                    </dt>
+                    <dd className="font-medium text-ink-900">
+                      {profile?.departmentName ?? 'Cấp tổ chức'}
+                    </dd>
+                  </div>
+                )}
+
+                <div className="space-y-1">
+                  <dt className="flex items-center gap-2 text-xs text-ink-500">
+                    <ShieldCheck className="size-4" aria-hidden="true" />
+                    {profile?.studentCode ? 'Vai trò' : 'Chức vụ / Vai trò'}
+                  </dt>
+                  <dd className="font-medium text-ink-900">{positionsText}</dd>
+                </div>
+              </dl>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </PageContainer>
   )

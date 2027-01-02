@@ -23,7 +23,7 @@ public class TeacherController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('OWNER') or hasAuthority('employee.create')")
+    @PreAuthorize("hasRole('OWNER') or hasAnyAuthority('employee.create','teacher.manage')")
     public ResponseEntity<CreatedTeacherResponse> create(@Valid @RequestBody TeacherCreateRequest request) {
         var created = service.create(request);
         // HR-02: mật khẩu tạm trong body ⇒ cấm cache.
@@ -32,7 +32,7 @@ public class TeacherController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('OWNER') or hasAnyAuthority('employee.view','employee.edit')")
+    @PreAuthorize("hasRole('OWNER') or hasAnyAuthority('employee.view','employee.edit','teacher.view','teacher.manage')")
     public Map<String, Object> list(@RequestParam(defaultValue = "1") int page,
                                     @RequestParam(defaultValue = "20") int size,
                                     @RequestParam(required = false) String q,
@@ -63,13 +63,13 @@ public class TeacherController {
     }
 
     @GetMapping("/{staffId}")
-    @PreAuthorize("hasRole('OWNER') or hasAnyAuthority('employee.view','employee.edit')")
+    @PreAuthorize("hasRole('OWNER') or hasAnyAuthority('employee.view','employee.edit','teacher.view','teacher.manage')")
     public TeacherDetailResponse get(@PathVariable String staffId) {
         return service.get(staffId);
     }
 
     @PutMapping("/{staffId}")
-    @PreAuthorize("hasRole('OWNER') or hasAuthority('employee.edit')")
+    @PreAuthorize("hasRole('OWNER') or hasAnyAuthority('employee.edit','teacher.manage')")
     public TeacherDetailResponse update(@PathVariable String staffId,
                                         @Valid @RequestBody TeacherUpdateRequest request) {
         return service.update(staffId, request);
@@ -77,14 +77,14 @@ public class TeacherController {
 
     /** Môn giáo viên đủ điều kiện dạy (quy tắc D1) kèm lý do CATEGORY/EXCEPTION. */
     @GetMapping("/{staffId}/subjects")
-    @PreAuthorize("hasRole('OWNER') or hasAnyAuthority('employee.view','employee.edit')")
+    @PreAuthorize("hasRole('OWNER') or hasAnyAuthority('employee.view','employee.edit','teacher.view','teacher.manage')")
     public java.util.List<TeacherSubjectResponse> teachableSubjects(@PathVariable String staffId) {
         return service.teachableSubjects(staffId);
     }
 
     /** Ghi đè tập ngoại lệ môn học (APPROVED/MANUAL). */
     @PutMapping("/{staffId}/subjects")
-    @PreAuthorize("hasRole('OWNER') or hasAuthority('employee.edit')")
+    @PreAuthorize("hasRole('OWNER') or hasAnyAuthority('employee.edit','teacher.manage')")
     public java.util.List<TeacherSubjectResponse> updateSubjectExceptions(
         @PathVariable String staffId,
         @Valid @RequestBody TeacherSubjectUpdateRequest request) {

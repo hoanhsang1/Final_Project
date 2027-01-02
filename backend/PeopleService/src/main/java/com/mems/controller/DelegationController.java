@@ -36,6 +36,7 @@ public class DelegationController {
     }
 
     @GetMapping("/me")
+    @PreAuthorize("hasAnyRole('OWNER','MANAGER','STAFF')")
     public List<DelegationResponse> mine() {
         return service.mine();
     }

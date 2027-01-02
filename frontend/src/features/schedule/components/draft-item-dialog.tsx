@@ -82,7 +82,7 @@ export function DraftItemDialog({
   const currentRoom = item?.roomId
     ? roomOptions.find((room) => room.id === item.roomId) ?? {
         id: item.roomId,
-        code: item.roomCode ?? item.roomId.slice(0, 8),
+        code: item.roomCode ?? 'Phòng hiện tại',
       }
     : null
   const teacherOptions = teachers.data?.items ?? []
@@ -177,7 +177,7 @@ export function DraftItemDialog({
                   ))}
                   {item?.teacherId && !teacherOptions.some((t) => t.userId === item.teacherId) && (
                     <SelectItem value={item.teacherId}>
-                      {item.teacherName ?? item.teacherId.slice(0, 8)}
+                      {item.teacherName ?? 'Giáo viên hiện tại'}
                     </SelectItem>
                   )}
                 </SelectContent>

@@ -21,7 +21,7 @@ public class SpecialtyController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('OWNER') or hasAnyAuthority('employee.view','employee.edit','class.assign_teacher')")
+    @PreAuthorize("hasRole('OWNER') or hasAnyAuthority('employee.view','employee.edit','class.assign_teacher','teacher.view','teacher.manage')")
     public List<SpecialtyResponse> list(@RequestParam(required = false) String q) {
         return service.list(q);
     }

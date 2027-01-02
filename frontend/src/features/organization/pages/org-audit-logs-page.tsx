@@ -252,7 +252,7 @@ function extractTargetSummary(row: PeopleAuditItem): string {
     if (labelParts.length > 0) return labelParts.join(' · ')
   }
   if (row.targetId && row.targetId.length > 12) {
-    return `Hồ sơ #${row.targetId.slice(0, 8)}`
+    return 'Hồ sơ nhân sự'
   }
   return row.targetId || 'Dữ liệu tổ chức'
 }
